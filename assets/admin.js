@@ -2,10 +2,210 @@
     const tabs = Array.from(document.querySelectorAll('[role="tab"][data-tab]'));
     const panels = Array.from(document.querySelectorAll('[data-panel]'));
     const sectionLabel = document.getElementById('activeSectionLabel');
-    const sectionNames = { overview: 'Overview', universe: 'Universe', characters: 'Characters & Travel', discoveries: 'Scanning & Discoveries', content: 'Content Management', data: 'Data Management', accounts: 'Player Accounts', operations: 'Operations & QA' };
+    const sectionNames = { overview: 'Overview', universe: 'Universe', modules: 'Modules & Mechanics', characters: 'Characters', discoveries: 'Crafting', content: 'Content Management', data: 'Data Management', accounts: 'Player Accounts', operations: 'Operations & QA' };
+    const universeRequiredTabs = new Set(['modules', 'characters', 'discoveries']);
+    let currentUniverseId = '';
+    let universeRecipeDocument = null;
+    let editingRecipeId = '';
+    let recipeItemEntries = {};
+    let recipeSkillEntries = {};
+    let recipeMaterialCategories = {};
+    let materialCategoryDocument = null;
+    async function loadRecipeMaterialCategories(){const r=await fetch('api/content-material-categories.php',{headers:{'Accept':'application/json'},cache:'no-store'});const contentType=r.headers.get('content-type')||'unknown content type';let d;try{d=await r.json();}catch(_){throw new Error(`Material Categories API returned non-JSON content (HTTP ${r.status}, ${contentType}).`);}if(!r.ok||!d.ok)throw new Error(d.error?.message||'Could not load material categories.');recipeMaterialCategories=d.document?.entries||{};return recipeMaterialCategories;}
+    async function loadRecipeSkillEntries(){const r=await fetch('config/content/skills.json',{cache:'no-store'});if(!r.ok)throw new Error('Could not load skill definitions.');const d=await r.json();recipeSkillEntries=d.entries||{};return recipeSkillEntries;}
+    const recipeStatus = document.getElementById('recipeManagerStatus');
+    function recipeMessage(kind, message) { recipeStatus.className = 'status ' + kind; recipeStatus.textContent = message; }
+    async function recipeRequest(method, body = null) {
+        const url = 'api/admin-universe-recipes.php' + (method === 'GET' ? '?universe_id=' + encodeURIComponent(currentUniverseId) : '');
+        const response = await fetch(url, { method, headers: { 'Accept':'application/json', ...(body ? {'Content-Type':'application/json'} : {}) }, body: body ? JSON.stringify(body) : undefined, cache:'no-store' });
+        const contentType = response.headers.get('content-type') || 'unknown content type';
+        let data;
+        try { data = await response.json(); }
+        catch (_) { throw new Error(`Recipe API returned non-JSON content (HTTP ${response.status}, ${contentType}). Check the endpoint path and Apache/PHP response.`); }
+        if (!response.ok || !data.ok) throw new Error(data.error?.message || `Recipe request failed (HTTP ${response.status}).`);
+        return data;
+    }
+    async function loadRecipeItemEntries() {
+        // Always fetch the persisted Items catalogue when entering Crafting or opening
+        // the editor. Content Management may have changed since the last visit.
+        const response = await fetch('api/content-items.php', {headers:{'Accept':'application/json'},cache:'no-store'});
+        const contentType = response.headers.get('content-type') || 'unknown content type';
+        let data;
+        try { data = await response.json(); }
+        catch (_) { throw new Error(`Content Items API returned non-JSON content (HTTP ${response.status}, ${contentType}).`); }
+        if (!response.ok || !data.ok || !data.document?.entries || typeof data.document.entries !== 'object') throw new Error(data.error?.message || 'Could not load Content Management Items.');
+        recipeItemEntries = data.document.entries;
+        return recipeItemEntries;
+    }
+    function recipeItemLabel(id) { return recipeItemEntries[id]?.label || id; }
+    function normalizeRecipeInputs(inputs) {
+        if (Array.isArray(inputs)) return inputs.map(row => ({item_id:row.item_id || row.item || '', material_category_id:row.material_category_id || '', quantity:Number(row.quantity ?? row.qty ?? 1), minimum_ql:row.requirements?.minimum_ql ?? row.minimum_ql ?? ''}));
+        return Object.entries(inputs || {}).map(([item_id, quantity]) => ({item_id, quantity:Number(quantity), minimum_ql:''}));
+    }
+    function normalizeRecipeOutputs(recipe) {
+        if (Array.isArray(recipe.outputs)) return recipe.outputs.map(row => ({item_id:row.item_id || row.item || '', quantity:Number(row.quantity ?? row.qty ?? 1)}));
+        const output=recipe.output || {};
+        return output.resource ? [{item_id:output.resource,quantity:Number(output.quantity || 1)}] : [];
+    }
+    function addRecipeRequirementRow(containerId, kind, value={}) {
+        const row=document.createElement('div');row.className='recipe-component-row';
+        const wrap=document.createElement('label');wrap.textContent=kind==='skill'?'Skill':'Tool';
+        const select=document.createElement('select');select.dataset.field='requirement';select.add(new Option(kind==='skill'?'Select a skill…':'Select a tool…',''));
+        const entries=kind==='skill'?recipeSkillEntries:recipeItemEntries;
+        Object.entries(entries).filter(([id,v])=>v.enabled!==false&&(kind==='skill'||v.category==='tool')).sort((a,b)=>(a[1].label||a[0]).localeCompare(b[1].label||b[0])).forEach(([id,v])=>select.add(new Option(`${v.label||id} (${id})`,id)));
+        select.value=value.id||value.skill_id||value.item_id||'';wrap.append(select);row.append(wrap);
+        if(kind==='skill'){const l=document.createElement('label');l.textContent='Minimum Level';const n=document.createElement('input');n.type='number';n.min='1';n.max='100';n.step='1';n.value=String(value.minimum_level||1);n.dataset.field='level';l.append(n);row.append(l);}
+        else {const l=document.createElement('label');l.textContent='QTY';const n=document.createElement('input');n.type='number';n.min='1';n.step='1';n.value=String(value.quantity||1);n.dataset.field='quantity';l.append(n);row.append(l);}
+        const b=document.createElement('button');b.type='button';b.className='secondary recipe-remove-row';b.textContent='Remove';b.addEventListener('click',()=>{row.remove();updateRecipeJsonPreview();});row.append(b);
+        row.querySelectorAll('input,select').forEach(el=>el.addEventListener('input',updateRecipeJsonPreview));document.getElementById(containerId).append(row);updateRecipeJsonPreview();
+    }
+    function currentRecipeFormData() {
+        const readRows = (containerId, includeQuality) => Array.from(document.getElementById(containerId).querySelectorAll('.recipe-component-row')).map(row => {
+            const selected=row.querySelector('[data-field="item"]').value;
+            const quantity=Number(row.querySelector('[data-field="quantity"]').value);
+            const result=selected.startsWith('@material:')?{material_category_id:selected.slice(10),quantity}:{item_id:selected,quantity};
+            if (includeQuality) { const ql=row.querySelector('[data-field="minimum-ql"]').value; if (ql !== '') result.requirements={minimum_ql:Number(ql)}; }
+            return result;
+        });
+        const requirements=(id,kind)=>Array.from(document.getElementById(id).querySelectorAll('.recipe-component-row')).map(row=>kind==='skill'?{skill_id:row.querySelector('[data-field="requirement"]').value,minimum_level:Number(row.querySelector('[data-field="level"]').value)}:{item_id:row.querySelector('[data-field="requirement"]').value,quantity:Number(row.querySelector('[data-field="quantity"]').value)});
+        const duration={};['Years','Months','Days','Hours','Minutes','Seconds'].forEach(k=>duration[k.toLowerCase()]=Number(document.getElementById('recipe'+k).value||0));
+        const cost=document.getElementById('recipeCost').value;
+        return {inputs:readRows('recipeInputRows',true),outputs:readRows('recipeOutputRows',false),required_skills:requirements('recipeSkillRows','skill'),required_tools:requirements('recipeToolRows','tool'),crafting_time:duration,crafting_cost:cost===''?null:Number(cost)};
+    }
+    function updateRecipeJsonPreview() {
+        const form=currentRecipeFormData();
+        const id=document.getElementById('universeRecipeId').value.trim();
+        const recipe={id,label:document.getElementById('universeRecipeLabel').value.trim(),description:document.getElementById('universeRecipeDescription').value.trim(),...form};
+        document.getElementById('universeRecipeJsonPreview').textContent=JSON.stringify(recipe,null,2);
+    }
+    function addRecipeComponentRow(containerId, type, value={}) {
+        const container=document.getElementById(containerId);
+        const row=document.createElement('div'); row.className='recipe-component-row';
+        const itemWrap=document.createElement('label'); itemWrap.className='recipe-component-item'; itemWrap.textContent='Item';
+        const select=document.createElement('select'); select.dataset.field='item'; select.add(new Option('Select an item…',''));
+        if(type==='input'&&Object.keys(recipeMaterialCategories).length){const group=document.createElement('optgroup');group.label='Any item in material category';Object.entries(recipeMaterialCategories).forEach(([id,c])=>group.append(new Option(`${c.label||id} (material category)`,`@material:${id}`)));select.append(group);}
+        Object.entries(recipeItemEntries).filter(([,item])=>item.enabled!==false).sort((a,b)=>(a[1].label||a[0]).localeCompare(b[1].label||b[0])).forEach(([id,item])=>select.add(new Option(`${item.label || id} (${id})`,id)));
+        if (value.item_id && !recipeItemEntries[value.item_id]) select.add(new Option(`${value.item_id} (not in Content Management)`,value.item_id));
+        select.value=value.material_category_id?'@material:'+value.material_category_id:(value.item_id || '');
+        const refreshChoices=async()=>{const keep=select.value;try{await loadRecipeItemEntries();select.replaceChildren(new Option('Select an item…',''));if(type==='input'&&Object.keys(recipeMaterialCategories).length){const group=document.createElement('optgroup');group.label='Any item in material category';Object.entries(recipeMaterialCategories).forEach(([id,c])=>group.append(new Option(`${c.label||id} (material category)`,`@material:${id}`)));select.append(group);}Object.entries(recipeItemEntries).filter(([,it])=>it.enabled!==false).sort((a,b)=>(a[1].label||a[0]).localeCompare(b[1].label||b[0])).forEach(([id,it])=>select.add(new Option(`${it.label||id} (${id})`,id)));if(keep.startsWith('@material:')||recipeItemEntries[keep])select.value=keep;}catch(e){recipeMessage('error','Could not refresh item choices: '+e.message);}};
+        let pointerRefresh=false; select.addEventListener('focus',()=>{if(!pointerRefresh)refreshChoices();}); select.addEventListener('pointerdown',async event=>{event.preventDefault();pointerRefresh=true;await refreshChoices();select.focus();if(typeof select.showPicker==='function'){try{select.showPicker();}catch(_){}}pointerRefresh=false;}); itemWrap.append(select);
+        const qtyWrap=document.createElement('label'); qtyWrap.className='recipe-component-quantity'; qtyWrap.textContent='QTY';
+        const qty=document.createElement('input'); qty.type='number'; qty.min='1'; qty.max='1000000'; qty.step='1'; qty.value=String(value.quantity || 1); qty.dataset.field='quantity'; qtyWrap.append(qty);
+        row.append(itemWrap,qtyWrap);
+        if (type==='input') {
+            const qlWrap=document.createElement('label'); qlWrap.className='recipe-component-ql'; qlWrap.textContent='Minimum QL (optional)';
+            const ql=document.createElement('input'); ql.type='number'; ql.min='1'; ql.max='100'; ql.step='1'; ql.placeholder='Any QL'; ql.value=value.minimum_ql ?? ''; ql.dataset.field='minimum-ql'; qlWrap.append(ql); row.append(qlWrap);
+        }
+        const remove=document.createElement('button'); remove.type='button'; remove.className='secondary recipe-remove-row'; remove.textContent='Remove'; remove.setAttribute('aria-label',`Remove ${type} row`); remove.addEventListener('click',()=>{row.remove();updateRecipeJsonPreview();}); row.append(remove);
+        row.querySelectorAll('input,select').forEach(field=>field.addEventListener('input',updateRecipeJsonPreview));
+        container.append(row); updateRecipeJsonPreview();
+    }
+    function renderUniverseRecipes() {
+        const rows = document.getElementById('universeRecipeRows'); rows.replaceChildren();
+        const entries = universeRecipeDocument?.entries || {};
+        const ids = Object.keys(entries).sort((a,b)=>(entries[a].label||a).localeCompare(entries[b].label||b));
+        if (!ids.length) { const tr=document.createElement('tr'), td=document.createElement('td'); td.colSpan=4; td.textContent='No recipes yet. Create the first recipe for this universe.'; tr.append(td); rows.append(tr); return; }
+        ids.forEach(id => { const recipe=entries[id], tr=document.createElement('tr'), name=document.createElement('td'), key=document.createElement('td'), state=document.createElement('td'), actions=document.createElement('td');
+            name.textContent=recipe.label||id; key.textContent=id; state.textContent=recipe.deleted_at?'Deleted (recoverable)':(recipe.enabled===false?'Disabled':'Enabled');
+            const button=(label,fn)=>{const b=document.createElement('button');b.type='button';b.className='secondary';b.textContent=label;b.addEventListener('click',fn);actions.append(b);};
+            button('Edit',async()=>{try{await loadRecipeItemEntries();await loadRecipeSkillEntries();await loadRecipeMaterialCategories();editUniverseRecipe(id);}catch(e){recipeMessage('error','Could not open recipe editor: '+e.message);}});
+            if (recipe.deleted_at) button('Restore',()=>mutateUniverseRecipe(id,r=>{r.deleted_at=null;r.enabled=true;}));
+            else { button(recipe.enabled===false?'Enable':'Disable',()=>mutateUniverseRecipe(id,r=>{r.enabled=r.enabled===false;})); button('Delete',()=>{if(confirm(`Move recipe “${recipe.label||id}” to Deleted? It can be restored later.`))mutateUniverseRecipe(id,r=>{r.deleted_at=new Date().toISOString();r.enabled=false;});}); }
+            tr.append(name,key,state,actions); rows.append(tr);
+        });
+    }
+    async function loadUniverseRecipes() {
+        if (!currentUniverseId) { recipeMessage('info','Select a universe in Universe Management to manage its recipes.'); return; }
+        // Recipe records are the primary data for this screen. Never make their
+        // visibility depend on optional item, skill, or material-category lookups.
+        recipeMessage('', 'Loading recipes…');
+        try { const data=await recipeRequest('GET'); universeRecipeDocument=data.document; renderUniverseRecipes(); recipeMessage('success',`${Object.keys(universeRecipeDocument.entries||{}).length} recipe(s) loaded for ${currentUniverseName||currentUniverseId}.`); }
+        catch(e) { universeRecipeDocument=null; document.getElementById('universeRecipeRows').replaceChildren(); recipeMessage('error','Could not load recipes: '+e.message); }
+    }
+    async function saveUniverseRecipeDocument() {
+        const data=await recipeRequest('POST',{universe_id:currentUniverseId,expected_revision:universeRecipeDocument.revision,entries:universeRecipeDocument.entries});
+        universeRecipeDocument=data.document; renderUniverseRecipes(); return data.document;
+    }
+    function populateRecipeEditor(recipe) {
+        document.getElementById('recipeInputRows').replaceChildren(); document.getElementById('recipeOutputRows').replaceChildren();
+        normalizeRecipeInputs(recipe.inputs).forEach(row=>addRecipeComponentRow('recipeInputRows','input',row));
+        normalizeRecipeOutputs(recipe).forEach(row=>addRecipeComponentRow('recipeOutputRows','output',row));
+        document.getElementById('recipeSkillRows').replaceChildren();document.getElementById('recipeToolRows').replaceChildren();
+        (recipe.required_skills||[]).forEach(v=>addRecipeRequirementRow('recipeSkillRows','skill',v));(recipe.required_tools||[]).forEach(v=>addRecipeRequirementRow('recipeToolRows','tool',v));
+        const duration=recipe.crafting_time||{};['Years','Months','Days','Hours','Minutes','Seconds'].forEach(k=>document.getElementById('recipe'+k).value=duration[k.toLowerCase()]||0);document.getElementById('recipeCost').value=recipe.crafting_cost??'';
+        if (!document.getElementById('recipeInputRows').children.length) addRecipeComponentRow('recipeInputRows','input');
+        if (!document.getElementById('recipeOutputRows').children.length) addRecipeComponentRow('recipeOutputRows','output');
+        updateRecipeJsonPreview();
+    }
+    function editUniverseRecipe(id) {
+        const r=universeRecipeDocument.entries[id]; editingRecipeId=id;
+        document.getElementById('universeRecipeId').value=id; document.getElementById('universeRecipeId').disabled=true;
+        document.getElementById('universeRecipeLabel').value=r.label||''; document.getElementById('universeRecipeDescription').value=r.description||'';
+        document.getElementById('universeRecipeEditorTitle').textContent='Edit recipe: '+id;
+        populateRecipeEditor(r);
+    }
+    function clearUniverseRecipeEditor() {
+        editingRecipeId=''; ['universeRecipeId','universeRecipeLabel','universeRecipeDescription'].forEach(id=>document.getElementById(id).value='');
+        document.getElementById('universeRecipeId').disabled=false; document.getElementById('universeRecipeEditorTitle').textContent='Recipe editor';
+        populateRecipeEditor({inputs:[],outputs:[]});
+    }
+    async function mutateUniverseRecipe(id, mutate) { try { mutate(universeRecipeDocument.entries[id]); await saveUniverseRecipeDocument(); recipeMessage('success','Recipe state saved.'); } catch(e) { recipeMessage('error','Recipe change failed: '+e.message); await loadUniverseRecipes(); } }
+    document.getElementById('recipeReloadButton').addEventListener('click',loadUniverseRecipes);
+    document.getElementById('recipeNewButton').addEventListener('click',async()=>{try{await loadRecipeItemEntries();await loadRecipeSkillEntries();await loadRecipeMaterialCategories();clearUniverseRecipeEditor();}catch(e){recipeMessage('error','Could not open recipe editor: '+e.message);}});
+    document.getElementById('recipeCancelButton').addEventListener('click',clearUniverseRecipeEditor);
+    document.getElementById('recipeAddInputButton').addEventListener('click',()=>addRecipeComponentRow('recipeInputRows','input'));
+    document.getElementById('recipeAddOutputButton').addEventListener('click',()=>addRecipeComponentRow('recipeOutputRows','output'));
+    document.getElementById('recipeAddSkillButton').addEventListener('click',async()=>{try{await loadRecipeSkillEntries();addRecipeRequirementRow('recipeSkillRows','skill');}catch(e){recipeMessage('error',e.message);}});
+    document.getElementById('recipeAddToolButton').addEventListener('click',async()=>{try{await loadRecipeItemEntries();addRecipeRequirementRow('recipeToolRows','tool');}catch(e){recipeMessage('error',e.message);}});
+    ['recipeYears','recipeMonths','recipeDays','recipeHours','recipeMinutes','recipeSeconds','recipeCost'].forEach(id=>document.getElementById(id).addEventListener('input',updateRecipeJsonPreview));
+    ['universeRecipeId','universeRecipeLabel','universeRecipeDescription'].forEach(id=>document.getElementById(id).addEventListener('input',updateRecipeJsonPreview));
+    document.getElementById('recipeCopyJsonButton').addEventListener('click',async()=>{
+        try { await navigator.clipboard.writeText(document.getElementById('universeRecipeJsonPreview').textContent); recipeMessage('success','Generated recipe JSON copied to clipboard.'); }
+        catch (_) { recipeMessage('error','Clipboard access is unavailable. You can still select and copy the JSON preview.'); }
+    });
+    document.getElementById('recipeSaveButton').addEventListener('click',async()=>{
+        try {
+            if(!currentUniverseId||!universeRecipeDocument) throw new Error('Select and load a managed universe first.');
+            const id=document.getElementById('universeRecipeId').value.trim();
+            if(!/^[A-Za-z0-9_-]{2,64}$/.test(id)) throw new Error('Recipe ID must be 2–64 letters, numbers, underscores or hyphens.');
+            const form=currentRecipeFormData();
+            if(!form.inputs.length || !form.outputs.length) throw new Error('Add at least one input row and one output row.');
+            for(const [index,row] of form.inputs.entries()) {
+                if(row.material_category_id ? !recipeMaterialCategories[row.material_category_id] : (!row.item_id || !recipeItemEntries[row.item_id])) throw new Error(`Input row ${index+1}: Select an existing item or material category for this ingredient. Technical code: invalid_recipe_input_reference (inputs[${index}]).`);
+                if(!Number.isInteger(row.quantity)||row.quantity<1||row.quantity>1000000) throw new Error(`Input row ${index+1} must have a whole-number quantity greater than zero.`);
+                if(row.requirements && (!Number.isInteger(row.requirements.minimum_ql)||row.requirements.minimum_ql<1||row.requirements.minimum_ql>100)) throw new Error(`Input row ${index+1} Minimum QL must be a whole number from 1 to 100.`);
+            }
+            for(const [index,row] of form.outputs.entries()) {
+                if(!row.item_id || !recipeItemEntries[row.item_id]) throw new Error(`Output row ${index+1}: Select an existing item for this recipe output. Technical code: invalid_recipe_output_reference (outputs[${index}].item_id).`);
+                if(!Number.isInteger(row.quantity)||row.quantity<1||row.quantity>1000000) throw new Error(`Output row ${index+1} must have a whole-number quantity greater than zero.`);
+            }
+            const old=universeRecipeDocument.entries[id]||{};
+            const updatedRecipe={...old,required_skills:form.required_skills,required_tools:form.required_tools,crafting_time:form.crafting_time,crafting_cost:form.crafting_cost,label:document.getElementById('universeRecipeLabel').value.trim(),description:document.getElementById('universeRecipeDescription').value.trim(),inputs:form.inputs,outputs:form.outputs,enabled:old.enabled!==false,deleted_at:old.deleted_at||null};
+            delete updatedRecipe.output;
+            universeRecipeDocument.entries[id]=updatedRecipe;
+            if(!universeRecipeDocument.entries[id].label) throw new Error('Recipe name is required.');
+            for(const [i,r] of form.required_skills.entries()){if(!r.skill_id||!recipeSkillEntries[r.skill_id]||!Number.isInteger(r.minimum_level)||r.minimum_level<1||r.minimum_level>100)throw new Error(`Required Skill row ${i+1} is invalid.`);}
+            for(const [i,r] of form.required_tools.entries()){if(!r.item_id||!recipeItemEntries[r.item_id]||recipeItemEntries[r.item_id].category!=='tool'||!Number.isInteger(r.quantity)||r.quantity<1)throw new Error(`Required Tool row ${i+1} must reference an existing item classified as a Tool.`);}
+            if(form.crafting_cost!==null&&(!Number.isFinite(form.crafting_cost)||form.crafting_cost<0))throw new Error('Crafting Cost must be zero or greater.');
+            await saveUniverseRecipeDocument(); clearUniverseRecipeEditor(); recipeMessage('success','Recipe saved to the managed universe.');
+        } catch(e) { recipeMessage('error','Recipe was not saved: '+e.message); }
+    });
+    function updateUniverseDependentTabs() {
+        const selected = Boolean(currentUniverseId);
+        tabs.forEach(tab => {
+            if (!universeRequiredTabs.has(tab.dataset.tab)) return;
+            tab.disabled = !selected;
+            tab.setAttribute('aria-disabled', selected ? 'false' : 'true');
+            tab.title = selected ? '' : 'Select a universe in Universe Management first';
+        });
+        if (!selected) {
+            const activeTab = tabs.find(tab => tab.getAttribute('aria-selected') === 'true');
+            if (activeTab && universeRequiredTabs.has(activeTab.dataset.tab)) activateTab('overview');
+        }
+    }
     function activateTab(name, moveFocus = false) {
         const tab = tabs.find(item => item.dataset.tab === name);
-        if (!tab) return;
+        if (!tab || tab.disabled) return;
         tabs.forEach(item => {
             const active = item === tab;
             item.setAttribute('aria-selected', active ? 'true' : 'false');
@@ -16,14 +216,17 @@
         if (moveFocus) tab.focus();
     }
     tabs.forEach((tab, index) => {
-        tab.addEventListener('click', () => activateTab(tab.dataset.tab));
+        tab.addEventListener('click', () => { if (tab.disabled) return; activateTab(tab.dataset.tab); if (tab.dataset.tab === 'modules') refreshModuleManager(); if (tab.dataset.tab === 'universe') refreshUniverseListing(); if (tab.dataset.tab === 'characters') refreshCharacters(true); if (tab.dataset.tab === 'discoveries') loadUniverseRecipes(); });
         tab.addEventListener('keydown', event => {
+            const available = tabs.filter(item => !item.disabled);
+            const currentIndex = available.indexOf(tab);
+            if (currentIndex < 0) return;
             let next = null;
-            if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = (index + 1) % tabs.length;
-            else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = (index - 1 + tabs.length) % tabs.length;
+            if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = (currentIndex + 1) % available.length;
+            else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = (currentIndex - 1 + available.length) % available.length;
             else if (event.key === 'Home') next = 0;
-            else if (event.key === 'End') next = tabs.length - 1;
-            if (next !== null) { event.preventDefault(); activateTab(tabs[next].dataset.tab, true); }
+            else if (event.key === 'End') next = available.length - 1;
+            if (next !== null) { event.preventDefault(); activateTab(available[next].dataset.tab, true); }
         });
     });
     const playerAccountsRows = document.getElementById('playerAccountsRows');
@@ -74,11 +277,26 @@
     const seedInput = document.getElementById('seed');
     let currentUniverseBaseline = null;
     let currentUniverseState = null;
-    let currentUniverseId = '';
+    let currentUniverseName = '';
     let currentUniverseLifecycle = { enabled: true, locked: false, revision: 0 };
+    let universeListPage = 1;
+    let universeListTotalPages = 1;
+    let universeListTotal = 0;
+    const revealedUniverseShareCodes = new Map();
+    updateUniverseDependentTabs();
+    let currentModuleConfiguration = null;
+    let currentModulePreview = null;
+    let stagedEnabledModules = [];
     let currentNavigation = null;
     const activityLog = document.getElementById('activityLog');
     let loadedCharacters = [];
+    let characterAdminPage = 1;
+    let characterAdminTotalPages = 1;
+    let characterAdminTotal = 0;
+    let characterAdminLocationOptions = null;
+    let characterAdminEditing = null;
+    let adminInventoryCatalog = [];
+    let adminInventoryRecord = null;
     let gameContent = { items: {}, recipes: {}, discoveries: {}, ship_modules: {} };
     async function loadGameContent() {
         const craftSelect = document.getElementById('craftRecipe');
@@ -123,10 +341,169 @@
     let contentDraftDocuments = {};
     let contentDraftDirty = { items:false, recipes:false, discoveries:false, ship_modules:false };
     let editingNewContentEntry = false;
+    let contentPage = 1;
+    const contentPageSize = 50;
     const contentCatalogLabels = { items: 'Items & resources', recipes: 'Crafting recipes', discoveries: 'Discoveries & rewards', ship_modules: 'Ship modules' };
     const contentEntryLabels = { items: 'item', recipes: 'recipe', discoveries: 'discovery', ship_modules: 'ship module' };
     function cloneContent(value) { return JSON.parse(JSON.stringify(value)); }
     function escContent(value) { return String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch])); }
+
+    function setModuleManagerStatus(message, kind = '') {
+        const status = document.getElementById('moduleManagerStatus');
+        if (!status) return;
+        status.className = 'status' + (kind ? ' ' + kind : '');
+        status.textContent = message;
+    }
+    async function moduleManagerRequest(url, options = {}) {
+        const response = await fetch(url, {
+            cache: 'no-store',
+            ...options,
+            headers: { 'Accept': 'application/json', ...(options.headers || {}) }
+        });
+        const responseText = await response.text();
+        let data;
+        try {
+            data = JSON.parse(responseText);
+        } catch (parseError) {
+            const contentType = response.headers.get('content-type') || 'unknown content type';
+            const preview = responseText.replace(/\s+/g, ' ').slice(0, 140);
+            throw new Error(`Module endpoint returned non-JSON data (HTTP ${response.status}, ${contentType}). ${preview}`);
+        }
+        if (!response.ok || !data.ok) throw new Error(data.error?.message || `Module management request failed (HTTP ${response.status}).`);
+        return data;
+    }
+    function moduleStageFromConfiguration(configuration) {
+        stagedEnabledModules = Array.isArray(configuration?.enabled_modules) ? [...configuration.enabled_modules] : [];
+    }
+    function moduleDependencyLabels(ids) {
+        return (ids || []).map(id => ({
+            'core.runtime':'CORE Runtime', 'core.universe':'Universe Generation', 'core.characters':'Character Identity',
+            'core.content':'Content Catalog & Definitions', 'core.data-management':'Saved Data Management',
+            'core.skills':'Skills', 'core.mining':'Planetary Surveying & Hand Mining', 'core.crafting':'Crafting & Manufacturing',
+            'core.trading':'Trading & Economy', 'core.space_mining':'Space & Asteroid Mining'
+        }[id] || id)).join(', ') || 'None';
+    }
+    function renderModuleManager(configuration) {
+        currentModuleConfiguration = configuration;
+        moduleStageFromConfiguration(configuration);
+        currentModulePreview = null;
+        document.getElementById('moduleManagerUniverse').textContent = 'Universe: ' + configuration.universe_id;
+        document.getElementById('moduleManagerRevision').textContent = 'Module configuration revision ' + configuration.revision + ' · activation settings are saved separately for each universe.';
+        const host = document.getElementById('moduleManagerList');
+        host.innerHTML = (configuration.modules || []).map(module => {
+            const stateLabel = module.status === 'planned' ? 'Planned' : (module.required ? 'Essential' : (module.enabled ? 'Enabled' : 'Disabled'));
+            const control = module.toggleable
+                ? `<label class="module-manager-toggle"><input type="checkbox" data-module-toggle="${escContent(module.id)}" ${module.enabled ? 'checked' : ''}><span>${module.enabled ? 'Enabled' : 'Disabled'}</span></label>`
+                : `<span class="module-manager-state ${escContent(module.status)}">${escContent(stateLabel)}</span>`;
+            const features = (module.features || []).map(feature => `<li>${escContent(feature)}</li>`).join('');
+            const version = module.installed ? `Version ${escContent(module.version || '—')}` : 'Not installed';
+            return `<article class="module-manager-card ${module.enabled ? 'is-enabled' : ''} ${module.installed ? '' : 'is-planned'}">
+                <div class="module-manager-card-heading"><div><h3>${escContent(module.label)}</h3><span class="module-manager-id">${escContent(module.id)} · ${version}</span></div>${control}</div>
+                <p>${escContent(module.description)}</p>
+                <div class="module-manager-meta"><strong>Dependencies:</strong> ${escContent(moduleDependencyLabels(module.dependencies))}</div>
+                <ul>${features}</ul>
+            </article>`;
+        }).join('');
+        host.querySelectorAll('[data-module-toggle]').forEach(input => input.addEventListener('change', () => {
+            stagedEnabledModules = Array.from(host.querySelectorAll('[data-module-toggle]:checked')).map(control => control.dataset.moduleToggle);
+            currentModulePreview = null;
+            document.getElementById('moduleManagerPreview').textContent = 'Staged changes have not been previewed. Preview before applying.';
+            document.getElementById('applyModuleChangesButton').disabled = true;
+            document.getElementById('discardModuleChangesButton').disabled = false;
+            document.getElementById('previewModuleChangesButton').disabled = false;
+            const card = input.closest('.module-manager-card');
+            const label = card?.querySelector('.module-manager-toggle span');
+            if (label) label.textContent = input.checked ? 'Enabled' : 'Disabled';
+            setModuleManagerStatus('Module selections changed. Review their dependency effects before applying.', 'info');
+        }));
+        document.getElementById('previewModuleChangesButton').disabled = !currentUniverseId;
+        document.getElementById('applyModuleChangesButton').disabled = true;
+        document.getElementById('discardModuleChangesButton').disabled = true;
+        document.getElementById('moduleManagerPreview').textContent = 'No changes previewed.';
+    }
+    async function refreshModuleManager() {
+        if (!currentUniverseId) {
+            currentModuleConfiguration = null; currentModulePreview = null; stagedEnabledModules = [];
+            document.getElementById('moduleManagerUniverse').textContent = 'No universe selected';
+            document.getElementById('moduleManagerRevision').textContent = 'Load a universe to view its module configuration.';
+            document.getElementById('moduleManagerList').innerHTML = '<p class="module-manager-empty">Create or load a universe first. Module settings are stored independently for each universe.</p>';
+            document.getElementById('previewModuleChangesButton').disabled = true;
+            document.getElementById('applyModuleChangesButton').disabled = true;
+            document.getElementById('discardModuleChangesButton').disabled = true;
+            setModuleManagerStatus('Create or load a universe before managing its gameplay modules.');
+            return;
+        }
+        setModuleManagerStatus('Loading module configuration…');
+        try {
+            const data = await moduleManagerRequest('api/universe-modules.php?universe_id=' + encodeURIComponent(currentUniverseId));
+            renderModuleManager(data.configuration);
+            setModuleManagerStatus('Loaded installed and planned modules. Current gameplay data is preserved.', 'success');
+        } catch (error) {
+            setModuleManagerStatus('Module configuration could not be loaded: ' + error.message, 'error');
+            logActivity('error', 'Module configuration load failed', error.stack || error.message);
+        }
+    }
+    async function previewModuleManagerChanges() {
+        if (!currentUniverseId || !currentModuleConfiguration) return;
+        const button = document.getElementById('previewModuleChangesButton');
+        button.disabled = true; setModuleManagerStatus('Calculating dependencies and impact…');
+        try {
+            const data = await moduleManagerRequest('api/universe-modules-preview.php', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ universe_id: currentUniverseId, enabled_modules: stagedEnabledModules })
+            });
+            currentModulePreview = data.preview;
+            const preview = currentModulePreview;
+            const changes = preview.changes.length
+                ? preview.changes.map(change => `<li><strong>${escContent(change.label)}</strong>: ${escContent(change.from)} → <strong>${escContent(change.to)}</strong></li>`).join('')
+                : '<li>No activation changes are required.</li>';
+            const adjustments = preview.dependency_adjustments.length
+                ? `<h4>Dependency adjustments</h4><ul>${preview.dependency_adjustments.map(item => `<li>${escContent(item)}</li>`).join('')}</ul>` : '';
+            const impact = preview.impact.map(item => `<li>${escContent(item)}</li>`).join('');
+            document.getElementById('moduleManagerPreview').innerHTML = `<div class="module-preview-summary"><strong>${preview.executable ? 'Review these changes before applying' : 'No changes to apply'}</strong><span>Universe ${escContent(preview.universe_id)} · current revision ${preview.expected_revision}</span></div><h4>Activation changes</h4><ul>${changes}</ul>${adjustments}<h4>Gameplay impact</h4><ul>${impact}</ul><p class="field-help">Data preservation: ${preview.data_preserved ? 'confirmed — no saved module data will be deleted.' : 'not confirmed.'}</p>`;
+            document.getElementById('applyModuleChangesButton').disabled = !preview.executable;
+            document.getElementById('discardModuleChangesButton').disabled = false;
+            setModuleManagerStatus(preview.executable ? 'Impact preview ready. Applying requires a separate confirmation.' : 'Configuration already matches the requested state.', preview.executable ? 'success' : 'info');
+        } catch (error) {
+            currentModulePreview = null;
+            document.getElementById('moduleManagerPreview').textContent = 'Preview failed: ' + error.message;
+            document.getElementById('applyModuleChangesButton').disabled = true;
+            setModuleManagerStatus('Module impact preview failed: ' + error.message, 'error');
+        } finally { button.disabled = !currentUniverseId; }
+    }
+    async function applyModuleManagerChanges() {
+        const preview = currentModulePreview;
+        if (!preview?.executable || !currentUniverseId) return;
+        const summary = preview.changes.map(change => `${change.label}: ${change.from} to ${change.to}`).join('\n');
+        if (!window.confirm('Apply these gameplay module changes to this universe?\n\n' + summary + '\n\nExisting character and gameplay data will be retained.')) return;
+        const button = document.getElementById('applyModuleChangesButton'); button.disabled = true;
+        setModuleManagerStatus('Saving universe module configuration…');
+        try {
+            const data = await moduleManagerRequest('api/universe-modules-apply.php', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ universe_id: currentUniverseId, enabled_modules: preview.enabled_modules_after, expected_revision: preview.expected_revision, preview_hash: preview.preview_hash })
+            });
+            currentModulePreview = null;
+            renderModuleManager(data.result.configuration);
+            setModuleManagerStatus(data.result.changed ? 'Module configuration saved. ' + data.result.configuration.enabled_modules.length + ' optional gameplay module(s) enabled for this universe.' : 'No changes were necessary.', 'success');
+            logActivity('warning', 'Universe gameplay modules updated', currentUniverseId + ': ' + JSON.stringify(data.result.changes));
+        } catch (error) {
+            currentModulePreview = null;
+            setModuleManagerStatus('Module configuration was not applied: ' + error.message + '. Refresh and preview again before retrying.', 'error');
+            document.getElementById('moduleManagerPreview').textContent = 'The previous preview is no longer valid. Refresh the module configuration and generate a new preview.';
+            logActivity('error', 'Module configuration apply failed', error.stack || error.message);
+            await refreshModuleManager();
+        } finally { button.disabled = !currentModulePreview?.executable; }
+    }
+    function discardModuleManagerChanges() {
+        if (currentModuleConfiguration) renderModuleManager(currentModuleConfiguration);
+        else refreshModuleManager();
+        setModuleManagerStatus('Staged module changes discarded. Saved configuration is unchanged.', 'info');
+    }
+    document.getElementById('refreshModuleManagerButton')?.addEventListener('click', refreshModuleManager);
+    document.getElementById('previewModuleChangesButton')?.addEventListener('click', previewModuleManagerChanges);
+    document.getElementById('applyModuleChangesButton')?.addEventListener('click', applyModuleManagerChanges);
+    document.getElementById('discardModuleChangesButton')?.addEventListener('click', discardModuleManagerChanges);
     function currentContentDocument() { return contentDraftDocuments[contentCatalogSelect.value]; }
     function selectedContentDocument() {
         if (document.getElementById('contentAdvancedDetails').open) {
@@ -155,6 +532,7 @@
         const options = Object.entries(items).map(([id, item]) => `<option value="${escContent(id)}" ${id===selected?'selected':''}>${escContent(item.label || id)} (${escContent(id)})</option>`).join('');
         return `<option value="">Choose item…</option>${options}`;
     }
+    function materialCategoryOptions(selected='') { const categories=materialCategoryDocument?.entries||{}; return '<option value="">No material category</option>'+Object.entries(categories).map(([id,c])=>`<option value="${escContent(id)}" ${id===selected?'selected':''}>${escContent(c.label||id)}</option>`).join(''); }
     function itemCategoryOptions(selected='') {
         const categories = contentDraftDocuments.item_categories?.entries || {};
         return `<option value="">Choose category…</option>` + Object.entries(categories).map(([id, category]) => `<option value="${escContent(id)}" ${id===selected?'selected':''}>${escContent(category.label || id)} (${escContent(id)})</option>`).join('');
@@ -233,14 +611,14 @@
         if (!doc) return;
         editingNewContentEntry = id === '__new__';
         const entry = editingNewContentEntry ? {} : cloneContent(doc.entries?.[id] || {});
-        document.getElementById('contentEntryHeading').textContent = editingNewContentEntry ? `New ${contentEntryLabels[catalog]}` : (entry.label || id);
+        document.getElementById('contentEntryHeading').textContent = editingNewContentEntry ? `Add ${contentEntryLabels[catalog]} · ${currentUniverseName || 'No managed universe'}` : `Edit Content Item · ${entry.label || id} (${id})`;
         let html = '';
         if (editingNewContentEntry) html += contentInput('Stable ID (lowercase letters, numbers, underscores)', 'id', '', 'text', 'pattern="[a-z][a-z0-9_]{1,63}" maxlength="64" required');
         else html += `<p class="field-help">Stable ID: <code>${escContent(id)}</code>. Existing IDs cannot be renamed here.</p>`;
         html += `<div class="content-field-grid">${contentInput('Display name', 'label', entry.label || '')}`;
         if (catalog === 'items') {
-            html += `<div class="content-field"><label for="entryField_category">Category</label><select id="entryField_category" data-field="category" required>${itemCategoryOptions(entry.category || '')}</select><p class="field-help">Categories are defined in config/content/item-categories.json. Choose an approved category; arbitrary text is not accepted.</p></div>`;
-            html += `</div>${contentTextarea('Description', 'description', entry.description || '')}<div class="content-field"><label><input data-field="stackable" type="checkbox" ${entry.stackable ? 'checked':''} style="width:auto;min-height:0"> Stackable inventory item</label></div>${renderCharacteristicFields(entry.category || Object.keys(contentDraftDocuments.item_categories?.entries || {})[0] || '', entry.characteristics || {})}`;
+            html += `<div class="content-field"><label for="entryField_category">Item Category</label><select id="entryField_category" data-field="category" required>${itemCategoryOptions(entry.category || '')}</select><p class="field-help">Classifies the item as a resource, material, component, or tool.</p></div><div class="content-field"><label for="entryField_material_category_id">Material Category</label><select id="entryField_material_category_id" data-field="material_category_id">${materialCategoryOptions(entry.material_category_id || '')}</select><p class="field-help">Optional grouping used by recipes, such as Stone. Manage these groupings in the Material Categories tab.</p></div>`;
+            html += `</div>${contentTextarea('Description', 'description', entry.description || '')}<div class="content-field"><label><input data-field="stackable" type="checkbox" ${entry.stackable ? 'checked':''} style="width:auto;min-height:0"> Stackable inventory item</label></div><h4>Universal Item Properties</h4><p class="field-help">Shared properties for every item. Creation Date is assigned automatically when first saved.</p><div class="content-field-grid">${contentInput('Tech Level (TL)','tl',entry.tl ?? '')}${contentInput('Quality Level (QL)','ql',entry.ql ?? '')}${contentInput('Cost','cost',entry.cost ?? '')}${contentInput('Weight','weight',entry.weight ?? '')}${contentInput('Durability','durability',entry.durability ?? '')}${contentInput('Creator','creator',entry.creator ?? '')}${contentInput('Owner','owner',entry.owner ?? '')}${contentInput('Creation Date','created_at',entry.created_at || 'Assigned automatically','text','readonly')}</div><h4>Images &amp; Models</h4><p class="field-help">Optional assets are attached to this stable item ID. SVG remains vector; GLB remains a binary 3D model.</p><div class="item-asset-grid"><section class="item-asset-card"><h5>SVG Icon</h5><div class="item-asset-preview">${entry.icon_asset ? `<img src="api/content-item-asset.php?item_id=${encodeURIComponent(id)}&amp;kind=icon&amp;v=${encodeURIComponent(entry.icon_asset)}" alt="${escContent(entry.label||id)} icon preview">` : '<span>No icon uploaded</span>'}</div><p class="field-help">${entry.icon_asset ? escContent(entry.icon_asset.split('/').pop()) : 'PNG and embedded raster images are not accepted.'}</p><input type="file" id="itemIconUpload" accept="image/svg+xml,.svg" ${editingNewContentEntry?'disabled':''}><div class="actions"><button type="button" class="secondary" id="itemIconUploadButton" ${editingNewContentEntry?'disabled':''}>Upload / Replace SVG</button><button type="button" class="secondary" id="itemIconRemoveButton" ${!entry.icon_asset?'disabled':''}>Remove</button></div></section><section class="item-asset-card"><h5>GLB 3D Model</h5><div class="item-asset-preview item-model-preview">${entry.model_asset ? '<span>3D model attached</span>' : '<span>No model uploaded</span>'}</div><p class="field-help">${entry.model_asset ? escContent(entry.model_asset.split('/').pop()) : 'Self-contained glTF 2.0 binary model; external resources are rejected.'}</p><input type="file" id="itemModelUpload" accept="model/gltf-binary,.glb" ${editingNewContentEntry?'disabled':''}><div class="actions"><button type="button" class="secondary" id="itemModelUploadButton" ${editingNewContentEntry?'disabled':''}>Upload / Replace GLB</button><button type="button" class="secondary" id="itemModelRemoveButton" ${!entry.model_asset?'disabled':''}>Remove</button></div></section></div>${renderCharacteristicFields(entry.category || Object.keys(contentDraftDocuments.item_categories?.entries || {})[0] || '', entry.characteristics || {})}`;
         } else if (catalog === 'recipes') {
             html += `</div>${contentTextarea('Description', 'description', entry.description || '')}${quantityRows(entry.inputs || {})}<div class="content-field-grid"><div class="content-field"><label for="entryField_output_resource">Output item</label><select id="entryField_output_resource" data-field="output_resource">${itemOptions(entry.output?.resource || '')}</select></div>${contentInput('Output quantity', 'output_quantity', entry.output?.quantity ?? 1, 'number', 'min="1" max="1000000" step="1"')}</div>`;
         } else if (catalog === 'discoveries') {
@@ -258,20 +636,123 @@
             });
         }
         bindQuantityRows();
+        if (catalog === 'items' && !editingNewContentEntry) {
+            document.getElementById('itemIconUploadButton')?.addEventListener('click',()=>uploadItemAsset(id,'icon'));
+            document.getElementById('itemModelUploadButton')?.addEventListener('click',()=>uploadItemAsset(id,'model'));
+            document.getElementById('itemIconRemoveButton')?.addEventListener('click',()=>removeItemAsset(id,'icon'));
+            document.getElementById('itemModelRemoveButton')?.addEventListener('click',()=>removeItemAsset(id,'model'));
+        }
         document.getElementById('contentApplyEntryButton').disabled = false;
         document.getElementById('contentDeleteEntryButton').disabled = editingNewContentEntry;
+    }
+    async function uploadItemAsset(itemId, kind) {
+        try {
+            if (contentDraftDirty.items) throw new Error('Save the item changes before uploading an asset.');
+            const input=document.getElementById(kind==='icon'?'itemIconUpload':'itemModelUpload');
+            const file=input?.files?.[0]; if(!file) throw new Error(`Choose an ${kind==='icon'?'SVG':'GLB'} file first.`);
+            const form=new FormData(); form.append('item_id',itemId); form.append('kind',kind); form.append('asset',file);
+            contentManagementStatus.className='status info'; contentManagementStatus.textContent=`Validating and uploading ${kind==='icon'?'SVG icon':'GLB model'}…`;
+            const response=await fetch('api/content-item-asset-upload.php',{method:'POST',body:form,cache:'no-store'}); const raw=await response.text(); let data; try{data=JSON.parse(raw);}catch{throw new Error(response.status===413?'The server rejected this upload as too large. Check Apache request limits and PHP post_max_size/upload_max_filesize.':`Upload endpoint returned non-JSON data (HTTP ${response.status}). Check PHP/Apache upload limits and server logs.`);}
+            if(!response.ok||!data.ok) throw new Error(data.error?.message||`Asset upload failed (HTTP ${response.status}).`);
+            await loadContentEditor(); contentEntrySelect.value=itemId; renderContentEntry(itemId);
+            contentManagementStatus.className='status success'; contentManagementStatus.textContent=`${kind==='icon'?'SVG icon':'GLB model'} uploaded and attached to ${itemId}. Item catalog revision ${data.asset.revision}.`;
+            logActivity('info','Item asset uploaded',`${itemId}: ${data.asset.asset}`);
+        } catch(error) {contentManagementStatus.className='status error';contentManagementStatus.textContent='Asset upload failed: '+error.message;logActivity('error','Item asset upload failed',`${itemId}/${kind}: ${error.message}`);}
+    }
+    async function removeItemAsset(itemId, kind) {
+        if(!confirm(`Remove the ${kind==='icon'?'SVG icon':'GLB model'} from ${itemId}?`)) return;
+        try {
+            if(contentDraftDirty.items) throw new Error('Save the item changes before removing an asset.');
+            const data=await contentApiRequest('api/content-item-asset-remove.php',{item_id:itemId,kind});
+            await loadContentEditor(); contentEntrySelect.value=itemId; renderContentEntry(itemId);
+            contentManagementStatus.className='status success'; contentManagementStatus.textContent=`${kind==='icon'?'SVG icon':'GLB model'} removed from ${itemId}.`;
+            logActivity('info','Item asset removed',`${itemId}/${kind}`);
+        } catch(error) {contentManagementStatus.className='status error';contentManagementStatus.textContent='Asset removal failed: '+error.message;logActivity('error','Item asset removal failed',`${itemId}/${kind}: ${error.message}`);}
     }
     function refreshContentEntryList(preferredId='') {
         const doc = currentContentDocument();
         const entries = doc?.entries || {};
-        contentEntrySelect.replaceChildren();
-        Object.entries(entries).sort((a,b) => String(a[1]?.label || a[0]).localeCompare(String(b[1]?.label || b[0]))).forEach(([id,entry]) => contentEntrySelect.add(new Option(`${entry.label || id} — ${id}`, id)));
-        if (preferredId === '__new__') { contentEntrySelect.add(new Option('+ New entry (draft)', '__new__')); contentEntrySelect.value='__new__'; }
-        else if (preferredId && entries[preferredId]) contentEntrySelect.value=preferredId;
-        else if (contentEntrySelect.options.length) contentEntrySelect.selectedIndex=0;
-        if (contentEntrySelect.value) renderContentEntry(contentEntrySelect.value);
-        else { contentEntryForm.innerHTML='<p>No entries in this catalog yet. Choose “New entry” to add one.</p>'; document.getElementById('contentEntryHeading').textContent='Entry editor'; document.getElementById('contentDeleteEntryButton').disabled=true; }
-        document.getElementById('contentEntryHelp').textContent = `${Object.keys(entries).length} entries in ${contentCatalogLabels[contentCatalogSelect.value]}. Changes are drafts until the catalog is saved.`;
+        const search = (document.getElementById('contentEntrySearch')?.value || '').trim().toLowerCase();
+        const all = Object.entries(entries).sort((a,b) => String(a[1]?.label || a[0]).localeCompare(String(b[1]?.label || b[0])));
+        const filtered = all.filter(([id,e]) => !search || `${e.label||id} ${id}`.toLowerCase().includes(search));
+        const pages = Math.max(1, Math.ceil(filtered.length / contentPageSize)); contentPage = Math.min(contentPage,pages);
+        const slice = filtered.slice((contentPage-1)*contentPageSize,contentPage*contentPageSize);
+        const tbody = document.getElementById('contentEntryTableBody');
+        tbody.replaceChildren();
+        if (!slice.length) { const tr=document.createElement('tr'); const td=document.createElement('td'); td.colSpan=4; td.textContent='No matching entries.'; tr.append(td); tbody.append(tr); }
+        slice.forEach(([id,e]) => {
+            const tr=document.createElement('tr');
+            const label=document.createElement('td'); label.textContent=e.label||id;
+            const stable=document.createElement('td'); stable.textContent=id;
+            const status=document.createElement('td'); status.textContent=e.enabled===false?'Disabled':'Enabled'; status.className=e.enabled===false?'status-disabled':'status-enabled';
+            const actions=document.createElement('td'); actions.className='content-row-actions';
+            const edit=document.createElement('button'); edit.type='button'; edit.className='secondary'; edit.textContent='Edit'; edit.addEventListener('click',()=>{contentEntrySelect.value=id;renderContentEntry(id);document.getElementById('contentEntryHeading').scrollIntoView({behavior:'smooth',block:'start'});});
+            const toggle=document.createElement('button'); toggle.type='button'; toggle.className='secondary'; toggle.textContent=e.enabled===false?'Enable':'Disable'; toggle.addEventListener('click',()=>setContentEntryEnabled(id,e.enabled===false));
+            const del=document.createElement('button'); del.type='button'; del.className='secondary'; del.textContent='Delete'; del.addEventListener('click',()=>deleteContentEntry(id));
+            actions.append(edit,toggle,del); tr.append(label,stable,status,actions); tbody.append(tr);
+        });
+        document.getElementById('contentPageSummary').textContent=`Page ${contentPage} of ${pages} · ${filtered.length} entries`;
+        document.getElementById('contentPrevPage').disabled=contentPage<=1; document.getElementById('contentNextPage').disabled=contentPage>=pages;
+        contentEntrySelect.replaceChildren(); all.forEach(([id,e])=>contentEntrySelect.add(new Option(`${e.label||id} — ${id}`,id)));
+        if (preferredId==='__new__') contentEntrySelect.value=''; else if(preferredId&&entries[preferredId]) contentEntrySelect.value=preferredId;
+        document.getElementById('contentEntryHelp').textContent=`${all.length} entries in ${contentCatalogLabels[contentCatalogSelect.value]}. Showing ${contentPageSize} per page.`;
+    }
+    async function persistContentCatalog(message='Entry saved') {
+        const catalog=contentCatalogSelect.value;
+        const valid=await contentApiRequest('api/content-validate.php',{catalog,document:cloneContent(currentContentDocument())});
+        const data=await contentApiRequest('api/content-save.php',{catalog,expected_revision:contentRevisions[catalog],document:cloneContent(currentContentDocument())});
+        const saved=cloneContent(currentContentDocument()); saved.revision=data.saved.revision; if(data.saved.updated_at)saved.updated_at=data.saved.updated_at;
+        contentRevisions[catalog]=data.saved.revision; contentDraftDocuments[catalog]=saved; contentDraftDirty[catalog]=false;
+        contentJsonEditor.value=JSON.stringify(saved,null,2); refreshContentEntryList(contentEntrySelect.value);
+        await loadGameContent();
+        contentManagementStatus.className='status success'; contentManagementStatus.textContent=`${message}: ${data.saved.entry_count} entries saved (revision ${data.saved.revision}).`;
+        return data;
+    }
+    async function setContentEntryEnabled(id,enabled) {
+        const doc=currentContentDocument(); if(!doc?.entries?.[id])return;
+        doc.entries[id].enabled=enabled; contentDraftDocuments[contentCatalogSelect.value]=doc;
+        try { await persistContentCatalog(`${doc.entries[id].label||id} ${enabled?'enabled':'disabled'}`); }
+        catch(e){doc.entries[id].enabled=!enabled;contentManagementStatus.className='status error';contentManagementStatus.textContent='Status change failed: '+e.message;}
+    }
+    async function executeContentDeletion(id, action) {
+        const result=await contentApiRequest('api/content-delete.php',{item_id:id,action});
+        logActivity('warning','Content deletion operation',JSON.stringify(result.result));
+        contentManagementStatus.className='status success';
+        contentManagementStatus.textContent=action==='disable_only'?`Item ${id} disabled.`:`Item ${id} deleted. ${result.result.dependency_count} dependent definitions processed. Backup: ${result.result.backup_directory}`;
+        await loadContentEditor();
+        contentEntryForm.innerHTML='<p>Choose an entry to edit.</p>';
+    }
+    async function deleteContentEntry(id) {
+        const catalog=contentCatalogSelect.value;
+        const doc=currentContentDocument(), entry=doc?.entries?.[id]; if(!entry)return;
+        if(catalog!=='items') {
+            if(!confirm(`Delete “${entry.label||id}” (${id})?`))return;
+            const backup=cloneContent(doc); delete doc.entries[id];
+            try { await persistContentCatalog(`${entry.label||id} deleted`); }
+            catch(e){contentDraftDocuments[catalog]=backup;refreshContentEntryList(id);contentManagementStatus.className='status error';contentManagementStatus.textContent='Delete failed; no changes were committed: '+e.message;}
+            return;
+        }
+        try {
+            contentManagementStatus.className='status info'; contentManagementStatus.textContent='Checking dependencies across CORE…';
+            const analysis=await contentApiRequest('api/content-dependencies.php',{item_id:id});
+            if(analysis.analysis.scan_errors?.length)throw new Error('Dependency scan incomplete: '+analysis.analysis.scan_errors.join(' | '));
+            const refs=analysis.analysis.dependencies||[];
+            if(!refs.length) {
+                if(!confirm(`Delete “${entry.label||id}” (${id})? No dependencies were found. A backup will be created.`))return;
+                await executeContentDeletion(id,'delete_with_dependencies'); return;
+            }
+            const dialog=document.getElementById('contentDependencyDialog');
+            document.getElementById('contentDependencyTitle').textContent=`Dependencies for ${entry.label||id}`;
+            document.getElementById('contentDependencyMessage').textContent=`${refs.length} definition(s) reference ${entry.label||id} (${id}). Choose how CORE should handle them.`;
+            const list=document.getElementById('contentDependencyList'); list.replaceChildren();
+            refs.forEach(ref=>{const article=document.createElement('article');const strong=document.createElement('strong');strong.textContent=`${ref.label||ref.id} (${ref.id})`;const meta=document.createElement('div');meta.textContent=`${ref.type} · ${ref.file} · ${ref.field}${ref.deleted?' · deleted/retained':''}${!ref.enabled?' · disabled':''}`;article.append(strong,meta);list.append(article);});
+            const close=()=>{if(dialog.open)dialog.close();};
+            document.getElementById('dependencyCancelButton').onclick=close;
+            document.getElementById('dependencyDeleteOnlyButton').onclick=async()=>{close();try{await executeContentDeletion(id,'delete_only');}catch(e){contentManagementStatus.className='status error';contentManagementStatus.textContent='Delete Item Only failed: '+e.message;}};
+            document.getElementById('dependencyDeleteAllButton').onclick=async()=>{close();if(!confirm(`CLEAN DELETE\n\nDelete ${entry.label||id} and all ${refs.length} directly dependent definitions?\n\nCORE will back up every affected file. This cannot be undone from the Workbench.`))return;try{await executeContentDeletion(id,'delete_with_dependencies');}catch(e){contentManagementStatus.className='status error';contentManagementStatus.textContent='Clean delete failed: '+e.message;}};
+            document.getElementById('dependencyDisableButton').onclick=async()=>{close();try{await executeContentDeletion(id,'disable_only');}catch(e){contentManagementStatus.className='status error';contentManagementStatus.textContent='Disable failed: '+e.message;}};
+            dialog.showModal();
+        } catch(e) {contentManagementStatus.className='status error';contentManagementStatus.textContent='Deletion could not proceed: '+e.message;logActivity('error','Content dependency analysis failed',`${id}: ${e.message}`);}
     }
     function applyContentEntry() {
         const catalog = contentCatalogSelect.value;
@@ -284,10 +765,13 @@
         const id = editingNewContentEntry ? String(idField?.value || '').trim() : contentEntrySelect.value;
         if (!/^[a-z][a-z0-9_]{1,63}$/.test(id)) throw new Error('Entry ID must start with a lowercase letter and contain 2–64 lowercase letters, numbers, or underscores.');
         if (editingNewContentEntry && Object.prototype.hasOwnProperty.call(doc.entries,id)) throw new Error(`ID “${id}” already exists. Choose a unique ID.`);
-        const entry = { label: String(value('label')).trim() };
+        const previousEntry = editingNewContentEntry ? {} : (doc.entries[id] || {});
+        const entry = { ...previousEntry, label: String(value('label')).trim(), enabled: previousEntry.enabled !== false };
         if (!entry.label) throw new Error('Display name is required.');
         if (catalog === 'items') {
-            entry.category=String(value('category')).trim(); entry.description=value('description'); entry.stackable=!!read('stackable')?.checked; entry.characteristics=readCharacteristicValues();
+            entry.category=String(value('category')).trim(); entry.material_category_id=String(value('material_category_id')).trim(); if(!entry.material_category_id)delete entry.material_category_id; entry.description=value('description'); entry.stackable=!!read('stackable')?.checked; entry.characteristics=readCharacteristicValues();
+            const numeric = (field,label) => { const raw=value(field).trim(); if(raw==='') return null; const n=Number(raw); if(!Number.isFinite(n)||n<0) throw new Error(`${label} must be a non-negative number.`); return n; };
+            entry.tl=numeric('tl','Tech Level'); entry.ql=numeric('ql','Quality Level'); entry.cost=numeric('cost','Cost'); entry.weight=numeric('weight','Weight'); entry.durability=numeric('durability','Durability'); entry.creator=String(value('creator')).trim(); entry.owner=String(value('owner')).trim();
         } else if (catalog === 'recipes') {
             entry.description=value('description'); entry.inputs=collectQuantityRows(); entry.output={resource:value('output_resource'),quantity:integer('output_quantity','Output quantity')};
         } else if (catalog === 'discoveries') {
@@ -301,7 +785,7 @@
         contentJsonEditor.value=JSON.stringify(doc,null,2);
         refreshContentEntryList(id);
         contentManagementStatus.className='status info';
-        contentManagementStatus.textContent=`Draft updated: ${entry.label} (${id}). Validate or save the catalog to commit it to disk.`;
+        contentManagementStatus.textContent=`Entry updated in editor: ${entry.label} (${id}). Save entry to commit it to disk.`;
         logActivity('info','Content entry draft updated',`${catalog}/${id}`);
     }
     function collectQuantityRows() {
@@ -325,6 +809,12 @@
             const data=await response.json();
             if (!response.ok || !data.ok || !data.content?.[catalog]) throw new Error(data.error?.message || 'Could not load content catalogs.');
             loadedContentDocuments=data.content; contentDraftDocuments=cloneContent(data.content);
+            // The primary content catalogs must never depend on optional material-category
+            // administration. This endpoint is not part of the current server API; a failed
+            // optional lookup previously aborted this routine before the item list rendered.
+            // Keep the item editor usable and let the separate category manager report its
+            // own availability without blocking the catalog.
+            materialCategoryDocument = materialCategoryDocument || {schema_version:1, revision:1, entries:{}};
             contentDraftDirty={ items:false, recipes:false, discoveries:false, ship_modules:false };
             for (const key of Object.keys(contentRevisions)) contentRevisions[key]=Number.isInteger(data.content[key]?.revision)?data.content[key].revision:1;
             for (const key of Object.keys(contentDraftDocuments)) delete contentDraftDocuments[key].catalog;
@@ -352,7 +842,8 @@
     }
     document.getElementById('contentLoadButton').addEventListener('click',()=>{
         if (Object.values(contentDraftDirty).some(Boolean) && !confirm('Reload all catalogs from the server? This will discard unsaved content drafts.')) return;
-        loadContentEditor();
+        // Game content is global, not universe-owned. Load it independently of universe selection.
+    loadContentEditor();
     });
     // Category-specific characteristic schema manager (forms only; raw JSON is not required).
     const schemaCategorySelect=document.getElementById('schemaCategorySelect'), schemaFieldSelect=document.getElementById('schemaFieldSelect');
@@ -386,47 +877,125 @@
     schemaCategorySelect.addEventListener('change',()=>refreshSchemaFields());schemaFieldSelect.addEventListener('change',()=>loadSchemaField(schemaFieldSelect.value));document.getElementById('schemaFieldType').addEventListener('change',syncSchemaTypeFields);document.getElementById('schemaNewFieldButton').addEventListener('click',()=>{clearSchemaField();document.getElementById('schemaFieldId').focus();});document.getElementById('schemaApplyFieldButton').addEventListener('click',()=>{try{applySchemaField();}catch(e){schemaMsg('error',e.message);}});document.getElementById('schemaRemoveFieldButton').addEventListener('click',()=>{const id=schemaFieldSelect.value;if(!id||!confirm(`Remove characteristic “${id}” from category ${schemaCategorySelect.value}? Existing item values are checked before saving.`))return;delete schemaCurrentCategory().fields[id];schemaDoc.dirty=true;refreshSchemaFields();schemaMsg('info',`Removed ${id} from draft. Save validation will check existing items.`);});document.getElementById('schemaReloadButton').addEventListener('click',loadSchemaManager);document.getElementById('schemaValidateButton').addEventListener('click',validateSchemaManager);document.getElementById('schemaSaveButton').addEventListener('click',saveSchemaManager);
     loadSchemaManager();
 
+    // Material category management is separate from the broad Item Category taxonomy.
+    const materialCategorySelect=document.getElementById('materialCategorySelect');
+    const materialCategoryStatus=document.getElementById('materialCategoryStatus');
+    const materialCategoryOutput=document.getElementById('materialCategoryOutput');
+    let materialCategoryRevision=1, materialCategoryDraft={}, materialCategoryNew=false;
+    function materialCategoryMsg(kind,msg,detail=''){materialCategoryStatus.className='status '+kind;materialCategoryStatus.textContent=msg;materialCategoryOutput.textContent=detail;}
+    function renderMaterialCategoryChoices(preferred=''){materialCategorySelect.replaceChildren(new Option('Choose a material category…',''));Object.entries(materialCategoryDraft).sort((a,b)=>(a[1].label||a[0]).localeCompare(b[1].label||b[0])).forEach(([id,c])=>materialCategorySelect.add(new Option(`${c.label||id} (${id})`,id)));if(preferred&&materialCategoryDraft[preferred])materialCategorySelect.value=preferred;else if(materialCategorySelect.options.length>1)materialCategorySelect.selectedIndex=1;loadMaterialCategoryFields();}
+    function loadMaterialCategoryFields(){const id=materialCategorySelect.value,c=materialCategoryDraft[id];materialCategoryNew=!c;document.getElementById('materialCategoryId').value=id||'';document.getElementById('materialCategoryId').disabled=!!c;document.getElementById('materialCategoryLabel').value=c?.label||'';document.getElementById('materialCategoryDescription').value=c?.description||'';document.getElementById('materialCategoryRemoveButton').disabled=!c;}
+    async function loadMaterialCategories(){try{materialCategoryMsg('info','Loading material categories…');const r=await fetch('api/content-material-categories.php',{headers:{'Accept':'application/json'},cache:'no-store'});const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.error?.message||'Could not load material categories.');materialCategoryDocument=d.document;materialCategoryRevision=d.document.revision||1;materialCategoryDraft=cloneContent(d.document.entries||{});renderMaterialCategoryChoices();materialCategoryMsg('success',`Loaded ${Object.keys(materialCategoryDraft).length} material categories · revision ${materialCategoryRevision}.`);}catch(e){materialCategoryMsg('error','Material categories could not be loaded: '+e.message);}}
+    document.getElementById('materialCategoryNewButton').addEventListener('click',()=>{materialCategorySelect.value='';materialCategoryNew=true;document.getElementById('materialCategoryId').disabled=false;document.getElementById('materialCategoryId').value='';document.getElementById('materialCategoryLabel').value='';document.getElementById('materialCategoryDescription').value='';document.getElementById('materialCategoryRemoveButton').disabled=true;});
+    materialCategorySelect.addEventListener('change',loadMaterialCategoryFields);
+    document.getElementById('materialCategoryApplyButton').addEventListener('click',()=>{const id=document.getElementById('materialCategoryId').value.trim(),label=document.getElementById('materialCategoryLabel').value.trim(),description=document.getElementById('materialCategoryDescription').value.trim();if(!/^[a-z][a-z0-9_]{1,63}$/.test(id))return materialCategoryMsg('error','Use a stable ID with lowercase letters, numbers, and underscores.');if(!label)return materialCategoryMsg('error','Enter a display name for this material category.');if(materialCategoryNew&&materialCategoryDraft[id])return materialCategoryMsg('error','That category ID already exists.');materialCategoryDraft[id]={...(materialCategoryDraft[id]||{}),label,description};renderMaterialCategoryChoices(id);materialCategoryMsg('info',`Draft updated: ${label}. Save categories to commit the change.`);});
+    document.getElementById('materialCategoryRemoveButton').addEventListener('click',()=>{const id=materialCategorySelect.value;if(!id)return;if(Object.values(contentDraftDocuments.items?.entries||{}).some(item=>item.material_category_id===id)){materialCategoryMsg('error','This category is assigned to one or more items. Reassign those items before deleting it.');return;}if(!confirm(`Delete material category ${id}?`))return;delete materialCategoryDraft[id];renderMaterialCategoryChoices();materialCategoryMsg('info','Category removed from the draft. Save categories to commit.');});
+    document.getElementById('materialCategorySaveButton').addEventListener('click',async()=>{try{const r=await fetch('api/content-material-categories.php',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({expected_revision:materialCategoryRevision,entries:materialCategoryDraft}),cache:'no-store'});const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.error?.message||'Could not save material categories.');materialCategoryRevision=d.saved.revision;materialCategoryMsg('success',`Saved ${d.saved.entry_count} material categories (revision ${materialCategoryRevision}). Backup: ${d.saved.backup_file}`);await loadContentEditor();await loadMaterialCategories();}catch(e){materialCategoryMsg('error','Material categories were not saved: '+e.message);}});
+    document.getElementById('materialCategoryReloadButton').addEventListener('click',loadMaterialCategories);
+
+
+    // Global skill definitions are edited independently from item/recipe catalogs.
+    const skillSelect=document.getElementById('skillSelect');
+    const skillStatus=document.getElementById('skillStatus');
+    const skillOutput=document.getElementById('skillOutput');
+    let skillRevision=1, skillExperiencePerLevel=100, skillDraft={}, skillIsNew=false, skillLoaded=false;
+    function skillMsg(kind,message,detail=''){skillStatus.className='status '+kind;skillStatus.textContent=message;skillOutput.textContent=detail;}
+    function renderSkillChoices(preferred=''){
+        skillSelect.replaceChildren(new Option('Choose a skill…',''));
+        Object.entries(skillDraft).sort((a,b)=>(a[1].label||a[0]).localeCompare(b[1].label||b[0])).forEach(([id,skill])=>skillSelect.add(new Option(`${skill.label||id} (${id})${skill.enabled===false?' — disabled':''}`,id)));
+        if(preferred&&skillDraft[preferred])skillSelect.value=preferred;else if(skillSelect.options.length>1)skillSelect.selectedIndex=1;
+        loadSkillFields();
+    }
+    function loadSkillFields(){
+        const id=skillSelect.value,skill=skillDraft[id];skillIsNew=!skill;
+        document.getElementById('skillId').value=id||'';document.getElementById('skillId').disabled=!!skill;
+        document.getElementById('skillLabel').value=skill?.label||'';
+        document.getElementById('skillCategory').value=skill?.category||'';
+        document.getElementById('skillAttribute').value=skill?.governing_attribute||'';
+        document.getElementById('skillMaxLevel').value=skill?.max_level??5;
+        document.getElementById('skillDescription').value=skill?.description||'';
+        document.getElementById('skillExperiencePerLevel').value=skillExperiencePerLevel;
+        document.getElementById('skillClickBehavior').value=skill?.click_behavior||'open_skill_details';
+        document.getElementById('skillClickTarget').value=skill?.click_target||'crafting';
+        document.getElementById('skillClickAction').value=skill?.click_action||'planetary.survey.open';
+        syncSkillClickFields();
+        const toggle=document.getElementById('skillDisableButton');toggle.disabled=!skill;toggle.textContent=skill?.enabled===false?'Enable skill':'Disable skill';
+    }
+    async function loadSkills(){
+        try{
+            skillMsg('info','Loading skill definitions…');
+            const r=await fetch('api/content-skills.php',{headers:{'Accept':'application/json'},cache:'no-store'}),d=await r.json();
+            if(!r.ok||!d.ok||!d.document?.entries)throw new Error(d.error?.message||'Could not load skill definitions.');
+            skillRevision=d.document.revision||1;skillExperiencePerLevel=d.document.experience_per_level||100;
+            skillDraft=cloneContent(d.document.entries);skillLoaded=true;renderSkillChoices();
+            skillMsg('success',`Loaded ${Object.keys(skillDraft).length} skills · revision ${skillRevision}.`);
+        }catch(e){skillLoaded=false;skillMsg('error','Skills could not be loaded: '+e.message);}
+    }
+    document.getElementById('skillNewButton').addEventListener('click',()=>{
+        skillSelect.value='';skillIsNew=true;document.getElementById('skillId').disabled=false;
+        ['skillId','skillLabel','skillCategory','skillAttribute','skillDescription'].forEach(id=>document.getElementById(id).value='');
+        document.getElementById('skillMaxLevel').value=5;document.getElementById('skillExperiencePerLevel').value=skillExperiencePerLevel;
+        document.getElementById('skillClickBehavior').value='open_skill_details';document.getElementById('skillClickTarget').value='crafting';document.getElementById('skillClickAction').value='planetary.survey.open';syncSkillClickFields();
+        document.getElementById('skillDisableButton').disabled=true;
+    });
+    skillSelect.addEventListener('change',loadSkillFields);
+    function syncSkillClickFields(){const behavior=document.getElementById('skillClickBehavior').value;document.getElementById('skillClickTargetWrap').hidden=behavior!=='open_window';document.getElementById('skillClickActionWrap').hidden=behavior!=='execute_action';}
+    document.getElementById('skillClickBehavior').addEventListener('change',syncSkillClickFields);
+    document.getElementById('skillApplyButton').addEventListener('click',()=>{
+        const id=document.getElementById('skillId').value.trim(),label=document.getElementById('skillLabel').value.trim(),
+            category=document.getElementById('skillCategory').value.trim(),attribute=document.getElementById('skillAttribute').value.trim(),
+            description=document.getElementById('skillDescription').value.trim(),maxLevel=Number(document.getElementById('skillMaxLevel').value);
+        if(!/^[a-z][a-z0-9_]{1,63}$/.test(id))return skillMsg('error','Use a stable ID with lowercase letters, numbers, and underscores.');
+        if(!label||!category||!attribute)return skillMsg('error','Enter a display name, category, and governing attribute.');
+        if(!Number.isInteger(maxLevel)||maxLevel<1||maxLevel>100)return skillMsg('error','Maximum level must be an integer from 1 to 100.');
+        if(skillIsNew&&skillDraft[id])return skillMsg('error','That skill ID already exists.');
+        const experience=Number(document.getElementById('skillExperiencePerLevel').value);
+        if(!Number.isInteger(experience)||experience<1||experience>100000)return skillMsg('error','Experience per level must be an integer from 1 to 100,000.');
+        skillExperiencePerLevel=experience;
+        const clickBehavior=document.getElementById('skillClickBehavior').value;
+        const definition={...(skillDraft[id]||{}),label,description,category,governing_attribute:attribute,max_level:maxLevel,enabled:skillDraft[id]?.enabled!==false,click_behavior:clickBehavior};
+        if(clickBehavior==='open_window')definition.click_target=document.getElementById('skillClickTarget').value;else delete definition.click_target;
+        if(clickBehavior==='execute_action')definition.click_action=document.getElementById('skillClickAction').value;else delete definition.click_action;
+        skillDraft[id]=definition;
+        renderSkillChoices(id);skillMsg('info',`Draft updated: ${label}. Save skills to commit the change.`);
+    });
+    document.getElementById('skillDisableButton').addEventListener('click',()=>{
+        const id=skillSelect.value,skill=skillDraft[id];if(!skill)return;
+        skill.enabled=skill.enabled===false;
+        renderSkillChoices(id);
+        skillMsg('info',`${skill.enabled===false?'Disabled':'Enabled'} ${skill.label}. Save skills to commit the change.`);
+    });
+    document.getElementById('skillSaveButton').addEventListener('click',async()=>{
+        try{
+            const r=await fetch('api/content-skills.php',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({expected_revision:skillRevision,experience_per_level:skillExperiencePerLevel,entries:skillDraft}),cache:'no-store'});
+            const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.error?.message||'Could not save skills.');
+            skillRevision=d.saved.revision;skillMsg('success',`Saved ${d.saved.entry_count} skills (revision ${skillRevision}). Backup: ${d.saved.backup_file}`);await loadSkills();
+        }catch(e){skillMsg('error','Skills were not saved: '+e.message);}
+    });
+    document.getElementById('skillReloadButton').addEventListener('click',loadSkills);
+
     contentCatalogSelect.addEventListener('change',()=>{
-        const catalog=contentCatalogSelect.value;
+        const catalog=contentCatalogSelect.value; contentPage=1;
         if (contentDraftDocuments[catalog]) { contentJsonEditor.value=JSON.stringify(contentDraftDocuments[catalog],null,2); refreshContentEntryList(); contentManagementStatus.className='status info'; contentManagementStatus.textContent=`Switched to ${contentCatalogLabels[catalog]}. Unsaved drafts in other catalogs remain in memory.`; }
         else loadContentEditor();
     });
     contentEntrySelect.addEventListener('change',()=>renderContentEntry(contentEntrySelect.value));
-    document.getElementById('contentAddEntryButton').addEventListener('click',()=>{ refreshContentEntryList('__new__'); document.getElementById('entryField_id')?.focus(); });
-    document.getElementById('contentApplyEntryButton').addEventListener('click',()=>{ try { applyContentEntry(); } catch(error) { contentManagementStatus.className='status error'; contentManagementStatus.textContent='Entry not applied: '+error.message; logActivity('error','Content entry apply failed',error.message); } });
-    document.getElementById('contentDeleteEntryButton').addEventListener('click',()=>{
-        const catalog=contentCatalogSelect.value, id=contentEntrySelect.value, doc=currentContentDocument();
-        if (!id || id==='__new__' || !doc?.entries?.[id]) return;
-        const label=doc.entries[id].label || id;
-        if (!confirm(`Remove “${label}” (${id}) from this draft? The full catalog must still pass validation before it can be saved.`)) return;
-        delete doc.entries[id]; contentDraftDocuments[catalog]=doc; contentDraftDirty[catalog]=true; contentJsonEditor.value=JSON.stringify(doc,null,2); refreshContentEntryList();
-        contentManagementStatus.className='status info'; contentManagementStatus.textContent=`Removed ${id} from the draft. Validate and save to commit the change.`;
-    });
+    document.getElementById('contentEntrySearch').addEventListener('input',()=>{contentPage=1;refreshContentEntryList(contentEntrySelect.value);});
+    document.getElementById('contentPrevPage').addEventListener('click',()=>{contentPage=Math.max(1,contentPage-1);refreshContentEntryList();});
+    document.getElementById('contentNextPage').addEventListener('click',()=>{contentPage++;refreshContentEntryList();});
+    document.querySelectorAll('[data-content-subtab]').forEach(btn=>btn.addEventListener('click',()=>{const target=btn.dataset.contentSubtab;document.querySelectorAll('[data-content-subtab]').forEach(b=>b.setAttribute('aria-selected',String(b===btn)));document.querySelectorAll('[data-content-pane]').forEach(p=>p.hidden=p.dataset.contentPane!==target);if(target==='characteristics')loadSchemaManager();if(target==='materials')loadMaterialCategories();if(target==='skills')loadSkills();}));
+    document.getElementById('contentAddEntryButton').addEventListener('click',()=>{ renderContentEntry('__new__'); document.getElementById('entryField_id')?.focus(); });
+    document.getElementById('contentApplyEntryButton').addEventListener('click',async()=>{ try { applyContentEntry(); await persistContentCatalog(editingNewContentEntry?'New entry created':'Entry saved'); } catch(error) { contentManagementStatus.className='status error'; contentManagementStatus.textContent='Entry not saved: '+error.message; logActivity('error','Content entry save failed',error.message); } });
+    document.getElementById('contentUpdateEntryButton').addEventListener('click',async()=>{ try { applyContentEntry(); await persistContentCatalog('Entry updated'); } catch(error) { contentManagementStatus.className='status error'; contentManagementStatus.textContent='Entry update failed: '+error.message; } });
+    document.getElementById('contentDeleteEntryButton').addEventListener('click',()=>{const id=contentEntrySelect.value;if(id)deleteContentEntry(id);});
     document.getElementById('contentValidateButton').addEventListener('click',validateContentDraft);
-    document.getElementById('contentSaveButton').addEventListener('click',async()=>{
-        if (!await validateContentDraft()) return;
-        const catalog=contentCatalogSelect.value;
-        try {
-            contentManagementStatus.className='status'; contentManagementStatus.textContent='Saving validated catalog with revision check…';
-            const data=await contentApiRequest('api/content-save.php',{catalog,expected_revision:contentRevisions[catalog],document:selectedContentDocument()});
-            const savedDocument=selectedContentDocument();
-            savedDocument.revision=data.saved.revision;
-            if (data.saved.updated_at) savedDocument.updated_at=data.saved.updated_at;
-            contentRevisions[catalog]=data.saved.revision;
-            contentDraftDocuments[catalog]=savedDocument;
-            contentDraftDirty[catalog]=false;
-            contentJsonEditor.value=JSON.stringify(savedDocument,null,2);
-            refreshContentEntryList(contentEntrySelect.value);
-            await loadGameContent();
-            contentManagementStatus.className='status success'; contentManagementStatus.textContent=`SAVED — ${catalog} revision ${data.saved.revision}, ${data.saved.entry_count} entries. Previous version backed up as ${data.saved.backup_file}. Other catalog drafts were preserved.`;
-            logActivity('info','Content catalog saved',catalog+' revision '+data.saved.revision+'; backup '+data.saved.backup_file);
-        } catch(error) { contentManagementStatus.className='status error'; contentManagementStatus.textContent='Save failed: '+error.message; logActivity('error','Content catalog save failed',error.message); }
-    });
+    document.getElementById('contentSaveButton').addEventListener('click',async()=>{try{await persistContentCatalog('Catalog saved');}catch(error){contentManagementStatus.className='status error';contentManagementStatus.textContent='Save failed: '+error.message;}});
     document.getElementById('contentUseJsonButton').addEventListener('click',()=>{
         try { const catalog=contentCatalogSelect.value, parsed=JSON.parse(contentJsonEditor.value); if(!parsed || Array.isArray(parsed) || typeof parsed!=='object') throw new Error('Catalog must be a JSON object.'); contentDraftDocuments[catalog]=parsed; contentDraftDirty[catalog]=true; refreshContentEntryList(); contentManagementStatus.className='status info'; contentManagementStatus.textContent='Advanced JSON draft loaded into the structured editor. Review entries and validate before saving.'; document.getElementById('contentAdvancedDetails').open=false; }
         catch(error) { contentManagementStatus.className='status error'; contentManagementStatus.textContent='Could not use JSON draft: '+error.message; }
     });
     document.getElementById('contentRefreshJsonButton').addEventListener('click',()=>{ contentJsonEditor.value=JSON.stringify(currentContentDocument(),null,2); contentManagementStatus.className='status info'; contentManagementStatus.textContent='Raw JSON refreshed from the current structured draft.'; });
+    // Game content is global, not universe-owned. Load it independently of universe selection.
     loadContentEditor();
 
     function populateSystemChoices() {
@@ -497,7 +1066,7 @@
         set('dashboardCharacter', character?.name || 'None selected');
         set('overviewUniverse', currentUniverseBaseline ? (currentUniverseBaseline.name || document.getElementById('seed').value.trim() || 'Loaded universe') : 'None loaded');
         set('overviewCharacter', character?.name || 'None selected');
-        set('overviewRole', character ? ((character.role || 'Role not set') + ' · ' + character.id) : 'Choose a character in Characters & Travel.');
+        set('overviewRole', character ? ((character.role || 'Role not set') + ' · ' + character.id) : 'Choose a character in Characters.');
         set('overviewSystem', character ? (names.get(currentId) || currentId || 'Unknown') : '—');
         set('dashboardRole', character ? (character.role || 'Role not set') + ' · ' + character.id : 'Choose a character below.');
         set('dashboardLocation', character ? (names.get(currentId) || currentId || 'Unknown') : '—');
@@ -671,55 +1240,393 @@
         }
         document.getElementById('startTravelButton').disabled = !canPlay;
     }
-    let characterRegistryView = 'active';
     function populateCharacterChoices() {
         const select = document.getElementById('characterSelect');
         const prior = select.value;
         const list = document.getElementById('characterAdminList');
         const count = document.getElementById('characterRosterCount');
-        select.replaceChildren(); list.replaceChildren();
-        count.textContent = `${loadedCharacters.length.toLocaleString()} saved character${loadedCharacters.length === 1 ? '' : 's'}`;
-        if (!loadedCharacters.length) {
-            const option = document.createElement('option'); option.value = ''; option.textContent = 'No saved characters'; select.append(option);
-            const empty = document.createElement('p'); empty.className = 'character-admin-empty'; empty.textContent = 'No saved characters found. Create a character after loading a universe, or refresh the registry.'; list.append(empty);
-            updateCharacterDetails(); populateSystemChoices(); return;
+        select.replaceChildren();
+        list.replaceChildren();
+        const current = loadedCharacters;
+        const inventoryCharacterSelect = document.getElementById('adminInventoryCharacter');
+        if (inventoryCharacterSelect) {
+            const priorInventoryCharacter = inventoryCharacterSelect.value;
+            inventoryCharacterSelect.replaceChildren();
+            for (const character of current) inventoryCharacterSelect.add(new Option(`${character.name || 'Unnamed'} — ${character.id}`, character.id));
+            if (!current.length) inventoryCharacterSelect.add(new Option('No characters loaded', ''));
+            if (current.some(character => character.id === priorInventoryCharacter)) inventoryCharacterSelect.value = priorInventoryCharacter;
         }
+        count.textContent = `${characterAdminTotal.toLocaleString()} character${characterAdminTotal === 1 ? '' : 's'} in this universe`;
+        if (!current.length) {
+            const option = document.createElement('option'); option.value = ''; option.textContent = 'No characters on this page'; select.append(option);
+            const empty = document.createElement('p'); empty.className = 'character-admin-empty';
+            empty.textContent = characterAdminTotal ? 'No characters match the current search or filter.' : 'This universe does not have any characters yet. Use Add Character to create the first one.';
+            list.append(empty);
+            document.getElementById('characterRevision').value = '0';
+            document.getElementById('adminInventoryContents').innerHTML = '<p class="character-admin-empty">No character inventory loaded.</p>';
+            document.getElementById('adminInventoryStatus').textContent = 'Select a character to inspect its inventory.';
+            document.getElementById('adminInventoryItem').replaceChildren(new Option('No catalog loaded', ''));
+            updateCharacterDetails(); populateSystemChoices();
+            return;
+        }
+
         const table = document.createElement('table'); table.className = 'character-admin-table';
-        table.innerHTML = '<thead><tr><th scope="col">Character</th><th scope="col">ID</th><th scope="col">Universe</th><th scope="col">Location</th><th scope="col">Revision</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>';
+        const head = document.createElement('thead'); const headingRow = document.createElement('tr');
+        ['Character', 'Constellation', 'System', 'World', 'Status', 'Actions'].forEach(label => { const th=document.createElement('th'); th.scope='col'; th.textContent=label; headingRow.append(th); });
+        head.append(headingRow); table.append(head);
         const body = document.createElement('tbody');
-        const visibleCharacters = loadedCharacters.filter(character => ((character.lifecycle?.enabled ?? true) ? 'active' : 'archive') === characterRegistryView);
-        document.getElementById('characterViewActiveButton').setAttribute('aria-pressed', String(characterRegistryView === 'active'));
-        document.getElementById('characterViewArchiveButton').setAttribute('aria-pressed', String(characterRegistryView === 'archive'));
-        count.textContent = `${visibleCharacters.length.toLocaleString()} ${characterRegistryView === 'active' ? 'active' : 'archived'} character${visibleCharacters.length === 1 ? '' : 's'} · ${loadedCharacters.length.toLocaleString()} total`;
-        if (!visibleCharacters.length) {
-            const empty = document.createElement('p'); empty.className = 'character-admin-empty'; empty.textContent = characterRegistryView === 'archive' ? 'No archived characters. Disable a character to move it here; its complete record will be retained.' : 'No active characters in this registry view. Switch to Archive to inspect disabled records.'; list.append(empty);
-        }
-        for (const character of loadedCharacters) {
+        for (const character of current) {
             const option = document.createElement('option'); option.value = character.id;
-            option.textContent = `${character.name} — ${character.id}` + ((character.lifecycle?.enabled ?? true) ? '' : ' [ARCHIVED]') + (character.lifecycle?.locked ? ' [LOCKED]' : '');
+            option.textContent = `${character.name} — ${character.id}`;
             option.dataset.revision = String(character.revision ?? 0); select.append(option);
-        }
-        for (const character of visibleCharacters) {
+
             const row = document.createElement('tr'); row.dataset.characterId = character.id;
-            const values = [character.name || 'Unnamed character', character.id, character.universe_id || 'Unassigned', character.current_system_id || character.location?.system_id || 'Not recorded', String(character.revision ?? 0)];
-            values.forEach((value, index) => { const cell = document.createElement('td'); cell.textContent = value; if (index === 1) cell.className = 'character-id'; row.append(cell); });
-            const stateCell = document.createElement('td'); const badge = document.createElement('span'); badge.className = 'admin-state' + ((character.lifecycle?.enabled === false || character.lifecycle?.locked) ? ' warning' : ''); badge.textContent = character.lifecycle?.locked ? (character.lifecycle?.enabled === false ? 'Archived · Locked' : 'Locked') : character.lifecycle?.enabled === false ? 'Archived' : 'Active'; stateCell.append(badge); row.append(stateCell);
-            const actionCell = document.createElement('td'); const actions = document.createElement('div'); actions.className = 'character-admin-actions';
-            const selectButton = document.createElement('button'); selectButton.type = 'button'; selectButton.textContent = 'Select'; selectButton.setAttribute('aria-label', 'Select ' + (character.name || character.id)); selectButton.addEventListener('click', () => { select.value = character.id; select.dispatchEvent(new Event('change', { bubbles: true })); });
-            const lifecycleButton = document.createElement('button'); lifecycleButton.type = 'button'; lifecycleButton.className = 'secondary'; lifecycleButton.textContent = character.lifecycle?.enabled === false ? 'Restore' : 'Disable'; lifecycleButton.setAttribute('aria-label', (character.lifecycle?.enabled === false ? 'Restore ' : 'Disable ') + (character.name || character.id));
-            lifecycleButton.addEventListener('click', async () => { select.value = character.id; select.dispatchEvent(new Event('change', { bubbles: true })); document.getElementById('characterRevision').value = String(character.revision ?? 0); await applyCharacterLifecycle(character.lifecycle?.enabled === false ? 'enable' : 'disable'); characterRegistryView = character.lifecycle?.enabled === false ? 'active' : 'archive'; populateCharacterChoices(); });
-            actions.append(selectButton, lifecycleButton); actionCell.append(actions); row.append(actionCell); body.append(row);
+            const nameCell = document.createElement('td');
+            const nameStrong = document.createElement('strong'); nameStrong.textContent = character.name || 'Unnamed character';
+            const meta = document.createElement('small'); meta.className = 'character-row-meta'; meta.textContent = `${character.role || 'Explorer'} · ${character.id}`;
+            nameCell.append(nameStrong, meta);
+            const location = character.location || {};
+            const constellationCell = document.createElement('td'); constellationCell.textContent = location.constellation_name || 'Not assigned';
+            const systemCell = document.createElement('td'); systemCell.textContent = location.system_name || 'Not assigned';
+            const worldCell = document.createElement('td'); worldCell.textContent = location.world_name || 'Not recorded';
+            const lifecycle = character.lifecycle || {};
+            const statusCell = document.createElement('td');
+            const badge = document.createElement('span'); badge.className = 'character-status-badge';
+            if (lifecycle.admin_deleted) { badge.classList.add('deleted'); badge.textContent = 'Deleted · retained'; }
+            else if (lifecycle.enabled === false) { badge.classList.add('disabled'); badge.textContent = 'Disabled'; }
+            else { badge.classList.add('enabled'); badge.textContent = 'Enabled'; }
+            if (lifecycle.locked) badge.textContent += ' · Locked';
+            statusCell.append(badge);
+            const actionsCell = document.createElement('td'); const actions = document.createElement('div'); actions.className = 'character-admin-actions';
+            const editButton = document.createElement('button'); editButton.type='button'; editButton.textContent='Edit'; editButton.addEventListener('click', () => openCharacterLocationEditor(character));
+            actions.append(editButton);
+            if (!lifecycle.admin_deleted) {
+                const toggleButton = document.createElement('button'); toggleButton.type='button'; toggleButton.className='secondary';
+                toggleButton.textContent = lifecycle.enabled === false ? 'Enable' : 'Disable';
+                toggleButton.addEventListener('click', () => updateCharacterEnabledState(character, lifecycle.enabled === false ? 'enable' : 'disable'));
+                const deleteButton = document.createElement('button'); deleteButton.type='button'; deleteButton.className='secondary row-delete'; deleteButton.textContent='Delete';
+                deleteButton.addEventListener('click', () => updateCharacterArchiveState(character, 'delete'));
+                actions.append(toggleButton, deleteButton);
+            } else {
+                const restoreButton = document.createElement('button'); restoreButton.type='button'; restoreButton.className='secondary'; restoreButton.textContent='Restore';
+                restoreButton.addEventListener('click', () => updateCharacterArchiveState(character, 'restore'));
+                actions.append(restoreButton);
+            }
+            actionsCell.append(actions);
+            row.append(nameCell, constellationCell, systemCell, worldCell, statusCell, actionsCell);
+            body.append(row);
         }
         table.append(body); list.append(table);
-        if (loadedCharacters.some(character => character.id === prior)) select.value = prior; else select.selectedIndex = 0;
-        syncCharacterAdminSelection();
+        if (current.some(character => character.id === prior)) select.value = prior;
+        else select.selectedIndex = 0;
         document.getElementById('characterRevision').value = select.selectedOptions[0]?.dataset.revision ?? '0';
+        syncCharacterAdminSelection();
         updateCharacterDetails(); populateSystemChoices();
+        const allRows = table.querySelectorAll('tbody tr');
+        allRows.forEach(row => row.addEventListener('click', event => {
+            if (event.target.closest('button')) return;
+            select.value = row.dataset.characterId;
+            select.dispatchEvent(new Event('change', { bubbles: true }));
+        }));
+        loadAdminCharacterInventory();
     }
+
+    async function loadAdminCharacterInventory() {
+        const characterId = document.getElementById('adminInventoryCharacter')?.value || '';
+        const status = document.getElementById('adminInventoryStatus');
+        const host = document.getElementById('adminInventoryContents');
+        const itemSelect = document.getElementById('adminInventoryItem');
+        if (!currentUniverseId || !characterId) {
+            adminInventoryRecord = null;
+            host.innerHTML = '<p class="character-admin-empty">Select a character to inspect its inventory.</p>';
+            itemSelect.replaceChildren(new Option('Select a character first', ''));
+            status.textContent = 'Select a character to inspect its inventory.';
+            return;
+        }
+        status.className = 'status info'; status.textContent = 'Loading saved inventory…';
+        try {
+            const params = new URLSearchParams({universe_id: currentUniverseId, character_id: characterId});
+            const response = await fetch('api/admin-character-inventory.php?' + params.toString(), {headers:{'Accept':'application/json'}, cache:'no-store'});
+            const raw = await response.text(); let data;
+            try { data = JSON.parse(raw); } catch { throw new Error(`Inventory request returned non-JSON data (HTTP ${response.status}).`); }
+            if (!response.ok || !data.ok) throw new Error(data.error?.message || 'Could not load character inventory.');
+            adminInventoryRecord = data;
+            adminInventoryCatalog = Array.isArray(data.catalog) ? data.catalog : [];
+            const priorItem = itemSelect.value;
+            itemSelect.replaceChildren();
+            for (const item of adminInventoryCatalog) itemSelect.add(new Option(`${item.label} · ${item.category}`, item.id));
+            if (adminInventoryCatalog.some(item => item.id === priorItem)) itemSelect.value = priorItem;
+            if (!adminInventoryCatalog.length) itemSelect.add(new Option('No enabled catalog items', ''));
+            renderAdminCharacterInventory(data);
+            status.className = 'status success';
+            status.textContent = `${data.character_name} · revision ${data.revision} · inventory loaded.`;
+        } catch (error) {
+            adminInventoryRecord = null;
+            host.replaceChildren(); const message = document.createElement('p'); message.className = 'character-admin-empty'; message.textContent = error.message; host.append(message);
+            status.className = 'status error'; status.textContent = 'Inventory load failed: ' + error.message;
+            logActivity('error', 'Character inventory load failed', error.message);
+        }
+    }
+
+    function renderAdminCharacterInventory(data) {
+        const host = document.getElementById('adminInventoryContents'); host.replaceChildren();
+        const inventory = data.inventory || {};
+        const addCard = (title, rows, emptyText) => {
+            const card = document.createElement('section'); card.className = 'character-inventory-card';
+            const heading = document.createElement('h4'); heading.textContent = title; card.append(heading);
+            if (!rows.length) { const empty = document.createElement('p'); empty.className = 'character-admin-empty'; empty.textContent = emptyText; card.append(empty); }
+            else { const list = document.createElement('ul'); for (const row of rows) { const li = document.createElement('li'); const label = document.createElement('strong'); label.textContent = row.label; li.append(label); const detail = document.createElement('span'); detail.className = 'character-inventory-meta'; detail.textContent = row.detail || ''; li.append(detail); list.append(li); } card.append(list); }
+            host.append(card);
+        };
+        const catalogById = new Map(adminInventoryCatalog.map(item => [item.id, item]));
+        const resources = Object.entries(inventory.resources || {}).filter(([, quantity]) => Number(quantity) > 0).map(([id, quantity]) => ({label: catalogById.get(id)?.label || id, detail: `Resource · quantity ${quantity} · ${id}`}));
+        const tools = (Array.isArray(inventory.tools) ? inventory.tools : []).map(tool => ({label: tool.label || tool.item_id || 'Unnamed tool', detail: `${tool.item_id || ''} · instance ${tool.instance_id || 'legacy'} · TL ${tool.tl ?? '—'} · QL ${tool.ql ?? '—'} · durability ${tool.durability ?? '—'}`}));
+        const items = (Array.isArray(inventory.items) ? inventory.items : []).map(item => ({label: item.label || item.item_id || 'Unnamed item', detail: `${item.item_id || ''} · quantity ${Math.max(1, Number(item.quantity || 1))} · TL ${item.tl ?? '—'} · QL ${item.ql ?? '—'} · durability ${item.durability ?? '—'}`}));
+        const ledger = (Array.isArray(inventory.ledger) ? inventory.ledger : []).slice(-12).reverse().map(entry => ({label: entry.label || entry.item_id || entry.resource || entry.type || 'Inventory event', detail: `${entry.type || 'event'} · ${entry.quantity ?? ''} · ${entry.recorded_at || ''}`}));
+        addCard('Resources', resources, 'No resources stored.');
+        addCard('Tools', tools, 'No tools stored.');
+        addCard('Other items', items, 'No other item instances stored.');
+        addCard('Recent inventory ledger', ledger, 'No inventory events recorded.');
+    }
+
+    async function changeAdminCharacterInventory(action) {
+        const characterId = document.getElementById('adminInventoryCharacter').value;
+        const itemId = document.getElementById('adminInventoryItem').value;
+        const quantity = Number(document.getElementById('adminInventoryQuantity').value);
+        const status = document.getElementById('adminInventoryStatus');
+        if (!currentUniverseId || !characterId || !itemId) { status.className='status error'; status.textContent='Select a character and catalog item first.'; return; }
+        if (!Number.isInteger(quantity) || quantity < 1 || quantity > 100) { status.className='status error'; status.textContent='Quantity must be a whole number from 1 to 100.'; return; }
+        if (!adminInventoryRecord) { await loadAdminCharacterInventory(); if (!adminInventoryRecord) return; }
+        const item = adminInventoryCatalog.find(entry => entry.id === itemId);
+        if (action === 'remove' && !confirm(`Remove ${quantity} × ${item?.label || itemId} from this character?`)) return;
+        status.className='status info'; status.textContent = action === 'grant' ? 'Granting item…' : 'Removing item…';
+        try {
+            const response = await fetch('api/admin-character-inventory.php', {method:'POST', headers:{'Content-Type':'application/json','Accept':'application/json'}, body:JSON.stringify({universe_id:currentUniverseId,character_id:characterId,item_id:itemId,quantity,action,expected_revision:adminInventoryRecord.revision}), cache:'no-store'});
+            const raw = await response.text(); let data;
+            try { data = JSON.parse(raw); } catch { throw new Error(`Inventory update returned non-JSON data (HTTP ${response.status}).`); }
+            if (!response.ok || !data.ok) throw new Error(data.error?.message || `Inventory update failed (HTTP ${response.status}).`);
+            adminInventoryRecord = data.inventory;
+            const character = loadedCharacters.find(entry => entry.id === characterId);
+            if (character) character.revision = data.character.revision;
+            const playerOption = document.querySelector(`#characterSelect option[value="${CSS.escape(characterId)}"]`);
+            if (playerOption) playerOption.dataset.revision = String(data.character.revision);
+            renderAdminCharacterInventory(data.inventory);
+            status.className='status success'; status.textContent = `${action === 'grant' ? 'Granted' : 'Removed'} ${quantity} × ${item?.label || itemId} from ${data.character.name}. Revision ${data.character.revision}.`;
+            logActivity('info', 'Character inventory updated', `${data.character.name}: ${action} ${quantity} × ${itemId}`);
+        } catch (error) {
+            status.className='status error'; status.textContent = 'Inventory update failed: ' + error.message;
+            logActivity('error', 'Character inventory update failed', error.message);
+            if (error.message.includes('revision conflict')) await loadAdminCharacterInventory();
+        }
+    }
+
     function syncCharacterAdminSelection() {
         const selectedId = document.getElementById('characterSelect').value;
-        document.querySelectorAll('.character-admin-table tbody tr').forEach(row => row.setAttribute('aria-selected', String(row.dataset.characterId === selectedId)));
+        document.querySelectorAll('#characterAdminList .character-admin-table tbody tr').forEach(row => row.setAttribute('aria-selected', String(row.dataset.characterId === selectedId)));
     }
+
+    async function updateCharacterEnabledState(character, action) {
+        const verb = action === 'enable' ? 'Enable' : 'Disable';
+        if (action === 'disable' && !window.confirm(`Disable ${character.name}? Player access will be blocked, but all character data and progression will be preserved.`)) return;
+        const status = document.getElementById('characterAdminStatus');
+        status.className = 'status'; status.textContent = `${verb}ing ${character.name}…`;
+        try {
+            const response = await fetch('api/admin-character-lifecycle.php', {
+                method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                body: JSON.stringify({ universe_id: currentUniverseId, character_id: character.id, action, expected_revision: Number(character.revision ?? 0) }), cache: 'no-store'
+            });
+            const raw = await response.text(); let data;
+            try { data = JSON.parse(raw); } catch { throw new Error(`Character lifecycle returned non-JSON data (HTTP ${response.status}).`); }
+            if (!response.ok || !data.ok) throw new Error(data.error?.message || `Unable to ${action} character.`);
+            status.className = 'status success'; status.textContent = `${character.name} is now ${action === 'enable' ? 'enabled' : 'disabled'}. Character data was preserved.`;
+            logActivity('info', 'Administrative character lifecycle changed', `${character.name}: ${action}`);
+            await refreshCharacters(false);
+        } catch (error) {
+            status.className = 'status error'; status.textContent = `Could not ${action} ${character.name}: ${error.message}`;
+            logActivity('error', 'Administrative character lifecycle failed', error.stack || error.message);
+            if (String(error.message).includes('revision conflict')) await refreshCharacters(false);
+        }
+    }
+
+    async function updateCharacterArchiveState(character, action) {
+        const verb = action === 'delete' ? 'Delete' : 'Restore';
+        const explanation = action === 'delete'
+            ? `Delete ${character.name}? This is a recoverable archive operation. The complete character record and all progression will be preserved, and the character will be disabled.`
+            : `Restore ${character.name}? Its record will be recovered but remain disabled until you explicitly enable it.`;
+        if (!window.confirm(explanation)) return;
+        const status = document.getElementById('characterAdminStatus');
+        status.className = 'status'; status.textContent = `${verb}ing ${character.name}…`;
+        try {
+            const response = await fetch('api/admin-character-archive.php', {
+                method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+                body: JSON.stringify({ universe_id: currentUniverseId, character_id: character.id, action, expected_revision: Number(character.revision ?? 0) }), cache: 'no-store'
+            });
+            const raw = await response.text(); let data;
+            try { data = JSON.parse(raw); } catch { throw new Error(`Character archive endpoint returned non-JSON data (HTTP ${response.status}).`); }
+            if (!response.ok || !data.ok) throw new Error(data.error?.message || `${verb} failed.`);
+            status.className = 'status success';
+            status.textContent = action === 'delete' ? `${character.name} was archived. Its complete record is preserved and can be restored.` : `${character.name} was restored and remains disabled.`;
+            await refreshCharacters(false);
+            logActivity('info', 'Character administrative archive state changed', `${character.name}: ${action}`);
+        } catch (error) {
+            status.className = 'status error'; status.textContent = `${verb} failed: ${error.message}`;
+            logActivity('error', 'Character archive action failed', error.stack || error.message);
+            if (String(error.message).includes('revision conflict')) await refreshCharacters(false);
+        }
+    }
+
+    function setCharacterSelectOptions(select, items, label) {
+        const previous = select.value; select.replaceChildren();
+        for (const item of items) {
+            const option = document.createElement('option'); option.value = item.id; option.textContent = item.name; select.append(option);
+        }
+        if (items.some(item => item.id === previous)) select.value = previous;
+        else if (items.length) select.selectedIndex = 0;
+        if (!items.length) { const option=document.createElement('option'); option.value=''; option.textContent=label; select.append(option); }
+    }
+
+    function refreshCharacterLocationSelects(preserveWorld = true) {
+        if (!characterAdminLocationOptions) return;
+        const constellationSelect = document.getElementById('characterEditConstellation');
+        const systemSelect = document.getElementById('characterEditSystem');
+        const worldSelect = document.getElementById('characterEditWorld');
+        const constellationId = constellationSelect.value;
+        const priorSystem = systemSelect.value;
+        const priorWorld = preserveWorld ? worldSelect.value : '';
+        const systems = characterAdminLocationOptions.systems.filter(item => item.constellation_id === constellationId);
+        setCharacterSelectOptions(systemSelect, systems, 'No systems in this constellation');
+        if (systems.some(item => item.id === priorSystem)) systemSelect.value = priorSystem;
+        const worlds = characterAdminLocationOptions.worlds.filter(item => item.system_id === systemSelect.value);
+        setCharacterSelectOptions(worldSelect, worlds, 'No worlds in this system');
+        if (worlds.some(item => item.id === priorWorld)) worldSelect.value = priorWorld;
+    }
+
+    async function openCharacterLocationEditor(character) {
+        const status = document.getElementById('characterEditStatus');
+        status.className = 'status'; status.textContent = 'Loading valid locations for this universe…';
+        try {
+            if (!characterAdminLocationOptions || characterAdminLocationOptions.universe_id !== currentUniverseId) {
+                const response = await fetch('api/admin-character-options.php?universe_id=' + encodeURIComponent(currentUniverseId), { headers: { 'Accept': 'application/json' }, cache: 'no-store' });
+                const raw = await response.text(); let data;
+                try { data = JSON.parse(raw); } catch { throw new Error(`Location options returned non-JSON data (HTTP ${response.status}).`); }
+                if (!response.ok || !data.ok) throw new Error(data.error?.message || 'Could not load valid universe locations.');
+                characterAdminLocationOptions = data;
+            }
+            characterAdminEditing = character;
+            document.getElementById('characterLocationDialogTitle').textContent = 'Edit Character Location';
+            document.getElementById('characterEditNameDisplay').textContent = `${character.name} · ${character.id} · Revision ${character.revision}`;
+            const location = character.location || {};
+            const constellationSelect = document.getElementById('characterEditConstellation');
+            setCharacterSelectOptions(constellationSelect, characterAdminLocationOptions.constellations, 'No constellations available');
+            if (characterAdminLocationOptions.constellations.some(item => item.id === location.constellation_id)) constellationSelect.value = location.constellation_id;
+            refreshCharacterLocationSelects(false);
+            const systemSelect = document.getElementById('characterEditSystem');
+            if (characterAdminLocationOptions.systems.some(item => item.id === location.system_id)) systemSelect.value = location.system_id;
+            refreshCharacterLocationSelects(false);
+            const worldSelect = document.getElementById('characterEditWorld');
+            if (characterAdminLocationOptions.worlds.some(item => item.id === location.world_id)) worldSelect.value = location.world_id;
+            status.className = 'status info'; status.textContent = 'Select a Constellation, System and World. Saving performs an administrative relocation and cancels any active travel route.';
+            document.getElementById('characterLocationDialog').hidden = false;
+        } catch (error) {
+            status.className = 'status error'; status.textContent = 'Could not open location editor: ' + error.message;
+        }
+    }
+
+    async function saveCharacterLocation() {
+        const character = characterAdminEditing;
+        const status = document.getElementById('characterEditStatus');
+        if (!character || !currentUniverseId) return;
+        const payload = {
+            universe_id: currentUniverseId,
+            character_id: character.id,
+            constellation_id: document.getElementById('characterEditConstellation').value,
+            system_id: document.getElementById('characterEditSystem').value,
+            world_id: document.getElementById('characterEditWorld').value,
+            expected_revision: Number(character.revision ?? 0)
+        };
+        if (!payload.constellation_id || !payload.system_id || !payload.world_id) { status.className='status error'; status.textContent='Select a valid Constellation, System and World.'; return; }
+        const button = document.getElementById('saveCharacterLocationButton'); button.disabled = true;
+        status.className='status'; status.textContent='Saving character location…';
+        try {
+            const response = await fetch('api/admin-character-location.php', { method:'POST', headers:{'Content-Type':'application/json','Accept':'application/json'}, body:JSON.stringify(payload), cache:'no-store' });
+            const raw = await response.text(); let data;
+            try { data = JSON.parse(raw); } catch { throw new Error(`Location update returned non-JSON data (HTTP ${response.status}).`); }
+            if (!response.ok || !data.ok) throw new Error(data.error?.message || 'Character location could not be saved.');
+            status.className='status success'; status.textContent='Location updated successfully.';
+            await refreshCharacters(false);
+            logActivity('info', 'Character relocated by administrator', `${character.name}: ${payload.constellation_id} / ${payload.system_id} / ${payload.world_id}`);
+            document.getElementById('characterLocationDialog').hidden = true;
+            characterAdminEditing = null;
+        } catch (error) {
+            status.className='status error'; status.textContent='Location update failed: ' + error.message;
+            logActivity('error', 'Administrative character location update failed', error.stack || error.message);
+            if (String(error.message).includes('revision conflict')) await refreshCharacters(false);
+        } finally { button.disabled = false; }
+    }
+
+    async function refreshCharacters(resetPage = false) {
+        const status = document.getElementById('characterAdminStatus');
+        const legacyStatus = document.getElementById('characterStatus');
+        if (resetPage) characterAdminPage = 1;
+        if (!currentUniverseId) {
+            loadedCharacters = []; characterAdminTotal = 0; characterAdminTotalPages = 1;
+            document.getElementById('characterManagedUniverse').textContent = 'No universe selected.';
+            status.className='status info'; status.textContent='Select a universe using Manage in the Universe tab before managing its characters.';
+            document.getElementById('characterPageInfo').textContent='No universe selected';
+            ['characterFirstPage','characterPreviousPage','characterNextPage','characterLastPage'].forEach(id => document.getElementById(id).disabled = true);
+            populateCharacterChoices(); return;
+        }
+        const universeLabel = currentUniverseName || currentUniverseId;
+        document.getElementById('characterManagedUniverse').textContent = `Managed universe: ${universeLabel} · ${currentUniverseId}`;
+        status.className='status'; status.textContent='Loading characters for the managed universe…';
+        try {
+            const params = new URLSearchParams({ universe_id: currentUniverseId, page: String(characterAdminPage), q: document.getElementById('characterSearch').value.trim(), filter: document.getElementById('characterFilter').value });
+            const response = await fetch('api/admin-characters.php?' + params.toString(), { headers:{'Accept':'application/json'}, cache:'no-store' });
+            const raw = await response.text(); let data;
+            try { data = JSON.parse(raw); } catch { throw new Error(`Character listing returned non-JSON data (HTTP ${response.status}).`); }
+            if (!response.ok || !data.ok || !Array.isArray(data.characters) || !data.pagination) throw new Error(data.error?.message || 'Character listing failed.');
+            loadedCharacters = data.characters;
+            characterAdminPage = data.pagination.page;
+            characterAdminTotalPages = data.pagination.total_pages;
+            characterAdminTotal = data.pagination.total;
+            populateCharacterChoices();
+            const start = characterAdminTotal ? ((characterAdminPage - 1) * 50 + 1) : 0;
+            const end = Math.min(characterAdminTotal, characterAdminPage * 50);
+            document.getElementById('characterPageInfo').textContent = `Showing ${start}–${end} of ${characterAdminTotal.toLocaleString()} · Page ${characterAdminPage} of ${characterAdminTotalPages}`;
+            document.getElementById('characterFirstPage').disabled = characterAdminPage <= 1;
+            document.getElementById('characterPreviousPage').disabled = characterAdminPage <= 1;
+            document.getElementById('characterNextPage').disabled = characterAdminPage >= characterAdminTotalPages;
+            document.getElementById('characterLastPage').disabled = characterAdminPage >= characterAdminTotalPages;
+            status.className='status success'; status.textContent = characterAdminTotal ? `Loaded ${data.characters.length} character(s) for ${universeLabel}.` : 'No characters found in this universe.';
+            if (legacyStatus) legacyStatus.textContent = status.textContent;
+            logActivity('info', 'Universe-scoped character listing refreshed', `${currentUniverseId} · ${characterAdminTotal} total · page ${characterAdminPage}/${characterAdminTotalPages}`);
+        } catch (error) {
+            status.className='status error'; status.textContent='Character listing failed: ' + error.message;
+            if (legacyStatus) legacyStatus.textContent = status.textContent;
+            logActivity('error', 'Universe-scoped character listing failed', error.stack || error.message);
+        }
+    }
+
+    document.getElementById('refreshCharactersButton').addEventListener('click', () => refreshCharacters(true));
+    document.getElementById('adminInventoryCharacter').addEventListener('change', loadAdminCharacterInventory);
+    document.getElementById('adminInventoryRefresh').addEventListener('click', loadAdminCharacterInventory);
+    document.getElementById('adminInventoryGrant').addEventListener('click', () => changeAdminCharacterInventory('grant'));
+    document.getElementById('adminInventoryRemove').addEventListener('click', () => changeAdminCharacterInventory('remove'));
+    document.getElementById('searchCharactersButton').addEventListener('click', () => refreshCharacters(true));
+    document.getElementById('characterSearch').addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); refreshCharacters(true); } });
+    document.getElementById('characterFilter').addEventListener('change', () => refreshCharacters(true));
+    document.getElementById('characterFirstPage').addEventListener('click', () => { characterAdminPage=1; refreshCharacters(); });
+    document.getElementById('characterPreviousPage').addEventListener('click', () => { if (characterAdminPage>1) { characterAdminPage--; refreshCharacters(); } });
+    document.getElementById('characterNextPage').addEventListener('click', () => { if (characterAdminPage<characterAdminTotalPages) { characterAdminPage++; refreshCharacters(); } });
+    document.getElementById('characterLastPage').addEventListener('click', () => { characterAdminPage=characterAdminTotalPages; refreshCharacters(); });
+    document.getElementById('openAddCharacterButton').addEventListener('click', () => { document.getElementById('characterAddForm').hidden = false; document.getElementById('characterName').focus(); });
+    document.getElementById('cancelAddCharacterButton').addEventListener('click', () => { document.getElementById('characterAddForm').hidden = true; });
+    document.getElementById('characterEditConstellation').addEventListener('change', () => refreshCharacterLocationSelects(false));
+    document.getElementById('characterEditSystem').addEventListener('change', () => refreshCharacterLocationSelects(false));
+    document.getElementById('saveCharacterLocationButton').addEventListener('click', saveCharacterLocation);
+    document.getElementById('closeCharacterLocationDialog').addEventListener('click', () => { document.getElementById('characterLocationDialog').hidden=true; characterAdminEditing=null; });
+    document.getElementById('cancelCharacterLocationButton').addEventListener('click', () => { document.getElementById('characterLocationDialog').hidden=true; characterAdminEditing=null; });
+
     function logActivity(level, message, details = '') {
         const stamp = new Date().toLocaleTimeString();
         const line = '[' + stamp + '] ' + level.toUpperCase() + ' — ' + message + (details ? ' — ' + details : '');
@@ -794,6 +1701,38 @@
         }
     });
 
+    async function loadMaintenanceReport(){const status=document.getElementById('maintenanceStatus'),output=document.getElementById('maintenanceOutput');status.textContent='Loading latest maintenance report…';try{const r=await fetch('api/maintenance-report.php',{headers:{'Accept':'application/json'},cache:'no-store'});const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.error?.message||'Could not load report.');output.textContent=d.report?JSON.stringify(d.report,null,2):'No report exists yet. Run an integrity scan or wait for scheduled maintenance.';status.textContent=d.report?`Latest report: ${d.report.overall_status} · ${d.report.completed_at}`:'No report available.';}catch(e){status.textContent='Report load failed: '+e.message;}}
+    document.getElementById('loadMaintenanceReportButton').addEventListener('click',loadMaintenanceReport);
+    async function scanOrphanedContent() {
+        const button=document.getElementById('scanOrphanedContentButton'), list=document.getElementById('orphanedContentList'), status=document.getElementById('maintenanceStatus');
+        button.disabled=true; status.textContent='Scanning missing-item references and downstream recipe chains…'; list.replaceChildren();
+        try {
+            const data=await contentApiRequest('api/content-integrity-orphans.php',{}), scan=data.scan;
+            if(scan.scan_errors?.length) throw new Error('Scan incomplete: '+scan.scan_errors.join(' | '));
+            if(!scan.missing_items.length){list.textContent='No missing-item dependency chains were found.';status.textContent='Integrity dependency scan complete · 0 orphaned item groups.';return;}
+            scan.missing_items.forEach(group=>{
+                const article=document.createElement('article'), heading=document.createElement('strong'), detail=document.createElement('p'), chain=document.createElement('div'), action=document.createElement('button');
+                heading.textContent=`Missing item: ${group.item_id}`;
+                detail.textContent=`${group.dependency_count} dependent definition(s) across ${group.chain_item_ids.length} item(s) in the affected chain. Dependent item records to remove: ${group.chain_item_ids.filter(id=>id!==group.item_id).join(', ')||'none'}.`;
+                group.definitions.forEach(dep=>{const row=document.createElement('div');row.textContent=`${'  '.repeat(dep.depth)}${dep.label||dep.id} (${dep.id}) · ${dep.type} · ${dep.file} · ${dep.field}`;chain.append(row);});
+                action.type='button';action.textContent='Delete dependent definitions and sanitize chain';
+                action.addEventListener('click',async()=>{
+                    const summary=group.definitions.map(dep=>`${dep.label||dep.id} (${dep.id}) — ${dep.file}`).join('\n');
+                    if(!confirm(`SANITIZE MISSING-ITEM CHAIN\n\nMissing item: ${group.item_id}\n\nThe listed dependent definitions AND downstream item records in this chain will be deleted. Character inventory references to any deleted chain item are removed; historical ledger entries are retained and marked. A backup is created.\n\n${summary}\n\nProceed?`))return;
+                    action.disabled=true;status.textContent=`Sanitizing dependency chain for ${group.item_id}…`;
+                    try {const result=await contentApiRequest('api/content-integrity-sanitize.php',{item_id:group.item_id});status.textContent=`Sanitized ${group.item_id}: ${result.result.deleted_definitions} dependent definitions and ${result.result.deleted_item_count} downstream item records deleted. Backup: ${result.result.backup_directory}`;logActivity('warning','Missing-item dependency chain sanitized',JSON.stringify(result.result));await scanOrphanedContent();}
+                    catch(error){status.textContent='Sanitation failed: '+error.message;action.disabled=false;}
+                });
+                article.append(heading,detail,chain,action);list.append(article);
+            });
+            status.textContent=`Integrity dependency scan complete · ${scan.missing_items.length} missing-item group(s) found.`;
+        } catch(error){status.textContent='Missing-item scan failed: '+error.message;list.textContent='No sanitation was performed.';}
+        finally{button.disabled=false;}
+    }
+    document.getElementById('scanOrphanedContentButton').addEventListener('click',scanOrphanedContent);
+
+    document.getElementById('runIntegrityButton').addEventListener('click',async()=>{const button=document.getElementById('runIntegrityButton'),status=document.getElementById('maintenanceStatus'),output=document.getElementById('maintenanceOutput');button.disabled=true;status.textContent='Running read-only integrity scan…';try{const r=await fetch('api/maintenance-run.php',{method:'POST',headers:{'Accept':'application/json'}});const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.error?.message||'Integrity scan failed.');output.textContent=JSON.stringify(d.report,null,2);status.textContent=`${d.report.overall_status.toUpperCase()} · ${d.report.qa.finding_count} findings · report saved to storage/logs/maintenance/`;logActivity(d.report.overall_status==='failed'?'error':'info','Data integrity scan',`${d.report.qa.counts.error} errors, ${d.report.qa.counts.warning} warnings`);}catch(e){status.textContent='Integrity scan failed: '+e.message;logActivity('error','Data integrity scan failed',e.message);}finally{button.disabled=false;}});
+
     document.getElementById('explorationExampleButton').addEventListener('click', () => {
         const firstSystem = currentUniverseBaseline?.systems?.[0];
         if (!firstSystem || !firstSystem.id) {
@@ -844,27 +1783,13 @@
         } finally { button.disabled = false; }
     });
 
-    async function refreshCharacters() {
-        const status = document.getElementById('characterStatus');
-        try {
-            const response = await fetch('api/characters.php', { headers: { 'Accept': 'application/json' } });
-            const raw = await response.text(); let payload;
-            try { payload = JSON.parse(raw); } catch { throw new Error('Character registry returned non-JSON data (HTTP ' + response.status + ').'); }
-            if (!response.ok || !payload.ok || !Array.isArray(payload.characters)) throw new Error(payload.error?.message || 'Saved-character registry request failed.');
-            loadedCharacters = payload.characters.map(c => ({ ...c, role: c.role || 'Adventurer' }));
-            document.getElementById('characterOutput').textContent = JSON.stringify({ ok: true, source: 'global saved-character registry', characters: loadedCharacters }, null, 2);
-            populateCharacterChoices();
-            status.textContent = loadedCharacters.length ? `${loadedCharacters.length} saved character(s) across all universes. Select a card to inspect its record and manage it.` : 'No saved characters exist in storage.';
-            logActivity('info', 'Global character registry refreshed', status.textContent);
-        } catch (error) {
-            status.textContent = 'Character registry request failed: ' + error.message;
-            document.getElementById('characterOutput').textContent = String(error);
-            logActivity('error', 'Character registry request failed', error.stack || error.message);
-        }
-    }
-    document.getElementById('refreshCharactersButton').addEventListener('click', refreshCharacters);
-    document.getElementById('characterViewActiveButton').addEventListener('click', () => { characterRegistryView = 'active'; populateCharacterChoices(); });
-    document.getElementById('characterViewArchiveButton').addEventListener('click', () => { characterRegistryView = 'archive'; populateCharacterChoices(); });
+    // The old all-universe character registry loader shared this function name and
+    // overrode the managed-universe loader above through function-declaration hoisting.
+    // The Characters Workbench is intentionally scoped to the universe selected with
+    // Manage; all refresh paths must therefore use the single universe-scoped loader.
+    document.getElementById('legacyRefreshCharactersButton')?.addEventListener('click', () => refreshCharacters(true));
+    document.getElementById('characterViewActiveButton').addEventListener('click', () => { document.getElementById('characterFilter').value = 'enabled'; refreshCharacters(true); });
+    document.getElementById('characterViewArchiveButton').addEventListener('click', () => { document.getElementById('characterFilter').value = 'deleted'; refreshCharacters(true); });
     document.getElementById('characterSelect').addEventListener('change', async () => {
         syncCharacterAdminSelection();
         const selected = loadedCharacters.find(item => item.id === document.getElementById('characterSelect').value);
@@ -1193,15 +2118,15 @@
         const name = document.getElementById('characterName').value.trim();
         const role = document.getElementById('characterRole').value.trim() || 'Explorer';
         const status = document.getElementById('characterStatus');
-        if (!universeId) { status.textContent = 'Create / load a universe first.'; return; }
+        if (!universeId) { status.textContent = 'Manage a universe first.'; return; }
         if (!name) { status.textContent = 'Enter a character name.'; return; }
         const button = document.getElementById('createCharacterButton');
         button.disabled = true;
         status.textContent = 'Creating character…';
         try {
-            const response = await fetch('api/characters.php', {
+            const response = await fetch('api/admin-character-create.php', {
                 method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-                body: JSON.stringify({ universe_id: universeId, name, role })
+                body: JSON.stringify({ universe_id: currentUniverseId, name, role })
             });
             const text = await response.text();
             let data;
@@ -1210,7 +2135,9 @@
             status.textContent = response.ok && data.ok ? 'Character created: ' + data.character.name + ' (' + data.character.id + ').' : (data.error?.message || 'Character creation failed.');
             logActivity(response.ok && data.ok ? 'info' : 'error', 'Character creation', status.textContent);
             if (response.ok && data.ok) {
-                await refreshCharacters();
+                await refreshCharacters(true);
+                document.getElementById('characterAddForm').hidden = true;
+                document.getElementById('characterName').value = '';
                 document.getElementById('characterSelect').value = data.character.id;
                 document.getElementById('characterRevision').value = String(data.character.revision ?? 0);
                 updateCharacterDetails();
@@ -1227,46 +2154,328 @@
         const hasUniverse = Boolean(currentUniverseId);
         const enabled = currentUniverseLifecycle.enabled !== false;
         const locked = currentUniverseLifecycle.locked === true;
-        document.getElementById('disableUniverseButton').disabled = !hasUniverse || !enabled;
-        document.getElementById('enableUniverseButton').disabled = !hasUniverse || enabled;
-        document.getElementById('lockUniverseButton').disabled = !hasUniverse || locked;
-        document.getElementById('unlockUniverseButton').disabled = !hasUniverse || !locked;
-        document.getElementById('universeLifecycleRevision').value = String(currentUniverseLifecycle.revision || 0);
-        document.getElementById('universeLifecycleStatus').textContent = hasUniverse
-            ? 'Universe ' + currentUniverseId + ' — ' + (enabled ? 'enabled' : 'DISABLED') + ' · ' + (locked ? 'LOCKED' : 'unlocked') + (enabled && !locked ? '. Gameplay mutations are available subject to character state.' : '. Gameplay mutations are blocked; saved records are preserved.')
-            : 'Create or load a universe to manage its lifecycle.';
+        const revision = Number(currentUniverseLifecycle.revision || 0);
+        const revisionInput = document.getElementById('universeLifecycleRevision');
+        if (revisionInput) revisionInput.value = String(revision);
+        const status = document.getElementById('universeLifecycleStatus');
+        if (status) status.textContent = hasUniverse
+            ? `${currentUniverseName || currentUniverseId} (${currentUniverseId}) · ${enabled ? 'Enabled' : 'DISABLED'} · ${locked ? 'LOCKED' : 'Unlocked'}. Other universes remain independently configurable.`
+            : 'No universe selected. Choose a row above. Universe-dependent tabs remain disabled until selection.';
+        const context = document.getElementById('selectedUniverseContext');
+        if (context) context.textContent = hasUniverse
+            ? `Selected universe: ${currentUniverseName || currentUniverseId} · ${currentUniverseId} · ${enabled ? 'Enabled' : 'Disabled'} · ${locked ? 'Locked' : 'Unlocked'}`
+            : 'No universe selected · Select one in Universe Management to unlock universe-dependent work areas.';
+        const stateId = document.getElementById('stateUniverseId');
+        const characterId = document.getElementById('characterUniverseId');
+        if (stateId) stateId.value = currentUniverseId;
+        if (characterId) characterId.value = currentUniverseId;
+        const stateUpdate = document.getElementById('stateUpdateButton');
+        const explorationButton = document.getElementById('explorationExampleButton');
+        if (stateUpdate) stateUpdate.disabled = !hasUniverse;
+        if (explorationButton) explorationButton.disabled = !hasUniverse || !currentUniverseBaseline?.systems?.length;
+        updateUniverseDependentTabs();
+        renderCharacterDashboard(null);
     }
 
-    for (const action of ['disable', 'enable', 'lock', 'unlock']) {
-        const button = document.getElementById(action + 'UniverseButton');
-        button.addEventListener('click', async () => {
-            if (!currentUniverseId) return;
-            const status = document.getElementById('universeLifecycleStatus');
-            button.disabled = true;
-            status.textContent = 'Updating universe lifecycle…';
-            try {
-                const response = await fetch('api/universe-lifecycle.php', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify({ universe_id: currentUniverseId, action, expected_revision: Number(currentUniverseLifecycle.revision || 0) }) });
-                const text = await response.text();
-                let data; try { data = JSON.parse(text); } catch { data = { ok: false, error: { message: text || 'Invalid server response' } }; }
-                if (response.ok && data.ok && data.universe) {
-                    currentUniverseLifecycle = data.universe.lifecycle || { enabled: true, locked: false, revision: 0 };
-                    currentUniverseLifecycle.enabled = currentUniverseLifecycle.enabled !== false;
-                    currentUniverseLifecycle.locked = currentUniverseLifecycle.locked === true;
-                    currentUniverseLifecycle.revision = Number(currentUniverseLifecycle.revision || 0);
-                    updateUniverseLifecycleControls();
-                    updateCharacterDetails();
-                    status.textContent += ' Last action: ' + action + ' (' + data.lifecycle_status + ').';
-                    logActivity('info', 'Universe lifecycle changed', currentUniverseId + ': ' + action + ' (' + data.lifecycle_status + ')');
-                } else {
-                    status.textContent = (data.error?.code || 'universe_lifecycle_failed') + ': ' + (data.error?.message || 'Lifecycle update failed.');
-                    logActivity('error', 'Universe lifecycle action rejected', JSON.stringify(data));
-                }
-            } catch (error) {
-                status.textContent = 'Universe lifecycle request failed. Check the server and activity log.';
-                logActivity('error', 'Universe lifecycle request failed', error.stack || error.message);
-            } finally { updateUniverseLifecycleControls(); }
-        });
+    async function refreshUniverseListing(resetPage = false) {
+        if (resetPage) universeListPage = 1;
+        const rows = document.getElementById('universeRows');
+        const status = document.getElementById('universeListStatus');
+        const search = document.getElementById('universeSearch')?.value.trim() || '';
+        const filter = document.getElementById('universeFilter')?.value || 'all';
+        status.className = 'status';
+        status.textContent = 'Loading saved universes…';
+        try {
+            const params = new URLSearchParams({ page: String(universeListPage), q: search, filter });
+            const response = await fetch('api/universes.php?' + params.toString(), { headers: { 'Accept': 'application/json' }, cache: 'no-store' });
+            const data = await response.json();
+            if (!response.ok || !data.ok) throw new Error(data.error?.message || `Universe listing failed (HTTP ${response.status}).`);
+            rows.replaceChildren();
+            if (!data.universes.length) {
+                const tr = document.createElement('tr'), td = document.createElement('td');
+                td.colSpan = 6; td.className = 'universe-empty';
+                td.textContent = data.pagination.total === 0 && !search && filter === 'all' ? 'No saved universes yet. Create one below.' : 'No universes match this search or filter.';
+                tr.append(td); rows.append(tr);
+            }
+            data.universes.forEach(universe => rows.append(createUniverseRow(universe)));
+            universeListPage = data.pagination.page;
+            universeListTotalPages = data.pagination.total_pages;
+            universeListTotal = data.pagination.total;
+            const start = universeListTotal === 0 ? 0 : ((universeListPage - 1) * data.pagination.per_page) + 1;
+            const finish = Math.min(universeListTotal, universeListPage * data.pagination.per_page);
+            document.getElementById('universePageInfo').textContent = `Showing ${start}–${finish} of ${universeListTotal} universes · Page ${universeListPage} of ${universeListTotalPages}`;
+            document.getElementById('universeFirstPage').disabled = universeListPage <= 1;
+            document.getElementById('universePreviousPage').disabled = universeListPage <= 1;
+            document.getElementById('universeNextPage').disabled = universeListPage >= universeListTotalPages;
+            document.getElementById('universeLastPage').disabled = universeListPage >= universeListTotalPages;
+            status.className = 'status success';
+            status.textContent = `Loaded ${data.universes.length} universe(s) on this page. Multiple universes can be enabled independently.`;
+        } catch (error) {
+            rows.replaceChildren();
+            const tr = document.createElement('tr'), td = document.createElement('td'); td.colSpan = 6; td.textContent = 'Universe listing could not be loaded: ' + error.message; tr.append(td); rows.append(tr);
+            status.className = 'status error'; status.textContent = 'Universe listing failed: ' + error.message;
+            logActivity('error', 'Universe listing failed', error.stack || error.message);
+        }
     }
+
+    function createUniverseRow(universe) {
+        const tr = document.createElement('tr');
+        tr.className = 'universe-row' + (universe.id === currentUniverseId ? ' is-selected' : '');
+        tr.dataset.universeId = universe.id;
+        const nameCell = document.createElement('td');
+        const select = document.createElement('button'); select.type = 'button'; select.className = 'universe-select-button';
+        select.textContent = universe.name || universe.id; select.title = 'Select ' + (universe.name || universe.id);
+        select.addEventListener('click', event => { event.preventDefault(); selectWorkbenchUniverse(universe.id); });
+        const id = document.createElement('span'); id.className = 'universe-id'; id.textContent = universe.id;
+        nameCell.append(select, id);
+
+        const seedCell = document.createElement('td'); seedCell.className = 'universe-seed-cell';
+        const seed = document.createElement('code'); seed.className = 'universe-seed'; seed.textContent = universe.seed || '—'; seed.title = universe.seed || ''; seedCell.append(seed);
+        if (universe.seed) {
+            const copySeed = document.createElement('button'); copySeed.type = 'button'; copySeed.className = 'universe-inline-action'; copySeed.textContent = 'Copy'; copySeed.setAttribute('aria-label', 'Copy seed for ' + (universe.name || universe.id));
+            copySeed.addEventListener('click', async () => {
+                try { await navigator.clipboard.writeText(universe.seed); copySeed.textContent = 'Copied'; }
+                catch { seed.classList.add('is-copyable'); const range = document.createRange(); range.selectNodeContents(seed); const selection = window.getSelection(); selection.removeAllRanges(); selection.addRange(range); copySeed.textContent = 'Select seed'; }
+            });
+            seedCell.append(copySeed);
+        }
+        const shareCell = document.createElement('td'); shareCell.className = 'universe-share-cell';
+        const revealed = revealedUniverseShareCodes.get(universe.id);
+        if (revealed) {
+            const code = document.createElement('code'); code.className = 'universe-share-code'; code.textContent = revealed;
+            const copy = document.createElement('button'); copy.type = 'button'; copy.className = 'universe-inline-action'; copy.textContent = 'Copy';
+            copy.addEventListener('click', async () => {
+                try { await navigator.clipboard.writeText(revealed); copy.textContent = 'Copied'; }
+                catch { code.classList.add('is-copyable'); const range = document.createRange(); range.selectNodeContents(code); const selection = window.getSelection(); selection.removeAllRanges(); selection.addRange(range); copy.textContent = 'Select code'; }
+            });
+            shareCell.append(code, copy);
+        } else {
+            const label = document.createElement('span'); label.className = 'universe-share-state';
+            label.textContent = universe.share_code_available ? 'Generated · hidden' : 'Not generated';
+            shareCell.append(label);
+        }
+        const shareButton = document.createElement('button'); shareButton.type = 'button'; shareButton.className = 'universe-inline-action';
+        shareButton.textContent = revealed ? 'Rotate' : (universe.share_code_available ? 'Rotate / reveal' : 'Generate');
+        shareButton.addEventListener('click', () => generateUniverseShareCode(universe.id, shareButton));
+        shareCell.append(shareButton);
+
+        const statusCell = document.createElement('td'); statusCell.className = 'universe-status-cell';
+        const enabled = universe.lifecycle?.enabled !== false; const locked = universe.lifecycle?.locked === true;
+        const enabledBadge = document.createElement('span'); enabledBadge.className = 'universe-state-badge ' + (enabled ? 'is-enabled' : 'is-disabled'); enabledBadge.textContent = enabled ? 'Enabled' : 'Disabled';
+        const lockBadge = document.createElement('span'); lockBadge.className = 'universe-state-badge ' + (locked ? 'is-locked' : 'is-unlocked'); lockBadge.textContent = locked ? 'Locked' : 'Unlocked';
+        statusCell.append(enabledBadge, lockBadge);
+
+        const manageCell = document.createElement('td'); manageCell.className = 'universe-manage-cell';
+        const manageButton = document.createElement('button'); manageButton.type = 'button';
+        manageButton.className = 'universe-manage-button' + (universe.id === currentUniverseId ? ' is-current' : '');
+        manageButton.textContent = universe.id === currentUniverseId ? 'Managing' : 'Manage';
+        manageButton.setAttribute('aria-pressed', universe.id === currentUniverseId ? 'true' : 'false');
+        manageButton.title = 'Select ' + (universe.name || universe.id) + ' for Workbench administration. This does not change player access.';
+        manageButton.addEventListener('click', event => { event.preventDefault(); event.stopPropagation(); selectWorkbenchUniverse(universe.id, manageButton); });
+        manageCell.append(manageButton);
+
+        const actionsCell = document.createElement('td'); actionsCell.className = 'universe-actions-cell';
+        const lifecycleAction = enabled ? 'disable' : 'enable';
+        const lockAction = locked ? 'unlock' : 'lock';
+        const stateButton = document.createElement('button'); stateButton.type = 'button'; stateButton.className = 'universe-icon-action'; stateButton.title = enabled ? 'Disable universe' : 'Enable universe'; stateButton.setAttribute('aria-label', stateButton.title);
+        stateButton.setAttribute('aria-pressed', enabled ? 'true' : 'false');
+        stateButton.innerHTML = enabled
+            ? '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="6"/><circle cx="15" cy="12" r="3.6"/></svg>'
+            : '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="6"/><circle cx="9" cy="12" r="3.6"/></svg>';
+        stateButton.addEventListener('click', () => updateUniverseRowLifecycle(universe, lifecycleAction));
+        const lockButton = document.createElement('button'); lockButton.type = 'button'; lockButton.className = 'universe-icon-action'; lockButton.title = locked ? 'Unlock universe' : 'Lock universe'; lockButton.setAttribute('aria-label', lockButton.title);
+        lockButton.setAttribute('aria-pressed', locked ? 'true' : 'false');
+        lockButton.innerHTML = locked ? '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="1.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>' : '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="1.5"/><path d="M8 10V7a4 4 0 0 1 7.7-1.5"/></svg>';
+        lockButton.addEventListener('click', () => updateUniverseRowLifecycle(universe, lockAction));
+        actionsCell.append(stateButton, lockButton);
+
+        tr.append(nameCell, seedCell, shareCell, statusCell, manageCell, actionsCell);
+        return tr;
+    }
+
+    async function selectWorkbenchUniverse(universeId, triggerButton = null) {
+        const status = document.getElementById('universeListStatus');
+        const previousLabel = triggerButton?.textContent || '';
+        if (triggerButton) { triggerButton.disabled = true; triggerButton.textContent = 'Loading…'; }
+        status.className = 'status'; status.textContent = 'Loading universe for Workbench administration…';
+        try {
+            const response = await fetch('api/universe-manage.php?universe_id=' + encodeURIComponent(universeId), {
+                headers: { 'Accept': 'application/json' }, cache: 'no-store'
+            });
+            const raw = await response.text();
+            let data;
+            try { data = JSON.parse(raw); }
+            catch { throw new Error('The Workbench selection endpoint returned non-JSON data (HTTP ' + response.status + ').'); }
+            if (!response.ok || !data.ok || !data.universe || data.universe.id !== universeId) {
+                throw new Error(data.error?.message || 'The selected universe could not be loaded for administration.');
+            }
+            // Administrative selection is deliberately independent from player enable/lock state.
+            await applySelectedUniverse(data.universe);
+            const playerAccess = data.player_access || {};
+            status.className = 'status success';
+            status.textContent = 'Managing ' + (currentUniverseName || currentUniverseId) + '. Admin tools are available; player access is ' +
+                (playerAccess.enabled === false ? 'disabled' : 'enabled') + ' and ' +
+                (playerAccess.locked === true ? 'locked' : 'unlocked') + '. No player-access setting was changed.';
+            await refreshUniverseListing();
+            logActivity('info', 'Workbench universe selected for administration', currentUniverseId + ' (player access unchanged)');
+        } catch (error) {
+            status.className = 'status error'; status.textContent = 'Universe could not be selected for Workbench management: ' + error.message;
+            logActivity('error', 'Workbench universe selection failed', error.stack || error.message);
+        } finally {
+            if (triggerButton?.isConnected) {
+                triggerButton.disabled = false;
+                triggerButton.textContent = previousLabel;
+            }
+        }
+    }
+
+    let worldGenerationInspection = null;
+    async function readWorldMaintenanceResponse(response) {
+        const raw = await response.text();
+        let data;
+        try { data = JSON.parse(raw); }
+        catch (_) {
+            const preview = raw.replace(/\s+/g, ' ').slice(0, 180);
+            throw new Error(`World maintenance API returned a non-JSON response (HTTP ${response.status}). Check the Apache rewrite rule for /api/admin/world-generation. Response: ${preview || '(empty response)'}`);
+        }
+        if (!response.ok || !data.ok) throw new Error(data.error?.message || `World maintenance request failed (HTTP ${response.status}).`);
+        return data;
+    }
+    function worldMaintenanceStatus(message, kind='') {
+        const el=document.getElementById('worldGenerationMaintenanceStatus'); if(!el)return;
+        el.className='status'+(kind?' '+kind:''); el.textContent=message;
+    }
+    function populateWorldMaintenanceSystems() {
+        const select=document.getElementById('worldMaintenanceSystem'); if(!select)return;
+        select.replaceChildren(new Option('Select a system',''));
+        for(const system of (currentUniverseBaseline?.systems||[])) select.add(new Option(`${system.name||system.id} (${system.id})`,system.id));
+        document.getElementById('worldMaintenanceWorld')?.replaceChildren(new Option('Select a world',''));
+        worldGenerationInspection=null;
+        worldMaintenanceStatus(currentUniverseId?'Select a system and world, then inspect.':'Select a universe with Manage first.');
+        document.getElementById('worldGenerationMaintenanceReport').textContent='';
+    }
+    async function loadWorldMaintenanceWorlds() {
+        const systemId=document.getElementById('worldMaintenanceSystem').value;
+        const worldSelect=document.getElementById('worldMaintenanceWorld'); worldSelect.replaceChildren(new Option('Loading…',''));
+        if(!currentUniverseId||!systemId){worldSelect.replaceChildren(new Option('Select a world',''));return;}
+        const url=`api/admin/world-generation?universe_id=${encodeURIComponent(currentUniverseId)}&system_id=${encodeURIComponent(systemId)}`;
+        const response=await fetch(url,{cache:'no-store',headers:{Accept:'application/json'}}); const data=await readWorldMaintenanceResponse(response);
+        worldSelect.replaceChildren(new Option('Select a world',''));
+        for(const world of data.worlds||[])worldSelect.add(new Option(`${world.name} (${world.id})`,world.id));
+    }
+    async function inspectWorldGeneration() {
+        if(!currentUniverseId)throw new Error('Select a universe first.');
+        const systemId=document.getElementById('worldMaintenanceSystem').value, worldId=document.getElementById('worldMaintenanceWorld').value;
+        if(!systemId||!worldId)throw new Error('Select both a system and a world.');
+        const url=`api/admin/world-generation?universe_id=${encodeURIComponent(currentUniverseId)}&system_id=${encodeURIComponent(systemId)}&world_id=${encodeURIComponent(worldId)}`;
+        const response=await fetch(url,{cache:'no-store',headers:{Accept:'application/json'}});const data=await readWorldMaintenanceResponse(response);
+        worldGenerationInspection={...data.inspection,universe_id:currentUniverseId,system_id:systemId,world_id:worldId};
+        document.getElementById('worldGenerationMaintenanceReport').textContent=JSON.stringify(worldGenerationInspection,null,2);
+        worldMaintenanceStatus(`Inspected ${worldId}. Generation revision ${worldGenerationInspection.generation_revision}. Repair scope: selected world only.`, 'success');
+        return worldGenerationInspection;
+    }
+    async function runWorldGenerationMaintenance(mode) {
+        let inspection=worldGenerationInspection;
+        if(!inspection||inspection.world_id!==document.getElementById('worldMaintenanceWorld').value)inspection=await inspectWorldGeneration();
+        const action=mode==='repair_missing'?'repair missing generated assets':'regenerate the procedural baseline';
+        const warning=mode==='regenerate'?' Existing generated terrain/geography/climate will be replaced, but authored terrain modifications will be retained.':' Only missing or invalid generated assets will be created; valid assets remain unchanged.';
+        if(!confirm(`Confirm ${action} for ${inspection.world.name} (${inspection.world_id})? ONLY THIS SELECTED WORLD will be modified; sibling worlds in the system will not be touched. A snapshot and history record will be created when changes are needed.${warning} Character and player records will not be modified.`))return;
+        const response=await fetch('api/admin/world-generation',{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({mode,universe_id:currentUniverseId,system_id:inspection.system_id,world_id:inspection.world_id,expected_revision:inspection.generation_revision})});
+        const data=await readWorldMaintenanceResponse(response);
+        worldGenerationInspection=null;
+        await inspectWorldGeneration();
+        document.getElementById('worldGenerationMaintenanceReport').textContent=JSON.stringify({result:data.result,inspection:worldGenerationInspection},null,2);
+        const repaired=(data.result.repaired_assets||[]).join(', ') || 'none';
+        const summary=data.result.changed===false
+          ? `No changes were necessary for ${inspection.world.name}: ${data.result.message}`
+          : `Completed ${mode==='repair_missing'?'repair':'regeneration'} for ${inspection.world.name}. Repaired: ${repaired}. New revision ${data.result.revision}. Snapshot ${data.result.snapshot_id}. Only this world was targeted.`;
+        worldMaintenanceStatus(summary,'success');
+    }
+    document.getElementById('worldMaintenanceSystem')?.addEventListener('change',()=>{worldGenerationInspection=null;loadWorldMaintenanceWorlds().catch(e=>worldMaintenanceStatus(e.message,'error'));});
+    document.getElementById('worldMaintenanceWorld')?.addEventListener('change',()=>{worldGenerationInspection=null;});
+    document.getElementById('inspectWorldGenerationButton')?.addEventListener('click',()=>inspectWorldGeneration().catch(e=>worldMaintenanceStatus(e.message,'error')));
+    document.getElementById('repairWorldGenerationButton')?.addEventListener('click',()=>runWorldGenerationMaintenance('repair_missing').catch(e=>worldMaintenanceStatus(e.message,'error')));
+    document.getElementById('regenerateWorldButton')?.addEventListener('click',()=>runWorldGenerationMaintenance('regenerate').catch(e=>worldMaintenanceStatus(e.message,'error')));
+
+    async function applySelectedUniverse(universe) {
+        currentUniverseBaseline = universe.baseline || null;
+        currentUniverseState = universe.state || null;
+        currentUniverseId = universe.id || '';
+        currentUniverseName = universe.name || universe.seed || currentUniverseId;
+        currentUniverseLifecycle = universe.lifecycle || { enabled: true, locked: false, revision: 0 };
+        currentUniverseLifecycle.enabled = currentUniverseLifecycle.enabled !== false;
+        currentUniverseLifecycle.locked = currentUniverseLifecycle.locked === true;
+        currentUniverseLifecycle.revision = Number(currentUniverseLifecycle.revision || 0);
+        populateWorldMaintenanceSystems();
+        seedInput.value = universe.seed || '';
+        document.getElementById('stateRevision').value = universe.state?.revision ?? 0;
+        document.getElementById('stateStatus').textContent = 'Selected universe loaded. Confirm the ID and expected revision before updating.';
+        document.getElementById('characterStatus').textContent = 'Universe selected. You can create or list its characters.';
+        renderCharacterDashboard(null);
+        currentNavigation = null;
+        updateUniverseLifecycleControls();
+        loadUniverseRecipes();
+        try {
+            const navResponse = await fetch('api/navigation.php?universe_id=' + encodeURIComponent(universe.id), { headers: { 'Accept': 'application/json' }, cache: 'no-store' });
+            const navData = await navResponse.json();
+            if (navResponse.ok && navData.ok) currentNavigation = navData.navigation;
+            else logActivity('error', 'Navigation graph', JSON.stringify(navData));
+        } catch (navError) { logActivity('error', 'Navigation graph request failed', String(navError)); }
+        populateSystemChoices();
+        await refreshCharacters();
+        await refreshModuleManager();
+        renderCharacterDashboard(null);
+    }
+
+    async function updateUniverseRowLifecycle(universe, action) {
+        const labels = { disable: 'disable', enable: 'enable', lock: 'lock', unlock: 'unlock' };
+        if (['disable', 'lock'].includes(action) && !window.confirm(`Are you sure you want to ${labels[action]} ${universe.name || universe.id}? Existing data will be preserved.`)) return;
+        const status = document.getElementById('universeListStatus');
+        status.className = 'status'; status.textContent = `${action.charAt(0).toUpperCase() + action.slice(1)}ing ${universe.name || universe.id}…`;
+        try {
+            const response = await fetch('api/universe-lifecycle.php', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify({ universe_id: universe.id, action, expected_revision: Number(universe.lifecycle?.revision || 0) }), cache: 'no-store' });
+            const data = await response.json();
+            if (!response.ok || !data.ok || !data.universe) throw new Error(data.error?.message || `Unable to ${action} universe.`);
+            if (currentUniverseId === universe.id) {
+                currentUniverseLifecycle = data.universe.lifecycle || { enabled: true, locked: false, revision: 0 };
+                updateUniverseLifecycleControls(); updateCharacterDetails();
+            }
+            status.className = 'status success'; status.textContent = `${universe.name || universe.id} is now ${data.universe.lifecycle?.enabled === false ? 'disabled' : 'enabled'} and ${data.universe.lifecycle?.locked ? 'locked' : 'unlocked'}. Saved data was preserved.`;
+            logActivity('info', 'Universe lifecycle changed', universe.id + ': ' + action);
+            await refreshUniverseListing();
+        } catch (error) {
+            status.className = 'status error'; status.textContent = `Could not ${action} ${universe.name || universe.id}: ` + error.message;
+            logActivity('error', 'Universe lifecycle action failed', error.stack || error.message);
+            await refreshUniverseListing();
+        }
+    }
+
+    async function generateUniverseShareCode(universeId, button) {
+        button.disabled = true;
+        try {
+            const response = await fetch('api/universe-share-code.php', { method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify({ universe_id: universeId }), cache: 'no-store' });
+            const data = await response.json();
+            if (!response.ok || !data.ok || !data.share_code) throw new Error(data.error?.message || 'Share code could not be generated.');
+            revealedUniverseShareCodes.set(universeId, data.share_code);
+            const status = document.getElementById('universeListStatus'); status.className = 'status success';
+            status.textContent = 'New share code generated. It is shown in this row now; copy and store it because CORE stores only its hash and cannot reveal it again.';
+            await refreshUniverseListing();
+            logActivity('info', 'Universe share code generated/rotated', universeId);
+        } catch (error) {
+            document.getElementById('universeListStatus').className = 'status error';
+            document.getElementById('universeListStatus').textContent = 'Share-code generation failed: ' + error.message;
+            logActivity('error', 'Universe share-code generation failed', error.stack || error.message);
+        } finally { button.disabled = false; }
+    }
+
+    document.getElementById('refreshUniversesButton')?.addEventListener('click', () => refreshUniverseListing());
+    document.getElementById('searchUniversesButton')?.addEventListener('click', () => refreshUniverseListing(true));
+    document.getElementById('universeSearch')?.addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); refreshUniverseListing(true); } });
+    document.getElementById('universeFilter')?.addEventListener('change', () => refreshUniverseListing(true));
+    document.getElementById('universeFirstPage')?.addEventListener('click', () => { universeListPage = 1; refreshUniverseListing(); });
+    document.getElementById('universePreviousPage')?.addEventListener('click', () => { if (universeListPage > 1) { universeListPage--; refreshUniverseListing(); } });
+    document.getElementById('universeNextPage')?.addEventListener('click', () => { if (universeListPage < universeListTotalPages) { universeListPage++; refreshUniverseListing(); } });
+    document.getElementById('universeLastPage')?.addEventListener('click', () => { universeListPage = universeListTotalPages; refreshUniverseListing(); });
 
     let dataInventoryCache = null;
     let lastCleanupPreview = null;
@@ -1482,7 +2691,7 @@
             document.getElementById('cleanupPreviewOutput').textContent = JSON.stringify(data, null, 2);
             document.getElementById('cleanupUniverseConfirmation').value = ''; document.getElementById('universeConfirmationPhrase').value = 'Deletion completed; refresh inventory to continue'; lastCleanupPreview = null;
                 logActivity('warning', 'Universe and associated characters permanently deleted', result.universe_id + '; backup=' + result.backup.backup_id + '; characters=' + result.deleted_characters);
-            if (currentUniverseId === result.universe_id) { currentUniverseId = ''; currentUniverseBaseline = null; currentUniverseState = null; currentUniverseLifecycle = { enabled: true, locked: false, revision: 0 }; updateUniverseLifecycleControls(); }
+            if (currentUniverseId === result.universe_id) { currentUniverseId = ''; currentUniverseName = ''; currentUniverseBaseline = null; currentUniverseState = null; currentUniverseLifecycle = { enabled: true, locked: false, revision: 0 }; updateUniverseLifecycleControls(); }
             loadedCharacters = loadedCharacters.filter(item => item.universe_id !== result.universe_id); populateCharacterChoices();
             await refreshDataInventory(); await refreshBackups();
             setVisibleStatus(status, 'Deleted and verified. ' + result.deleted_characters + ' associated character(s) removed. Recovery backup retained: ' + result.backup.backup_id, 'success');
@@ -1543,36 +2752,13 @@
         universeStatus.textContent = 'Creating or loading universe…';
         try {
             const result = await showResponse(await fetch('api/universe.php', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
-                body: JSON.stringify({ seed })
+                method: 'POST', headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }, body: JSON.stringify({ seed })
             }));
             universeStatus.textContent = result.response.ok ? 'Universe created or loaded.' : 'Create/load request failed.';
             if (result.response.ok && result.data.universe) {
-                currentUniverseBaseline = result.data.universe.baseline || null;
-                currentUniverseState = result.data.universe.state || null;
-                currentUniverseId = result.data.universe.id || '';
-                currentUniverseLifecycle = result.data.universe.lifecycle || { enabled: true, locked: false, revision: 0 };
-                currentUniverseLifecycle.enabled = currentUniverseLifecycle.enabled !== false;
-                currentUniverseLifecycle.locked = currentUniverseLifecycle.locked === true;
-                currentUniverseLifecycle.revision = Number(currentUniverseLifecycle.revision || 0);
-                document.getElementById('universeLifecycleRevision').value = String(currentUniverseLifecycle.revision);
-                updateUniverseLifecycleControls();
-                renderCharacterDashboard(null);
-                document.getElementById('stateUniverseId').value = result.data.universe.id || '';
-                document.getElementById('characterUniverseId').value = result.data.universe.id || '';
-                document.getElementById('characterStatus').textContent = 'Universe selected. You can create or list its characters.';
-                document.getElementById('stateRevision').value = result.data.universe.state?.revision ?? 0;
-                document.getElementById('stateStatus').textContent = 'Universe selected. Confirm the ID and expected revision before updating.';
-                currentNavigation = null;
-                try {
-                    const navResponse = await fetch('api/navigation.php?universe_id=' + encodeURIComponent(result.data.universe.id), { headers: { 'Accept': 'application/json' } });
-                    const navData = await navResponse.json();
-                    if (navResponse.ok && navData.ok) currentNavigation = navData.navigation;
-                    else logActivity('error', 'Navigation graph', JSON.stringify(navData));
-                } catch (navError) { logActivity('error', 'Navigation graph request failed', String(navError)); }
-                populateSystemChoices();
-                await refreshCharacters();
+                await refreshUniverseListing(true);
+                document.getElementById('universeListStatus').className = 'status success';
+                document.getElementById('universeListStatus').textContent = 'Universe ' + (result.data.universe.name || result.data.universe.id) + ' is available in the listing. Click its Manage button to select it for Workbench administration and unlock universe-dependent tabs.';
             }
             if (!result.response.ok || !result.data.ok) logActivity('error', 'Create/load failed', JSON.stringify(result.data));
         } catch (error) {
@@ -1580,4 +2766,6 @@
             output.textContent = String(error);
         }
     });
+    refreshUniverseListing();
+    updateUniverseDependentTabs();
 })();

@@ -1,0 +1,130 @@
+{
+    "schema_version": 1,
+    "migration": "0.1.258-additive-items",
+    "entries": {
+        "granite": {
+            "label": "Granite",
+            "category": "resource",
+            "description": "Hard, durable igneous stone suitable for durable tools and construction.",
+            "stackable": true,
+            "characteristics": {
+                "rarity": "common"
+            },
+            "material_category_id": "stone",
+            "created_at": "2026-11-28T00:00:00+00:00",
+            "creator": "",
+            "owner": "",
+            "tl": 0.0,
+            "ql": 0.0,
+            "cost": 0.0,
+            "weight": null,
+            "durability": null
+        },
+        "limestone": {
+            "label": "Limestone",
+            "category": "resource",
+            "description": "Sedimentary stone used for construction and basic crafting.",
+            "stackable": true,
+            "characteristics": {
+                "rarity": "common"
+            },
+            "material_category_id": "stone",
+            "created_at": "2026-11-28T00:00:00+00:00",
+            "creator": "",
+            "owner": "",
+            "tl": 0.0,
+            "ql": 0.0,
+            "cost": 0.0,
+            "weight": null,
+            "durability": null
+        },
+        "marble": {
+            "label": "Marble",
+            "category": "resource",
+            "description": "Metamorphic stone that is relatively workable and suitable for shaping.",
+            "stackable": true,
+            "characteristics": {
+                "rarity": "common"
+            },
+            "material_category_id": "stone",
+            "created_at": "2026-11-28T00:00:00+00:00",
+            "creator": "",
+            "owner": "",
+            "tl": 0.0,
+            "ql": 0.0,
+            "cost": 0.0,
+            "weight": null,
+            "durability": null
+        },
+        "sandstone": {
+            "label": "Sandstone",
+            "category": "resource",
+            "description": "Relatively soft stone suitable for basic shaping and grinding.",
+            "stackable": true,
+            "characteristics": {
+                "rarity": "common"
+            },
+            "material_category_id": "stone",
+            "created_at": "2026-11-28T00:00:00+00:00",
+            "creator": "",
+            "owner": "",
+            "tl": 0.0,
+            "ql": 0.0,
+            "cost": 0.0,
+            "weight": null,
+            "durability": null
+        },
+        "slate": {
+            "label": "Slate",
+            "category": "resource",
+            "description": "Fine-grained stone that splits into workable sheets and fragments.",
+            "stackable": true,
+            "characteristics": {
+                "rarity": "common"
+            },
+            "material_category_id": "stone",
+            "created_at": "2026-11-28T00:00:00+00:00",
+            "creator": "",
+            "owner": "",
+            "tl": 0.0,
+            "ql": 0.0,
+            "cost": 0.0,
+            "weight": null,
+            "durability": null
+        },
+        "silicate_powder": {
+            "label": "Silicate Powder",
+            "category": "material",
+            "description": "Silicate ore mechanically ground into a usable powder.",
+            "stackable": true,
+            "characteristics": {
+                "rarity": "common"
+            },
+            "created_at": "2026-11-28T00:00:00+00:00",
+            "creator": "",
+            "owner": "",
+            "tl": 1.0,
+            "ql": 0.0,
+            "cost": 0.0,
+            "weight": null,
+            "durability": null
+        },
+        "reduction_furnace": {
+            "label": "Primitive Reduction Furnace",
+            "category": "tool",
+            "description": "A basic stationary furnace used to reduce suitable metal ores into crude metal. Requires a prepared heat source and a work site.",
+            "stackable": false,
+            "characteristics": {
+                "tool_type": "processing"
+            },
+            "tl": 1.0,
+            "ql": 0.0,
+            "cost": 0.0,
+            "weight": null,
+            "durability": null,
+            "creator": "",
+            "owner": "",
+            "created_at": "2026-11-28T00:00:00+00:00"
+        }
+    }
+}

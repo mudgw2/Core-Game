@@ -1,0 +1,17 @@
+CORE 0.1.251 — Content Catalog Save Verification Hotfix
+
+Fixes the reported content_save_rejected error: “Temporary content catalog verification failed.”
+
+Cause
+ContentManagementService normalizes numeric item properties to PHP floats. PHP json_encode() normally serializes whole-valued floats (for example 1.0) as integers (1). The temporary-file verification then strictly compared the decoded integer with the original float and rejected an otherwise valid save.
+
+Fix
+The temporary catalog JSON is now encoded with JSON_PRESERVE_ZERO_FRACTION, preserving float representation through the write/read verification. The existing backup, validation, locking and atomic rename protections remain in place.
+
+Regression coverage
+A new test exercises an item catalog save with numeric TL and QL values and verifies successful revision increment and float round-trip.
+
+Verification
+CLI test suite: 237 PASS, 0 FAIL.
+PHP syntax: PASS.
+Live Apache/browser QA: not performed.

@@ -1,0 +1,19 @@
+CORE 0.1.272 — Refresh inventory after planetary extraction
+
+Problem
+- Planetary extraction persisted resource rewards to the character inventory, but an Inventory window that was already open continued displaying its previous in-memory stack projection.
+- The Survey and Extraction windows could report a successful extraction while the visible Inventory window still showed its pre-extraction contents.
+
+Changes
+- Added a shared gameplay-mutation inventory refresh in player/world.js.
+- After successful planetary extraction, the client accepts the authoritative character mutation, rebuilds inventory stacks from the returned character inventory, refreshes the stack lookup cache, and redraws an existing Inventory window immediately.
+- Refresh uses the current Content Items catalogue so newly acquired resources display their configured names and SVG icons.
+- Existing inventory selection is retained when the selected stack still exists; stale selection is cleared if its stack no longer exists.
+- Mining success feedback now explicitly reports the awarded quantity and confirms that inventory was updated.
+- No server-side extraction, deposit, quantity, quality, inventory persistence, or world-generation rules were changed.
+- No mutable JSON catalogues, character records, inventory data, or world records are included in this patch.
+
+QA
+- Added regression coverage requiring the successful extraction path to refresh the inventory projection and redraw an already-open Inventory window.
+- Automated suite and syntax checks are recorded in QA-0.1.272.txt.
+- Live browser verification remains pending.

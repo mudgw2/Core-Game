@@ -1,0 +1,19 @@
+CORE 0.1.270 QA
+
+PHP/application automated suite: 263 PASS, 0 FAIL.
+PHP syntax: PASS (config/version.php and tests/run.php).
+Browser JavaScript syntax: PASS (node --check player/planetary-environment.js).
+Multiplayer build: PASS (npm run build).
+Multiplayer tests: 22 PASS, 0 FAIL.
+
+Regression coverage:
+- World-local multiplayer coordinates are centered on the deterministic dry
+  spawn and use a consistent spherical east/north basis.
+- fromLocalCoordinates and toLocalCoordinates use inverse spawn-centered
+  spherical exponential-map conversions.
+- Movement input is derived from the differential of the same coordinate
+  chart consumed by server-authoritative transforms.
+- Existing server authorization, bounded movement protocol, terrain support
+  datum, and generated terrain constraints remain covered by the suite.
+
+Live Apache/browser movement verification: pending user installation and QA.

@@ -15,25 +15,41 @@
   // deliberately separate from gas composition: A-F remain conservative
   // generic profiles until a world has explicit atmospheric composition data.
   function atmosphereProfile(world) {
-    const raw = world?.atmosphere ?? world?.physical?.atmosphere_code ?? 0;
-    const code = Number.isFinite(Number(raw)) ? clamp(Math.trunc(Number(raw)), 0, 15) : 0;
+    // The Traveller UWP atmosphere digit is hexadecimal (0-F), not decimal.
+    // World payloads differ by entry path, so resolve the same authoritative
+    // digit from the direct world record or its attached geography record.
+    const candidates = [
+      world?.atmosphere_code,
+      world?.physical?.atmosphere_code,
+      world?.atmosphere,
+      world?.uwp?.[2],
+      world?.geography?.world?.atmosphere_code,
+      world?.geography?.world?.physical?.atmosphere_code,
+      world?.geography?.world?.atmosphere,
+      world?.geography?.world?.uwp?.[2],
+      world?.geography?.uwp?.[2]
+    ];
+    const raw = candidates.find(value => value !== undefined && value !== null && String(value).trim() !== '');
+    const text = String(raw ?? '0').trim();
+    const numeric = /^[0-9a-f]$/i.test(text) ? parseInt(text, 16) : Number(text);
+    const code = Number.isFinite(numeric) ? clamp(Math.trunc(numeric), 0, 15) : 0;
     const profiles = [
       { scattering: 0, fog: 0, horizon: 0, starFade: 0 },       // 0 vacuum
-      { scattering: .025, fog: .000015, horizon: .02, starFade: .03 }, // 1 trace
-      { scattering: .08, fog: .000035, horizon: .06, starFade: .08 }, // 2 very thin tainted
-      { scattering: .12, fog: .00005, horizon: .09, starFade: .12 },  // 3 very thin
-      { scattering: .18, fog: .000075, horizon: .13, starFade: .18 }, // 4 thin tainted
-      { scattering: .24, fog: .0001, horizon: .18, starFade: .24 },  // 5 thin
-      { scattering: .48, fog: .00022, horizon: .38, starFade: .52 }, // 6 standard
-      { scattering: .5, fog: .00024, horizon: .4, starFade: .54 },   // 7 standard tainted
-      { scattering: .72, fog: .00038, horizon: .62, starFade: .76 }, // 8 dense
-      { scattering: .74, fog: .0004, horizon: .64, starFade: .78 },  // 9 dense tainted
-      { scattering: .2, fog: .00008, horizon: .16, starFade: .2 },   // A exotic: composition unknown
-      { scattering: .42, fog: .0002, horizon: .34, starFade: .42 }, // B corrosive
-      { scattering: .3, fog: .00014, horizon: .24, starFade: .3 },   // C insidious
-      { scattering: .82, fog: .00048, horizon: .72, starFade: .86 }, // D dense high
-      { scattering: .16, fog: .000065, horizon: .12, starFade: .16 },// E thin low
-      { scattering: .22, fog: .00009, horizon: .18, starFade: .22 }  // F unusual
+      { scattering: .025, fog: .006, horizon: .02, starFade: .03 }, // 1 trace
+      { scattering: .08, fog: .012, horizon: .06, starFade: .08 }, // 2 very thin tainted
+      { scattering: .12, fog: .016, horizon: .09, starFade: .12 },  // 3 very thin
+      { scattering: .18, fog: .02, horizon: .13, starFade: .18 }, // 4 thin tainted
+      { scattering: .24, fog: .024, horizon: .18, starFade: .24 },  // 5 thin
+      { scattering: .48, fog: .035, horizon: .38, starFade: .52 }, // 6 standard
+      { scattering: .5, fog: .038, horizon: .4, starFade: .54 },   // 7 standard tainted
+      { scattering: .72, fog: .052, horizon: .62, starFade: .76 }, // 8 dense
+      { scattering: .74, fog: .055, horizon: .64, starFade: .78 },  // 9 dense tainted
+      { scattering: .2, fog: .022, horizon: .16, starFade: .2 },   // A exotic: composition unknown
+      { scattering: .42, fog: .032, horizon: .34, starFade: .42 }, // B corrosive
+      { scattering: .3, fog: .026, horizon: .24, starFade: .3 },   // C insidious
+      { scattering: .82, fog: .065, horizon: .72, starFade: .86 }, // D dense high
+      { scattering: .16, fog: .018, horizon: .12, starFade: .16 },// E thin low
+      { scattering: .22, fog: .022, horizon: .18, starFade: .22 }  // F unusual
     ];
     return { code, ...(profiles[code] || profiles[0]) };
   }
@@ -101,7 +117,9 @@
       vertical: (hashNumber(seed + ':vertical') - .5) * .28,
       light: null,
       mesh: null,
-      material: null
+      material: null,
+      halo: null,
+      isPrimary: index === 0
     };
   }
 
@@ -213,8 +231,32 @@
         body.material.diffuseColor = body.color;
         body.material.specularColor = BABYLON.Color3.Black();
         body.mesh.material = body.material;
-        body.mesh.isPickable = false;
+        body.mesh.isPickable = true;
+        body.mesh.metadata = { coreCelestial: true, kind: 'Star', name: body.name, detail: `${body.name} · Primary/companion star` };
         body.mesh.fogEnabled = false;
+        if (index === 0) {
+          // The primary is the system's luminous anchor, not just another
+          // coloured disc. A soft additive corona and larger photosphere make
+          // its identity apparent without requiring a costly post-process.
+          body.mesh.scaling.setAll(1.65);
+          body.material.emissiveColor = body.color.scale(4.2);
+          body.halo = BABYLON.MeshBuilder.CreateSphere('core-primary-star-corona', {
+            diameter: 260 * body.size * 4.8, segments: 24
+          }, scene);
+          const haloMaterial = new BABYLON.StandardMaterial('core-primary-star-corona-material', scene);
+          haloMaterial.disableLighting = true;
+          haloMaterial.fogEnabled = false;
+          haloMaterial.diffuseColor = body.color;
+          haloMaterial.emissiveColor = body.color.scale(1.5);
+          haloMaterial.alpha = .16;
+          haloMaterial.alphaMode = BABYLON.Engine.ALPHA_ADD;
+          haloMaterial.disableDepthWrite = true;
+          haloMaterial.backFaceCulling = false;
+          body.halo.material = haloMaterial;
+          body.halo.isPickable = false;
+          body.halo.fogEnabled = false;
+          body.halo.scaling.setAll(1);
+        }
       });
 
       // A non-stellar central body is represented independently; it never
@@ -266,7 +308,8 @@
         material.depthFunction = BABYLON.Engine.ALWAYS;
         mesh.scaling.setAll(3.0);
         mesh.material = material;
-        mesh.isPickable = false;
+        mesh.isPickable = true;
+        mesh.metadata = { coreCelestial: true, kind: 'Moon', name: String(moon.name || `Moon ${index + 1}`), detail: `${String(moon.name || `Moon ${index + 1}`)} · Natural satellite` };
         mesh.isVisible = true;
         mesh.visibility = 1;
         mesh.renderingGroupId = 3;
@@ -392,7 +435,8 @@
         material.transparencyMode = BABYLON.Material.MATERIAL_OPAQUE;
         material.backFaceCulling = false;
         mesh.material = material;
-        mesh.isPickable = false;
+        mesh.isPickable = true;
+        mesh.metadata = { coreCelestial: true, kind: 'Planet', name: String(item.name || item.id || `Planet ${slot + 1}`), detail: `${String(item.name || item.id || `Planet ${slot + 1}`)} · ${type || 'Planet'}` };
         mesh.fogEnabled = false;
         mesh.renderingGroupId = 3;
         mesh.alwaysSelectAsActiveMesh = true;
@@ -438,11 +482,41 @@
       }
       starTexture.update(false);
       this.starTexture = starTexture;
+      window.CORE_PLANETARY_ENVIRONMENT?.setWaterSkyTexture?.(starTexture);
       this.starLayer = new BABYLON.Layer('core-night-sky-stars', null, scene, true);
       this.starLayer.texture = starTexture;
       this.starLayer.isBackground = true;
       this.starLayer.alpha = 0;
       this.starLayer.color = new BABYLON.Color4(1, 1, 1, 1);
+
+      // Lightweight DOM tooltip for the actual celestial meshes. The
+      // background starfield intentionally has no pick target.
+      const canvas = scene.getEngine().getRenderingCanvas();
+      let tooltip = document.getElementById('core-celestial-hover-label');
+      if (!tooltip && canvas?.parentElement) {
+        tooltip = document.createElement('div');
+        tooltip.id = 'core-celestial-hover-label';
+        tooltip.style.cssText = 'position:absolute;display:none;z-index:30;pointer-events:none;padding:6px 9px;border:1px solid rgba(130,190,220,.65);border-radius:4px;background:rgba(5,15,25,.88);color:#e8f6ff;font:12px/1.35 sans-serif;white-space:nowrap;box-shadow:0 2px 12px rgba(0,0,0,.4)';
+        const parent = canvas.parentElement;
+        if (getComputedStyle(parent).position === 'static') parent.style.position = 'relative';
+        parent.appendChild(tooltip);
+      }
+      if (scene.onPointerObservable) {
+        scene.onPointerObservable.add(pointerInfo => {
+          if (!tooltip || pointerInfo.type !== BABYLON.PointerEventTypes.POINTERMOVE) return;
+          const pick = scene.pick(scene.pointerX, scene.pointerY, mesh => !!mesh?.metadata?.coreCelestial);
+          if (pick?.hit && pick.pickedMesh?.metadata?.coreCelestial) {
+            const meta = pick.pickedMesh.metadata;
+            tooltip.textContent = `${meta.kind}: ${meta.name}`;
+            tooltip.style.display = 'block';
+            tooltip.style.left = `${Math.max(4, pointerInfo.event.offsetX + 14)}px`;
+            tooltip.style.top = `${Math.max(4, pointerInfo.event.offsetY + 14)}px`;
+          } else tooltip.style.display = 'none';
+        });
+        scene.onPointerObservable.add(pointerInfo => {
+          if (tooltip && pointerInfo.type === BABYLON.PointerEventTypes.POINTERUP) tooltip.style.display = 'none';
+        });
+      }
 
       // Moon visibility is provided by the actual 3D meshes and orbit tubes.
       // No screen-space markers or camera-following overlay is created.
@@ -502,7 +576,9 @@
       const phase = this.rotationPhase + (this.elapsed / this.dayLengthSeconds) * Math.PI * 2;
       const camera = cameraPosition || playerPosition || BABYLON.Vector3.Zero();
       const center = camera || BABYLON.Vector3.Zero();
+      const underwater = window.CORE_PLANETARY_ENVIRONMENT?.isUnderwater?.(camera) === true;
       let totalIllumination = 0;
+      let maximumSolarAltitude = -1;
       const surfaceNormal = window.CORE_PLANETARY_ENVIRONMENT?.getSurfaceNormal(playerPosition)
         || BABYLON.Axis.Y.clone();
       const planetRadius = Math.max(1, Number(window.CORE_PLANETARY_ENVIRONMENT?.radius) || 6400);
@@ -533,9 +609,11 @@
         body.light.direction = direction.scale(-1);
         body.light.intensity = lightStrength * .82;
         body.mesh.position.copyFrom(center.clone().add(direction.scale(SKY_RADIUS)));
+        if (body.halo) body.halo.position.copyFrom(body.mesh.position);
         const solarAltitude = BABYLON.Vector3.Dot(surfaceNormal, direction);
+        maximumSolarAltitude = Math.max(maximumSolarAltitude, solarAltitude);
         const visibility = clamp(.35 + solarAltitude * .65, .08, 1);
-        body.material.emissiveColor = body.color.scale(1.15 + visibility * .65);
+        body.material.emissiveColor = body.color.scale(body.isPrimary ? (3.6 + visibility * 1.2) : (1.15 + visibility * .65));
         totalIllumination += lightStrength * Math.max(0, solarAltitude);
       });
 
@@ -665,15 +743,32 @@
         this.centralMesh.position.copyFrom(center.add(direction.scale(SKY_RADIUS * .92)));
       }
 
-      const nightVisibility = clamp((.12 - totalIllumination) / .12, 0, 1);
-      // Atmospheric optical depth fades stars in daylight. Vacuum worlds keep
-      // stars visible even at noon; denser atmospheres progressively obscure
-      // them. This is independent of scene fog and celestial mesh materials.
-      const atmosphericFade = (this.atmosphere?.starFade || 0) * clamp(totalIllumination * 1.25, 0, 1);
-      if (this.starLayer) this.starLayer.alpha = clamp(1 - atmosphericFade + (1 - atmosphericFade) * nightVisibility * .12, 0, 1);
+      // The procedural background starfield represents distant non-stellar
+      // points, not the system's actual suns. It must disappear in daylight
+      // regardless of atmospheric class; real stellar meshes remain visible.
+      // A short twilight ramp avoids a hard pop at sunrise/sunset.
+      // The starfield is background starlight, not a collection of suns.
+      // Use the primary sun's altitude above the local horizon, not a weak or
+      // multi-star luminosity sum that could leave the sky full of stars at noon.
+      const daylightFromHorizon = clamp((maximumSolarAltitude + 0.075) / 0.24, 0, 1);
+      const dayFade = daylightFromHorizon * daylightFromHorizon * (3 - 2 * daylightFromHorizon);
+      const starTwilight = 1 - dayFade;
+      if (this.starLayer) {
+        this.starLayer.alpha = clamp(starTwilight, 0, 1);
+        const alpha = this.starLayer.alpha;
+        if (this.starLayer.color) this.starLayer.color.a = alpha;
+        this.starLayer.isEnabled = alpha > 0.008;
+      }
 
       this.illumination = clamp(totalIllumination, 0, 1);
       const daylight = clamp(totalIllumination * .62, 0, 1);
+      // Retain a luminosity-based night factor for water reflections; the
+      // background starfield itself is controlled separately by sun altitude.
+      const starNightFactor = 1 - clamp((totalIllumination - .025) / .20, 0, 1);
+      // Water reflections use a night factor independent of background-star
+      // alpha: actual stellar bodies remain visible during daylight, while
+      // reflected celestial detail is strongest after dark.
+      const nightVisibility = clamp(starNightFactor, 0, 1);
       this.dayPhase = daylight >= .18 ? (daylight < .34 ? 'twilight' : 'day')
         : (daylight >= .10 ? 'twilight' : 'night');
       const twilight = Math.pow(1 - Math.abs(daylight - .5) * 2, 2);
@@ -689,16 +784,45 @@
       // unusual classes intentionally use restrained neutral scattering until
       // explicit composition data exists; UWP alone cannot determine sky gas.
       const scatter = this.atmosphere?.scattering || 0;
+      const horizonStrength = this.atmosphere?.horizon || 0;
       const scatterColor = new BABYLON.Color3(.34, .57, .82);
-      skyColor.copyFrom(BABYLON.Color3.Lerp(skyColor, scatterColor, clamp(scatter * daylight * .38, 0, .32)));
-      if (this.scene.fogDensity !== undefined) this.scene.fogDensity = this.atmosphere?.fog || 0;
-      this.scene.clearColor = new BABYLON.Color4(skyColor.r, skyColor.g, skyColor.b, 1);
-      this.scene.fogColor = skyColor;
-      // Maintain enough environmental fill to keep terrain readable at night,
-      // while directional stellar illumination still defines the day/night side.
-      this.ambient.intensity = .20 + daylight * .62;
-      this.ambient.diffuse = new BABYLON.Color3(.55, .62, .78);
-      this.ambient.groundColor = new BABYLON.Color3(.12, .14, .19);
+      const scatteringAmount = clamp((scatter * .82 + horizonStrength * .22) * daylight, 0, .68);
+      skyColor.copyFrom(BABYLON.Color3.Lerp(skyColor, scatterColor, scatteringAmount));
+      // The previous profile fog values were so small that ordinary player
+      // viewing distances showed virtually no atmospheric depth. Scale optical
+      // depth for the game's kilometre-based scene units while keeping vacuum
+      // worlds completely clear and preserving the hexadecimal UWP profile.
+      const atmosphericFog = this.atmosphere?.fog || 0;
+      // The previous optical-depth scaling hid terrain too close to the player
+      // on ordinary and dense-atmosphere worlds. Keep the UWP profile and its
+      // relative ordering, but lower above-water attenuation to open the view
+      // distance. Vacuum remains completely clear; underwater fog is unchanged.
+      const visibleAtmosphericFog = atmosphericFog * 0.14;
+      // Underwater visibility is intentionally much shorter than above-water visibility.
+      const underwaterFog = underwater ? 2.8 + scatter * .35 : 0;
+      if (this.scene.fogDensity !== undefined) this.scene.fogDensity = Math.max(visibleAtmosphericFog, underwaterFog);
+      const underwaterColor = new BABYLON.Color3(.018, .105, .17);
+      this.scene.clearColor = underwater
+        ? new BABYLON.Color4(underwaterColor.r, underwaterColor.g, underwaterColor.b, 1)
+        : new BABYLON.Color4(skyColor.r, skyColor.g, skyColor.b, 1);
+      this.scene.fogColor = underwater ? underwaterColor : skyColor;
+      this.isUnderwater = underwater;
+      const reflectionBodies = [
+        ...this.moonMeshes.filter(moon => moon.mesh?.isVisible).map(moon => moon.mesh.position),
+        ...this.systemPlanets.filter(planet => planet.mesh?.isVisible).map(planet => planet.mesh.position),
+        ...this.bodies.filter(body => body.mesh?.isVisible).map(body => body.mesh.position)
+      ];
+      window.CORE_PLANETARY_ENVIRONMENT?.setWaterReflectionBodies?.(reflectionBodies.slice(0, 4), nightVisibility);
+      // Maintain readable terrain at night, but shift environmental fill under
+      // water so submerged terrain and the avatar take on a distinct blue-green
+      // appearance rather than retaining the dry-world lighting.
+      this.ambient.intensity = underwater ? .34 : (.20 + daylight * .62);
+      this.ambient.diffuse = underwater
+        ? new BABYLON.Color3(.20, .42, .56)
+        : new BABYLON.Color3(.55, .62, .78);
+      this.ambient.groundColor = underwater
+        ? new BABYLON.Color3(.025, .09, .13)
+        : new BABYLON.Color3(.12, .14, .19);
     },
 
 
@@ -929,6 +1053,8 @@
       this.bodies.forEach(body => {
         body.light?.dispose();
         body.mesh?.dispose();
+        body.halo?.material?.dispose();
+        body.halo?.dispose();
         body.material?.dispose();
       });
       this.starLayer?.dispose();

@@ -1,0 +1,8 @@
+CORE 0.1.239 automated QA
+
+CLI suite: 226 PASS, 0 FAIL.
+JavaScript syntax: PASS (node --check assets/admin.js).
+PHP syntax: PASS for index.php, Application.php, UniverseRecipeManagementService.php, and api/admin-universe-recipes.php.
+Browser/manual QA: NOT YET CONFIRMED.
+
+Scope verified: Crafting tab label and recipe editor/list controls; per-universe recipe API wiring; reversible deletion state; scanning and ship fitting no longer visibly rendered in this Workbench tab.

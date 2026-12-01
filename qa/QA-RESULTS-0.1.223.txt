@@ -1,0 +1,28 @@
+CORE 0.1.223 QA RESULTS
+=======================
+
+Static / command-line verification
+----------------------------------
+- `php tests/run.php`: 191 passed, 0 failed.
+- Development API QA (`api/qa.php`): 165 passed, 0 failed.
+- `node --check player/world.js`: PASS.
+- `node --check player/planetary-environment.js`: PASS.
+- `node --check player/astronomical-environment.js`: PASS.
+- `php -l config/version.php`: PASS.
+- `php -l api/qa.php`: PASS.
+- `php -l tests/run.php`: PASS.
+
+What these checks establish
+---------------------------
+- The updated source parses and the static project QA expectations match the current coastal terrain, surf, camera-pitch, fog, and water-shader source paths.
+- The test suites do not execute Babylon.js rendering in a real browser or compile the custom water shader on the user's GPU.
+
+Browser QA still required
+-------------------------
+- Verify the ordinary beach slope and that wave run-up/foam visibly advances and recedes along the shoreline.
+- Verify the horizon and visible terrain distance in daylight and at night.
+- Verify first-person look-up/look-down and ensure walking direction remains horizontal/tangent to camera heading.
+- Check frame rate while the near-field water shader and expanded surf band are active.
+- Continue independent checks of avatar-generated ripples, wave-distorted object reflections, underwater avatar visibility, and the primary-star halo.
+
+No browser-rendered visual PASS is claimed by this report.

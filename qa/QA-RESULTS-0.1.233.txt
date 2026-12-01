@@ -1,0 +1,22 @@
+CORE 0.1.233 — MODULE MANAGEMENT FOUNDATION
+
+Automated checks performed in the local source workspace:
+
+- php tests/run.php: 214 PASS, 0 FAIL.
+- api/qa.php (simulated trusted localhost POST): 170 PASS, 0 FAIL.
+- PHP syntax: 120 files PASS.
+- JavaScript syntax: 22 files PASS.
+- JSON parsing (excluding third-party node_modules): 67 files PASS.
+- Module API rewrite rule: included in source regression tests; maps GET, preview and apply module endpoints through public/index.php.
+- Universe backup/restore: module configuration included in checksum-verified snapshots; legacy schema-v1 snapshots without module settings remain readable.
+- Universe deletion: module configuration included in the atomic deletion set and recovery verification.
+
+Not performed:
+- Live Apache installation/browser testing.
+- Two-universe interactive Workbench test.
+- Browser confirmation that disabled Mining/Skills panels show the intended user-facing unavailable state.
+
+Important implementation scope:
+- Per-universe activation is persisted and enforced at the Skills/Mining gameplay API boundary.
+- Existing module services remain registered/booted at application request startup. This release does not dynamically unload PHP classes, install external code packages, or provide per-module tuning editors.
+- Planned Crafting, Trading and Space Mining entries are catalog placeholders, not operational features.

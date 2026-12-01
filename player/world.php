@@ -113,6 +113,7 @@ function world_h(mixed $value): string { return htmlspecialchars((string)$value,
 $boot = [
     'character' => [
         'id' => (string)$character['id'],
+        'revision' => (int)($character['revision'] ?? 0),
         'name' => (string)($character['name'] ?? 'Unknown character'),
         'appearance' => is_array($character['appearance'] ?? null) ? $character['appearance'] : [],
         'species' => (string)($character['species_name'] ?? $character['species'] ?? 'Not specified'),
@@ -123,6 +124,7 @@ $boot = [
     ],
     'universeId' => (string)$universe['id'],
     'apiRoot' => $urlRoot,
+    'version' => (string)$releaseVersion,
     'csrfToken' => (string)($_SESSION['core_csrf'] ?? ''),
     'clock' => $initialClock,
     'multiplayerUrl' => $multiplayerPublicUrl,
@@ -164,6 +166,7 @@ $boot = [
     <div id="worldLocationIndicator" class="world-location-indicator" aria-live="off"><div class="world-location-coordinates" id="worldCoordinates">0.000° · 0.000°</div><div class="world-local-time"><span id="worldDayIcon" aria-hidden="true">☀</span><strong id="worldLocalTime">00:00:00</strong><span id="worldDayCount">Day 1</span></div></div>
     <div id="worldLoading" class="world-loading" role="status">Preparing test world and spawning <?=world_h($character['name'] ?? 'character')?>…</div>
     <div class="world-status-strip"><span id="worldMotionStatus">Standing by</span><span id="worldMultiplayerStatus">Checking shared-world session…</span></div>
+    <nav id="coreHotbar" class="core-hotbar" aria-label="Gameplay Hotbar"><div id="coreHotbarSlots" class="core-hotbar-slots"></div></nav>
     <section id="worldOverlay" class="world-overlay hidden" aria-modal="true" role="dialog" aria-labelledby="worldOverlayTitle">
       <div class="world-overlay-backdrop" data-overlay-close></div>
       <div class="world-overlay-panel"><div class="world-overlay-heading"><div><span class="eyebrow">CORE · TEST ENVIRONMENT</span><h2 id="worldOverlayTitle">Menu</h2></div><button type="button" class="world-overlay-close" data-overlay-close aria-label="Close">×</button></div><div id="worldOverlayContent" class="world-overlay-content"></div></div>
@@ -173,7 +176,7 @@ $boot = [
       <div id="worldMapLocation" class="world-map-location">Current location: loading…</div>
     </aside>
     <div id="worldError" class="world-error hidden" role="alert"></div>
-    <aside id="coreWorldDiagnostics" class="core-world-diagnostics" aria-label="CORE Diagnostics"><details><summary>Diagnostics</summary><div class="core-world-diagnostics-content"><div><button type="button" id="diagnosticsDownload" class="button-secondary">Download JSON</button><button type="button" id="diagnosticsSubmit" class="button-secondary">Submit</button></div><small id="diagnosticsStatus" role="status" aria-live="polite">Browser and planetary scene capture is active.</small></div></details></aside>
+    <aside id="coreWorldDiagnostics" class="core-world-diagnostics" aria-label="CORE Diagnostics" hidden><details><summary>Diagnostics</summary><div class="core-world-diagnostics-content"><div><button type="button" id="diagnosticsDownload" class="button-secondary">Download JSON</button><button type="button" id="diagnosticsSubmit" class="button-secondary">Submit</button></div><small id="diagnosticsStatus" role="status" aria-live="polite">Browser and planetary scene capture is active.</small></div></details></aside>
   </main>
 </body>
 </html>

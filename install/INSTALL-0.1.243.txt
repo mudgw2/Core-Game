@@ -1,0 +1,8 @@
+CORE 0.1.243 installation
+1. Back up your existing CORE installation.
+2. Extract this updated-files-only patch into the existing CORE project root, preserving directory structure and overwriting matching files.
+3. Hard-refresh the Admin Workbench (Ctrl+F5) so the updated JavaScript and CSS load.
+4. Open Crafting, select a managed Universe, then create or edit a recipe. Item choices are loaded from Content Management > Items.
+5. Verify the generated JSON preview before saving if desired. Existing recipes remain readable and are normalized when edited and saved.
+
+This patch is based on CORE 0.1.242. It does not change player-side crafting execution.

@@ -1,0 +1,8 @@
+CORE 0.1.238 — Managed-universe Characters refresh fix
+
+- Removed the duplicate legacy refreshCharacters() function that shadowed the universe-scoped Characters loader.
+- The visible Characters Refresh button now uses only the selected-universe API.
+- Manage selection sets the active universe context before the Characters list refreshes.
+- The hidden legacy refresh control no longer loads or exposes a cross-universe registry into the managed list.
+- Added a regression test for this failure mode.
+- No character, universe, inventory, skill, resource, or module data is migrated or modified by this patch.

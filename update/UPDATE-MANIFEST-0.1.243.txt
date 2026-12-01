@@ -1,0 +1,13 @@
+CORE 0.1.243 updated files only
+Base version: 0.1.242
+Files:
+- index.php
+- assets/admin.js
+- assets/admin.css
+- config/version.php
+- changelog/CHANGELOG-0.1.243.txt
+- install/INSTALL-0.1.243.txt
+- release/RELEASE-NOTES-0.1.243.md
+- tests/run.php
+- PROJECT_STATE.md
+- CORE-DESIGN-PRINCIPLES.md

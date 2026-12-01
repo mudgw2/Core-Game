@@ -34,6 +34,30 @@ final class SharedUniverseService
         return ['universe_id' => $universeId, 'share_code' => $code, 'sharing' => $universe['sharing']];
     }
 
+    /**
+     * Creates or rotates a share code for the trusted, development-only Workbench.
+     * Only the hash is persisted; the plaintext code is returned once to the caller.
+     */
+    public function createWorkbenchShareCode(string $universeId): array
+    {
+        $universeId = trim($universeId);
+        if ($universeId === '') throw new RuntimeException('Universe ID is required.');
+        $existing = $this->storage->read('universes', $universeId);
+        if (!is_array($existing) || (string)($existing['id'] ?? '') !== $universeId) throw new RuntimeException('Universe does not exist.');
+        $code = strtoupper(bin2hex(random_bytes(16)));
+        $universe = $this->storage->transact('universes', $universeId, static function (array $record) use ($code): array {
+            $sharing = is_array($record['sharing'] ?? null) ? $record['sharing'] : [];
+            $record['sharing'] = [
+                'enabled' => true,
+                'code_hash' => hash('sha256', $code),
+                'code_version' => (int)($sharing['code_version'] ?? 0) + 1,
+                'updated_at' => gmdate('c'),
+            ];
+            return $record;
+        });
+        return ['universe_id' => $universeId, 'share_code' => $code, 'sharing' => $universe['sharing']];
+    }
+
     /** Join the universe identified by a share code while preserving the character's home association. */
     public function visit(string $characterId, string $accountId, string $shareCode): array
     {

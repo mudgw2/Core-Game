@@ -1,0 +1,12 @@
+CORE 0.1.227 — API QA
+
+Run method: api/qa.php invoked in local QA mode from the project root.
+Result: 168 PASS, 0 FAIL.
+
+New checks cover:
+- Resource-specific timed planetary spawn records and hidden spawn QL/material characteristics.
+- Separate resource/cycle heat maps and deterministic heat-field variation.
+- Public API redaction of hidden spawn and raw-lot QL/statistics.
+- Independent floating Item Details window and delayed first-person wheel transition.
+
+This is the automated API QA harness run locally; it is not a live browser/API test through Apache, authentication, and CSRF.

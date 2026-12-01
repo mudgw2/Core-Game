@@ -1,0 +1,15 @@
+CORE 0.1.258 — Item catalog preservation fix
+
+Critical data-preservation correction
+- Removed config/content/items.json from the update payload. The live administrator-managed item catalog is no longer overwritten by a bundled snapshot.
+- Added config/content/migrations/0.1.258-items.json containing only seven new item definitions.
+- Added ItemCatalogMigrationService, invoked during application route registration. It merges only missing IDs into the current catalog, preserves all existing entries and definitions, and never overwrites an ID collision.
+- Migration and content editing share the same lock. Before writing, the migration creates and verifies an exact backup of the current catalog. It increments the catalog revision, verifies the merged temporary JSON, and activates it atomically.
+- Migration is idempotent. If backup or verification fails, the original catalog remains active. Failures are logged and do not prevent application startup.
+
+Scope and validation
+- Existing definitions with matching IDs are preserved as-is; administrator edits are not overwritten.
+- The migration cannot reconstruct custom entries already lost during installation of 0.1.257 unless those entries exist in a recoverable backup or source file.
+- Automated validation covers preservation of unrelated custom entries, preservation of conflicting IDs, exact backup bytes, revision behavior, and idempotency.
+- The release package intentionally excludes config/content/items.json.
+- PHP syntax, JavaScript syntax, JSON validity, full CLI QA, and ZIP integrity are checked before delivery. Live Apache/browser QA has not been performed.

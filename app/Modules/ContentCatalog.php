@@ -10,11 +10,26 @@ use RuntimeException;
 final class ContentCatalog
 {
     private const FILES = ['items' => 'items.json', 'recipes' => 'recipes.json', 'discoveries' => 'discoveries.json', 'ship_modules' => 'ship-modules.json'];
+    private static ?string $contentRootOverride = null;
+
+    /** Run a scoped operation against an isolated content directory (used by QA fixtures). */
+    public static function withContentRoot(string $root, callable $operation): mixed
+    {
+        $previous = self::$contentRootOverride;
+        self::$contentRootOverride = rtrim($root, '/\\');
+        try { return $operation(); }
+        finally { self::$contentRootOverride = $previous; }
+    }
+
+    private static function contentPath(string $filename): string
+    {
+        return (self::$contentRootOverride ?? (CORE_ROOT . '/config/content')) . '/' . $filename;
+    }
 
     public static function document(string $name): array
     {
         if (!isset(self::FILES[$name])) throw new RuntimeException('Unknown content catalog: ' . $name);
-        $path = CORE_ROOT . '/config/content/' . self::FILES[$name];
+        $path = self::contentPath(self::FILES[$name]);
         $raw = @file_get_contents($path);
         if ($raw === false) {
             Logger::error('Game content JSON could not be read', ['catalog' => $name, 'path' => $path]);
@@ -59,27 +74,45 @@ final class ContentCatalog
                 if (!is_string($entry['label'] ?? null) || trim($entry['label']) === '' || strlen($entry['label']) > 120 || !is_string($entry['category'] ?? null) || !is_string($entry['description'] ?? '') || strlen((string)($entry['description'] ?? '')) > 2000 || !is_bool($entry['stackable'] ?? null)) throw new RuntimeException('Invalid item definition: ' . $id);
                 $categories = self::itemCategoriesDocument()['entries'];
                 if (!isset($categories[$entry['category']])) throw new RuntimeException('Invalid item category for ' . $id . ': ' . (string)$entry['category'] . '. Choose a category defined in config/content/item-categories.json.');
+                if (isset($entry['material_category_id'])) {
+                    $materialCategories = self::materialCategoriesDocument()['entries'];
+                    if (!is_string($entry['material_category_id']) || !isset($materialCategories[$entry['material_category_id']])) throw new RuntimeException('The item ' . $id . ' refers to a material category that does not exist. Choose a valid Material Category in Content Management.');
+                }
                 self::validateItemCharacteristics($id, $entry, $entry['category'], $characteristicSchema);
             } elseif ($name === 'recipes') {
                 if (!is_string($entry['label'] ?? null) || trim($entry['label']) === '' || strlen($entry['label']) > 120 || !is_string($entry['description'] ?? '') || strlen((string)($entry['description'] ?? '')) > 2000 || !is_array($entry['inputs'] ?? null) || $entry['inputs'] === []) throw new RuntimeException('Invalid recipe definition: ' . $id);
-                foreach ($entry['inputs'] as $itemId => $quantity) if (!isset($items[$itemId]) || !is_int($quantity) || $quantity < 1 || $quantity > 1000000) throw new RuntimeException('Invalid recipe input: ' . $id . '/' . $itemId);
+                foreach ($entry['inputs'] as $itemId => $quantity) if ((!isset($items[$itemId]) && !self::hasUnresolvedIntegrityIssue($entry)) || !is_int($quantity) || $quantity < 1 || $quantity > 1000000) throw new RuntimeException('Invalid recipe input: ' . $id . '/' . $itemId);
                 $output = $entry['output'] ?? [];
-                if (!is_array($output) || !isset($items[$output['resource'] ?? '']) || !is_int($output['quantity'] ?? null) || $output['quantity'] < 1 || $output['quantity'] > 1000000) throw new RuntimeException('Invalid recipe output: ' . $id);
+                if (!is_array($output) || (!isset($items[$output['resource'] ?? '']) && !self::hasUnresolvedIntegrityIssue($entry)) || !is_int($output['quantity'] ?? null) || $output['quantity'] < 1 || $output['quantity'] > 1000000) throw new RuntimeException('Invalid recipe output: ' . $id);
             } elseif ($name === 'discoveries') {
                 $reward = $entry['reward'] ?? [];
-                if (!is_string($entry['label'] ?? null) || trim($entry['label']) === '' || !is_string($entry['description'] ?? null) || !is_string($entry['outcome'] ?? null) || strlen($entry['label']) > 120 || strlen($entry['description']) > 2000 || strlen($entry['outcome']) > 2000 || !is_array($reward) || !isset($items[$reward['resource'] ?? '']) || !is_int($reward['minimum'] ?? null) || !is_int($reward['maximum'] ?? null) || $reward['minimum'] < 1 || $reward['maximum'] < $reward['minimum'] || $reward['maximum'] > 1000000) throw new RuntimeException('Invalid discovery definition: ' . $id);
+                if (!is_string($entry['label'] ?? null) || trim($entry['label']) === '' || !is_string($entry['description'] ?? null) || !is_string($entry['outcome'] ?? null) || strlen($entry['label']) > 120 || strlen($entry['description']) > 2000 || strlen($entry['outcome']) > 2000 || !is_array($reward) || (!isset($items[$reward['resource'] ?? '']) && !self::hasUnresolvedIntegrityIssue($entry)) || !is_int($reward['minimum'] ?? null) || !is_int($reward['maximum'] ?? null) || $reward['minimum'] < 1 || $reward['maximum'] < $reward['minimum'] || $reward['maximum'] > 1000000) throw new RuntimeException('Invalid discovery definition: ' . $id);
             } elseif ($name === 'ship_modules') {
                 if (!is_string($entry['label'] ?? null) || trim($entry['label']) === '' || !is_string($entry['slot'] ?? null) || trim($entry['slot']) === '' || strlen($entry['label']) > 120 || strlen($entry['slot']) > 80 || !is_string($entry['description'] ?? '') || strlen((string)($entry['description'] ?? '')) > 2000 || !is_array($entry['inputs'] ?? null) || $entry['inputs'] === []) throw new RuntimeException('Invalid ship module definition: ' . $id);
-                foreach ($entry['inputs'] as $itemId => $quantity) if (!isset($items[$itemId]) || !is_int($quantity) || $quantity < 1 || $quantity > 1000000) throw new RuntimeException('Invalid ship module input: ' . $id . '/' . $itemId);
+                foreach ($entry['inputs'] as $itemId => $quantity) if ((!isset($items[$itemId]) && !self::hasUnresolvedIntegrityIssue($entry)) || !is_int($quantity) || $quantity < 1 || $quantity > 1000000) throw new RuntimeException('Invalid ship module input: ' . $id . '/' . $itemId);
             }
         }
     }
 
 
+    /** Load reusable material groupings used by crafting inputs and item definitions. */
+    public static function materialCategoriesDocument(): array
+    {
+        $path = self::contentPath('material-categories.json');
+        $raw = @file_get_contents($path);
+        if ($raw === false) throw new RuntimeException('Material category definitions are unavailable.');
+        try { $document = json_decode($raw, true, 512, JSON_THROW_ON_ERROR); }
+        catch (\JsonException $e) { throw new RuntimeException('Material category definitions contain invalid JSON.', 0, $e); }
+        if (!is_array($document) || ($document['schema_version'] ?? null) !== 1 || !is_array($document['entries'] ?? null)) throw new RuntimeException('Material category definitions have an invalid structure.');
+        foreach ($document['entries'] as $id => $entry) if (!is_string($id) || !preg_match('/^[a-z][a-z0-9_]{1,63}$/', $id) || !is_array($entry) || !is_string($entry['label'] ?? null) || trim($entry['label']) === '') throw new RuntimeException('A material category definition is invalid.');
+        $document['catalog'] = 'material_categories';
+        return $document;
+    }
+
     /** Load typed characteristic definitions for each item category from JSON. */
     public static function itemCharacteristicsDocument(): array
     {
-        $path = CORE_ROOT . '/config/content/item-characteristics.json';
+        $path = self::contentPath('item-characteristics.json');
         $raw = @file_get_contents($path);
         if ($raw === false) {
             Logger::error('Item characteristic schema could not be read', ['path' => $path]);
@@ -157,6 +190,11 @@ final class ContentCatalog
         if (!$valid) throw new RuntimeException('Invalid value for item characteristic ' . $path . ' (expected ' . $type . ').');
     }
 
+    private static function hasUnresolvedIntegrityIssue(array $entry): bool
+    {
+        return ($entry['enabled'] ?? true) === false && is_array($entry['integrity_issues'] ?? null) && $entry['integrity_issues'] !== [];
+    }
+
     /** Validate a complete candidate set, including cross-catalog references. */
     public static function validateDocuments(array $documents, ?array $characteristicSchema = null): void
     {
@@ -197,7 +235,33 @@ final class ContentCatalog
     /** @return array<string,array> keyed by stable content ID */
     public static function entries(string $name): array
     {
-        return self::document($name)['entries'];
+        return array_filter(self::document($name)['entries'], static fn(array $entry): bool => ($entry['enabled'] ?? true) !== false);
+    }
+
+    /** Client-facing catalog projection: disabled definitions and definitions requiring disabled items are withheld. */
+    public static function clientDocuments(): array
+    {
+        $documents=self::allDocuments();
+        $items=array_filter($documents['items']['entries'],static fn(array $entry):bool=>($entry['enabled']??true)!==false);
+        $documents['items']['entries']=$items;
+        foreach(['recipes','discoveries','ship_modules'] as $catalog) {
+            foreach($documents[$catalog]['entries'] as $id=>$entry) {
+                if(($entry['enabled']??true)===false) { unset($documents[$catalog]['entries'][$id]); continue; }
+                $refs=[];
+                if($catalog==='recipes') { foreach(($entry['inputs']??[]) as $itemId=>$qty)$refs[]=(string)$itemId; if(is_string($entry['output']['resource']??null))$refs[]=$entry['output']['resource']; }
+                elseif($catalog==='discoveries') { if(is_string($entry['reward']['resource']??null))$refs[]=$entry['reward']['resource']; }
+                else { foreach(($entry['inputs']??[]) as $itemId=>$qty)$refs[]=(string)$itemId; }
+                foreach($refs as $ref) if(!isset($items[$ref])) { unset($documents[$catalog]['entries'][$id]); break; }
+            }
+        }
+        return $documents;
+    }
+
+    public static function clientDocument(string $name): array
+    {
+        $documents=self::clientDocuments();
+        if(!isset($documents[$name])) throw new RuntimeException('Unknown client content catalog: '.$name);
+        return $documents[$name];
     }
 
     /** @return list<array> records with their stable ID included */
@@ -211,7 +275,7 @@ final class ContentCatalog
     /** Load the JSON-backed category definitions used by the item editor and item validation. */
     public static function itemCategoriesDocument(): array
     {
-        $path = CORE_ROOT . '/config/content/item-categories.json';
+        $path = self::contentPath('item-categories.json');
         $raw = @file_get_contents($path);
         if ($raw === false) {
             Logger::error('Item category JSON could not be read', ['path' => $path]);

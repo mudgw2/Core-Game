@@ -1,0 +1,13 @@
+CORE 0.1.242 installation
+
+This is an updated-files-only patch for an installation already running CORE 0.1.241.
+
+1. Back up the existing project.
+2. Extract this archive into the existing CORE application root (for example /var/www/html/core-game/), preserving directory structure and allowing overwrites.
+3. Hard-refresh the browser (Ctrl+F5).
+4. Open Inventory. Right-click the Mineral Scanner and choose Equip; the item should gain a yellow outline. Right-click again to Unequip.
+5. Double-click the scanner to open Item Details. The supplied GLB should render as an interactive 3D preview; click the preview to open the larger viewer.
+6. Open Planetary Survey. It should automatically use hand survey when the scanner is unequipped and scanner surveying when equipped. There should be no Equip/Unequip button in Planetary Survey.
+7. Survey a resource, select a heat-map square, then click Extract Here to open the separate Extraction window.
+
+No storage migration is required. The Mineral Scanner asset was added in 0.1.241 and is not duplicated in this patch. Do not remove assets/models/tools/mineral_scanner_tool.glb.

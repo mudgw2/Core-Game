@@ -1,0 +1,20 @@
+CORE 0.1.266 QA
+
+Automated test runner: 256 PASS, 0 FAIL.
+PHP syntax: all application PHP files pass php -l.
+JavaScript syntax: assets/admin.js passes node --check.
+Focused world-generation tests cover:
+- Repair Missing Generation creates absent geography, terrain, and climate assets.
+- Regenerate World increments the generation revision.
+- Prior generated records are snapshotted before replacement.
+- Authored terrain modifications survive regeneration.
+- Character inventory and character revision remain unchanged.
+- Generation history is written and linked to the snapshot.
+- Stale revisions and invalid/foreign world IDs are rejected.
+
+Validation boundaries:
+- Tests use isolated temporary JSON storage, not the live Universe 1337 dataset.
+- Live Apache/Workbench browser operation has not been tested in this environment.
+- The supplied source contains no general persistent placed-world-object registry; structures/containers/vehicles are not yet spatially reconciled. Do not treat this release as complete object reconciliation for worlds containing such player-built entities.
+- Repair is a no-op (no extra revision/snapshot) when all generated assets are already valid.
+- Existing generated asset records with conflicting universe/system ownership are rejected without overwrite.

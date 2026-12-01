@@ -1,0 +1,17 @@
+CORE 0.1.269 QA
+
+PHP/application automated suite: 262 PASS, 0 FAIL.
+PHP syntax: PASS (`php -l config/version.php`; `php -l tests/run.php`; the application suite also runs the project PHP syntax scan).
+Browser JavaScript syntax: PASS (`node --check player/planetary-environment.js`; `node --check player/world.js`).
+Multiplayer TypeScript build: PASS (`npm run build`, invoked by `npm test`).
+Multiplayer tests: 22 PASS, 0 FAIL.
+Compiled multiplayer runtime syntax: PASS (`node --check multiplayer/dist/rooms/UniverseRoom.js`).
+Live Apache/browser verification: pending user installation and QA.
+
+Coverage added:
+- Explicitly authorized development and PHP sessions can initialize their world position, while retaining coordinate bounds and one-time initialization.
+- Spawn, local movement, multiplayer coordinate projection, and altitude use the same 0.025 km rendered-surface support datum.
+- Procedural plains/hills/mountains transitions blend continuously.
+- Fine local relief is reduced and generated terrain relief is capped at 8 km; authored terrain modifications remain applied.
+
+No persistent universe/world/terrain JSON, player records, character records, inventories, item catalogs, or runtime storage files are included in this patch.

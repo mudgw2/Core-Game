@@ -120,5 +120,12 @@
         "schema_version": 1,
         "revision": 0,
         "changes": []
+    },
+    "lifecycle": {
+        "enabled": true,
+        "locked": true,
+        "revision": 1,
+        "updated_at": "2026-11-30T03:59:28+00:00",
+        "last_action": "lock"
     }
 }

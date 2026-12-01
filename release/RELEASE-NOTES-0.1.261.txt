@@ -1,0 +1,18 @@
+CORE 0.1.261 — Global Content Management Loading Fix
+
+Problem
+Content Management was incorrectly treated as a universe-dependent Workbench area. The tab was disabled until a universe was selected, and the content catalog loader only ran after universe selection. This prevented administrators from seeing the global JSON item catalog when no universe was actively managed.
+
+Changes
+- Content Management is now available independently of universe selection.
+- The Workbench loads the global content catalogs during initialization.
+- Content Management remains development-only through the existing server-side API access checks.
+- Item data continues to load through the canonical ContentCatalog JSON reader and existing Content Management API; no alternate or hard-coded item list was introduced.
+- Added regression coverage for global Content Management availability and startup loading.
+
+Validation
+- ContentCatalog::allDocuments() loaded and validated 17 item definitions from config/content/items.json in the reconstructed source tree.
+- PHP syntax checks passed for changed PHP files.
+- JavaScript syntax check passed.
+- Full QA suite: 243 passed, 3 failed. The remaining failures concern pre-existing issues outside this patch: empty-recipe crafting behavior, browser QA endpoint delegation, and missing ContentIntegrityRepairService class in the supplied source snapshot.
+- No live Apache/browser QA was performed.

@@ -1,0 +1,23 @@
+CORE 0.1.219 automated verification
+
+PHP test suite: 187 PASS, 0 FAIL
+JavaScript syntax:
+- player/world.js: PASS (node --check)
+- player/planetary-environment.js: PASS (node --check)
+- player/astronomical-environment.js: PASS (node --check)
+PHP syntax:
+- config/version.php: PASS (php -l)
+- tests/run.php: PASS (php -l)
+
+Browser/WebGL verification: NOT PERFORMED
+Pending user QA:
+- First-person camera usability and heading alignment.
+- Above-water transparency and night reflections.
+- Underwater transparency, avatar/seabed visibility, and underwater fog.
+- UWP atmosphere visual differences across representative codes.
+- Shoreline stability, frame rate, and water shader compilation on the target browser/GPU.
+
+Known outstanding requirements:
+- Jagged/abrupt shoreline geometry and overlapping surface flicker remain unresolved.
+- Terrain still needs larger-scale geological variety.
+- Wet-sand blending and underwater caustics/light shafts are not implemented.

@@ -1,0 +1,20 @@
+CORE 0.1.265 — Updated-files-only patch
+
+Installation
+- Extract this ZIP into the CORE application root, preserving the directory structure.
+- This is an updated-files-only code/documentation patch. It does not contain mutable content catalogues or player/Universe storage records.
+
+Gameplay
+- Press R to open/close Crafting. K remains the Skills shortcut.
+- Crafting is also available from Esc → Game Menu → Crafting.
+- Open Inventory with I, then drag ingredient stacks into the recipe input boxes.
+- The Stone Mortar & Pestle recipe retains its five-minute duration.
+- When a job completes, drag its output to the Inventory window or right-click it and choose Move to Inventory.
+
+Validation
+- Canonical QA: 254 PASS, 0 FAIL.
+- PHP syntax checks: PASS.
+- JavaScript syntax check (`node --check player/world.js`): PASS.
+- Live browser/Apache interaction remains to be verified after installation.
+
+No config/content/*.json, storage/data/*.json, storage/assets, backups, or live character records are included.

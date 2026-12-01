@@ -1,0 +1,7 @@
+CORE 0.1.236
+
+- Fixed Module Manager requests returning HTML instead of JSON when nested application-router paths are not rewritten by Apache.
+- Added direct PHP wrappers for module configuration read, dependency/impact preview, and apply.
+- Updated Workbench JavaScript to call the wrappers.
+- Improved module API response parsing and error diagnostics.
+- Added regression coverage for wrapper routing and client endpoint selection.

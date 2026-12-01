@@ -1,0 +1,8 @@
+CORE 0.1.242 local QA
+
+PASS — php tests/run.php: 228 passed, 0 failed.
+PASS — node --check player/world.js.
+PASS — PHP syntax checks across app/, api/, player/, and project PHP files.
+PASS — Mineral Scanner GLB asset reference and item-catalogue model path verified.
+PASS — Updated-files-only ZIP integrity verified.
+NOT RUN — Apache/browser visual QA, right-click interaction, Babylon.js model rendering, camera orbit/zoom, and extraction-window interaction. These require user browser verification.

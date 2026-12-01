@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <g id="copper-ore-specimen">
+    
+    <polygon points="34,94 64,115 96,97 86,74 52,78" fill="#3a1812" />
+    <polygon points="64,115 96,97 110,69 86,74" fill="#2c110d" />
+    <polygon points="34,94 52,78 25,62 19,79" fill="#471d15" />
+    <polygon points="52,78 86,74 72,56 44,58" fill="#572318" />
+
+    
+    <polygon points="86,74 110,69 102,42 78,44" fill="#6d2b1c" />
+    <polygon points="78,44 102,42 84,22 65,29" fill="#8b3822" />
+    <polygon points="65,29 84,22 57,13 48,26" fill="#a84729" />
+
+    
+    <polygon points="48,26 57,13 33,23 24,41" fill="#c95932" />
+    <polygon points="24,41 33,23 16,44 25,62" fill="#ad4827" />
+    <polygon points="24,41 48,26 44,58 25,62" fill="#d96438" />
+    <polygon points="48,26 65,29 72,56 44,58" fill="#be4f2b" />
+
+    
+    <polygon points="25,62 44,58 52,78 34,94" fill="#7c2e1c" />
+    <polygon points="72,56 86,74 68,84 52,78" fill="#662416" />
+    <polygon points="84,22 102,42 88,53 78,44" fill="#732b1b" />
+
+    
+    <polygon points="33,23 57,13 48,26 24,41" fill="#ee7d49" />
+    <polygon points="16,44 33,23 24,41" fill="#dc6839" />
+    <polygon points="48,26 65,29 56,41 44,58" fill="#e26e3c" />
+
+    
+    <polyline points="33,23 48,26 65,29 84,22" fill="none" stroke="#f79862" stroke-width="1.2" stroke-linejoin="round" opacity="0.7" />
+    <polyline points="24,41 44,58 72,56 86,74 64,115" fill="none" stroke="#240d09" stroke-width="1.4" stroke-linejoin="round" opacity="0.7" />
+  </g>
+</svg>

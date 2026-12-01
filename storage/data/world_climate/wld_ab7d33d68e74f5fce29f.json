@@ -1,0 +1,35 @@
+{
+    "id": "wld_ab7d33d68e74f5fce29f",
+    "universe_id": "uni_61825461bd7155d0c191d01e",
+    "system_id": "sys_7c6a9d2f7d9b50a9",
+    "world_id": "wld_ab7d33d68e74f5fce29f",
+    "created_at": "2026-11-30T03:56:45+00:00",
+    "climate": {
+        "schema_version": 1,
+        "world": {
+            "id": "wld_ab7d33d68e74f5fce29f",
+            "seed": "WLD-E19827749D3DB41E7A087073"
+        },
+        "generator": {
+            "name": "CORE Planetary Climate Baseline",
+            "version": 1
+        },
+        "parameters": {
+            "mean_surface_temperature_c": 18.16,
+            "equator_to_pole_temperature_drop_c": 28,
+            "elevation_lapse_rate_c_per_km": 6.5,
+            "axial_tilt_degrees": 2.34,
+            "moisture_seed": "7abd3c81e8bd7bb8918c7805",
+            "hydrographics_fraction": 1,
+            "atmosphere_profile": "14",
+            "world_radius_km": 6400,
+            "world_size_code": 8
+        },
+        "layers": [
+            "temperature",
+            "moisture",
+            "atmospheric_effects"
+        ]
+    },
+    "generation_revision": 2
+}

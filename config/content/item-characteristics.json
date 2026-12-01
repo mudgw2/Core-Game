@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "content_version": "0.1.48",
+  "content_version": "0.1.287",
   "description": "Typed, category-specific item characteristic definitions used by the Content Studio and server-side validation. This catalog defines metadata only; characteristics do not alter gameplay mechanics unless a later system explicitly uses them.",
   "categories": {
     "resource": {
@@ -17,6 +17,21 @@
             "exceptional": "Exceptional"
           },
           "description": "Descriptive rarity classification. This value has no gameplay effect yet."
+        },
+        "material_type": {
+          "label": "Material Type",
+          "type": "enum",
+          "required": false,
+          "options": {
+            "wood": "Wood",
+            "stone": "Stone",
+            "metal": "Metal",
+            "mineral": "Mineral",
+            "organic": "Organic",
+            "synthetic": "Synthetic",
+            "composite": "Composite"
+          },
+          "description": "Broad material classification for resource items. Descriptive metadata only; it does not independently change gameplay mechanics."
         }
       }
     },
@@ -51,6 +66,22 @@
             "exceptional": "Exceptional"
           },
           "description": "Descriptive rarity classification. This value has no gameplay effect yet."
+        }
+      }
+    },
+    "tool": {
+      "fields": {
+        "tool_type": {
+          "label": "Tool Type",
+          "type": "enum",
+          "required": true,
+          "default": "survey",
+          "options": {
+            "survey": "Survey",
+            "extraction": "Extraction",
+            "processing": "Processing"
+          },
+          "description": "Primary activity supported by this reusable equipment."
         }
       }
     }

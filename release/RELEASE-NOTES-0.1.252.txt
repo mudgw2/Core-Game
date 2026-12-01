@@ -1,0 +1,27 @@
+CORE 0.1.252 — Item SVG and GLB Assets
+
+This is an updated-files-only patch for CORE 0.1.251.
+
+Install
+1. Back up your current CORE files.
+2. Extract this archive into the CORE application root, preserving paths and allowing overwrites.
+3. Ensure PHP can write to storage/assets/ (the service creates this directory on first upload).
+4. Check PHP upload_max_filesize and post_max_size. GLB uploads are capped at 25 MB by CORE; PHP must be configured to accept at least that size (post_max_size should be slightly larger).
+5. Open Content Management, select Items, edit an existing item, and use Images & Models.
+
+Supported assets
+- SVG icon: maximum 1 MB; standalone vector SVG only. Embedded raster images, scripts, event handlers, external references, SVG text and unsupported markup are rejected. Original vector artwork is retained (after conservative validation and XML declaration/comment removal).
+- GLB model: maximum 25 MB; glTF 2.0 binary, self-contained. External buffer/image URLs are rejected. The GLB binary is not converted.
+
+Item metadata
+- icon_asset: relative storage reference for the SVG icon.
+- model_asset: relative storage reference for the GLB model.
+Both are optional. Assets are attached to stable item IDs and remain independent of item display names.
+
+Endpoints are protected by the existing local/private development Workbench access policy for upload and removal. Asset reads use the controlled endpoint; storage files are never directly web-served.
+
+Verification
+- Automated CORE QA: see test output supplied with the release.
+- PHP syntax and JavaScript syntax checked.
+- SVG/GLB validator fixtures checked.
+- Live Apache/browser QA not performed.

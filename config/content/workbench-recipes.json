@@ -1,0 +1,66 @@
+{
+    "schema_version": 1,
+    "content_version": "0.1.257",
+    "description": "Starter recipe templates for the per-universe Workbench crafting editor. These do not enter the live global crafting runtime until a later gameplay integration.",
+    "entries": {
+        "stone_mortar_pestle": {
+            "label": "Make a Stone Mortar & Pestle",
+            "description": "Shape two suitable stones into a simple hand tool. Accepts any item assigned to the Stone material category.",
+            "inputs": [
+                {
+                    "material_category_id": "stone",
+                    "quantity": 2
+                }
+            ],
+            "outputs": [
+                {
+                    "item_id": "mortar_pestle",
+                    "quantity": 1
+                }
+            ],
+            "required_tools": [],
+            "required_skills": [],
+            "crafting_time": {
+                "years": 0,
+                "months": 0,
+                "days": 0,
+                "hours": 0,
+                "minutes": 5,
+                "seconds": 0
+            },
+            "crafting_cost": null
+        },
+        "silicate_powder": {
+            "label": "Grind Silicate Ore",
+            "description": "Use a Stone Mortar & Pestle to grind Silicate Ore into Silicate Powder.",
+            "inputs": [
+                {
+                    "item_id": "silicate_ore",
+                    "quantity": 1
+                }
+            ],
+            "outputs": [
+                {
+                    "item_id": "silicate_powder",
+                    "quantity": 1
+                }
+            ],
+            "required_tools": [
+                {
+                    "item_id": "mortar_pestle",
+                    "quantity": 1
+                }
+            ],
+            "required_skills": [],
+            "crafting_time": {
+                "years": 0,
+                "months": 0,
+                "days": 0,
+                "hours": 0,
+                "minutes": 1,
+                "seconds": 0
+            },
+            "crafting_cost": null
+        }
+    }
+}

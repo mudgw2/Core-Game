@@ -92,6 +92,7 @@ final class DataManagementService
             $universe = $this->storage->read('universes', $id);
             if ($universe === null || ($universe['id'] ?? null) !== $id) throw new RuntimeException('Universe does not exist.');
             $characters = array_values(array_filter($this->storage->all('characters'), static fn(array $c): bool => ($c['universe_id'] ?? null) === $id));
+            $moduleConfiguration = $this->storage->read('universe_modules', $id);
             $characterIds = array_map(static fn(array $character): string => (string)($character['id'] ?? ''), $characters);
             sort($characterIds, SORT_STRING);
             return [
@@ -100,9 +101,9 @@ final class DataManagementService
                 'expected_state_revision' => (int)($universe['state']['revision'] ?? 0),
                 'expected_lifecycle_revision' => (int)($universe['lifecycle']['revision'] ?? 0),
                 'expected_character_ids' => $characterIds,
-                'impact' => ['universe_records' => 1, 'constellations' => count($universe['baseline']['constellations'] ?? []),
+                'impact' => ['universe_records' => 1, 'module_configuration_records' => is_array($moduleConfiguration) ? 1 : 0, 'constellations' => count($universe['baseline']['constellations'] ?? []),
                 'systems' => count($universe['baseline']['systems'] ?? []), 'events' => count($universe['state']['changes'] ?? []), 'related_character_records' => count($characters)],
-                'warning' => 'Permanent deletion includes this universe and every character associated with it. CORE creates a checksum-verified backup first, deletes only the previewed records, verifies removal, and attempts rollback from the backup if deletion fails. The backup is retained after success. Keep an off-host backup too. No data was changed by this preview.',
+                'warning' => 'Permanent deletion includes this universe, its per-universe gameplay module configuration and every character associated with it. CORE creates a checksum-verified backup first, deletes only the previewed records, verifies removal, and attempts rollback from the backup if deletion fails. The backup is retained after success. Keep an off-host backup too. No data was changed by this preview.',
             ];
         }
         throw new RuntimeException('Scope must be character or universe.');

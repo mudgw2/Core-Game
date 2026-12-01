@@ -1,0 +1,28 @@
+CORE 0.1.263 — Crafting recipe loading and material-category endpoint fix
+
+Root cause
+- The application router registered /api/content/material-categories, but the
+  Apache deployment's .htaccess only rewrites a small explicit set of routes.
+- The Workbench requested the pretty route directly, without a matching
+  api/*.php wrapper, so Apache returned an HTML 404 page instead of JSON.
+- Crafting awaited item and material-category lookups before requesting the
+  universe recipe document. An optional lookup failure therefore hid all recipes.
+
+Changes
+- Added api/content-material-categories.php to dispatch through public/index.php
+  to the already-registered material-category application route.
+- Updated all Workbench material-category GET/POST requests to use that wrapper.
+- Changed universe recipe listing to request and render the selected universe's
+  recipe document independently of item, skill, and material-category lookups.
+- Improved the material-category API error message when a server response is not JSON.
+- Added regression tests for the direct endpoint wrapper and independent recipe loading.
+
+Data safety
+- No items.json, recipes.json, material-categories.json, universe recipe records,
+  or other mutable content data is included or modified by this patch.
+- No migrations, deletions, renames, or catalog rewrites are performed.
+
+Validation
+- See QA-0.1.263.txt for checks run against the supplied source snapshot.
+- Live Apache/browser verification remains necessary to confirm the deployment's
+  actual selected-universe recipe records render after installation.

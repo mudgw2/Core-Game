@@ -1,0 +1,29 @@
+CORE 0.1.237 QA RESULTS
+
+CLI regression tests: 224 PASS, 0 FAIL (`php tests/run.php`).
+PHP syntax: 135 files PASS.
+JavaScript syntax: `node --check assets/admin.js` PASS.
+Project JSON: 67 files PASS (excluding third-party multiplayer/node_modules JSONC/TypeScript configuration files).
+Workbench HTML ID scan: no duplicate IDs detected in index.php.
+
+Character administration coverage:
+- Managed-universe character listing and server-side 50-row pagination.
+- Hierarchical Constellation / System / World location display and validation.
+- Revision-checked administrative relocation, including route cancellation.
+- Administrative creation, enable/disable and location changes remain available when the universe is player-disabled or locked; creation/management do not alter universe lifecycle state.
+- Administrative enable/disable is scoped to the character's home universe and remains available when the universe is player-disabled or locked.
+- Reversible soft-delete/restore preserves inventory and skill progression; restored characters remain disabled.
+- Workbench controls use dedicated administrative endpoints rather than player lifecycle operations.
+- Create/load by seed does not implicitly select a managed universe; only the Universe listing Manage operation establishes Workbench context.
+
+Live browser/Apache UI testing has not been performed in this environment. User QA is required for tab gating, pagination, create/edit/lifecycle interactions, and data persistence.
+
+Local HTTP wrapper smoke tests using PHP's built-in server:
+- GET /api/admin-characters.php -> HTTP 400, application/json (expected missing-universe validation).
+- GET /api/admin-character-options.php -> HTTP 400, application/json (expected missing-universe validation).
+- POST /api/admin-character-location.php -> HTTP 400, application/json (expected required-field validation).
+- POST /api/admin-character-lifecycle.php -> HTTP 400, application/json (expected required-field validation).
+- POST /api/admin-character-archive.php -> HTTP 400, application/json (expected required-field validation).
+- POST /api/admin-character-create.php -> HTTP 400, application/json (expected required-field validation).
+
+These smoke tests confirm each direct wrapper reaches the CORE application and returns JSON validation responses rather than an Apache HTML document. They do not replace successful browser workflows against the target Apache installation.

@@ -30,7 +30,7 @@ final class CharacterScanService
         $systemsById = [];
         foreach ($systems as $system) if (is_array($system) && isset($system['id'])) $systemsById[(string)$system['id']] = $system;
         $fingerprint = (string)($universe['baseline']['seed_fingerprint'] ?? $universe['id']);
-        $discoveryDocument = ContentCatalog::document('discoveries');
+        $discoveryDocument = ContentCatalog::clientDocument('discoveries');
         $signals = $discoveryDocument['entries'];
         $scanRules = $discoveryDocument['scan_rules'] ?? ['minimum_signals' => 1, 'maximum_signals' => 3];
         $minimumSignals = (int)($scanRules['minimum_signals'] ?? 1);
@@ -61,7 +61,7 @@ final class CharacterScanService
             $hash = hash('sha256', $fingerprint . ':scan:' . $systemId);
             $signalEntries = [];
             foreach ($signals as $type => $definition) $signalEntries[] = ['type' => $type] + $definition;
-            if ($signalEntries === []) throw new RuntimeException('No discovery signal definitions are configured.');
+            if ($signalEntries === []) throw new RuntimeException('No discovery signal definitions are configured; no scan result was created and character data was left unchanged.');
             $effectiveMinimum = min($minimumSignals, count($signalEntries));
             $effectiveMaximum = min($maximumSignals, count($signalEntries));
             $count = $effectiveMinimum + (hexdec(substr($hash, 0, 2)) % ($effectiveMaximum - $effectiveMinimum + 1));

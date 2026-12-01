@@ -1,0 +1,7 @@
+CORE 0.1.243 local QA
+- php tests/run.php: 228 PASS, 0 FAIL
+- PHP syntax: PASS (all project PHP files)
+- node --check assets/admin.js: PASS
+- JSON configuration parse: PASS
+- ZIP integrity: pending package validation
+- Live Apache/browser QA: not performed; user confirmation required

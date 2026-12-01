@@ -1,0 +1,9 @@
+CORE 0.1.244 — Updated-files-only patch
+
+Base version: CORE 0.1.243
+
+Extract this archive into the existing CORE project root, preserving directory structure and allowing the listed files to overwrite their existing counterparts.
+
+After installation, hard-refresh the Workbench (Ctrl+F5). Open Content Management and save the Items catalogue, then open Crafting or open a recipe editor. The recipe Input and Output item dropdowns will be populated from the latest persisted Content Management > Items entries.
+
+This patch refreshes saved catalogue data. Unsaved Content Management drafts are not visible to the recipe editor until they are saved.

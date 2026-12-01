@@ -1,0 +1,12 @@
+CORE 0.1.273 QA
+
+Automated suite: 265 PASS, 0 FAIL.
+PHP syntax: PASS (full application PHP syntax scan in tests/run.php).
+JavaScript syntax: PASS (node --check player/world.js).
+Dynamic Content Item icon reference: PASS (MiningCatalog exposes icon_asset).
+Uploaded SVG URL resolution: PASS (stable item ID + existing item-asset endpoint; validated asset-reference format).
+Legacy bundled SVG support: PASS.
+Planetary Survey, inventory, item details, and icon viewer wiring: PASS.
+Live Apache/browser verification: NOT PERFORMED.
+
+The test suite runs against the reconstructed source tree: original 0.1.263 source snapshot plus the 0.1.264–0.1.272 updated-file overlays and this patch. No live-server behavior is claimed.

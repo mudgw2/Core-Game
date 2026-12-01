@@ -1,0 +1,31 @@
+CORE 0.1.230 QA RESULTS
+
+Automated CLI regression suite:
+  209 PASS
+  0 FAIL
+
+PHP syntax:
+  119 files PASS
+
+Player JavaScript syntax:
+  13 files PASS
+
+Project JSON validation:
+  67 files PASS
+  Third-party node_modules TypeScript JSONC configuration files excluded from strict JSON parsing.
+
+Coverage added:
+- Six-slot Hotbar mount and per-character persistence.
+- Registered Surveying, Mining and Geology action IDs.
+- White radar, pickaxe and microscope icon definitions.
+- Skill-to-Hotbar drag/drop, Hotbar slot reordering and removal hooks.
+- Separate Skills, Mining, Inventory and Item Details windows.
+- ESC menu window snapshot/restore.
+- Game Menu foreground layering and hidden Diagnostics mount.
+- Inventory item selection and Details entry point.
+
+Not verified in this environment:
+- Babylon.js browser runtime and visual stacking.
+- Mouse drag/drop behaviour across the Skills and Hotbar DOM surfaces.
+- Browser localStorage persistence after reload in the user's installed environment.
+- ESC/resume interaction with real browser focus and open windows.

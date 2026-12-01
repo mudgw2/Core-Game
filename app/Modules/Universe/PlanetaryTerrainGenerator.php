@@ -9,7 +9,7 @@ namespace Core\Modules\Universe;
  */
 final class PlanetaryTerrainGenerator
 {
-    public const GENERATOR_VERSION = 1;
+    public const GENERATOR_VERSION = 2;
 
     public function generate(array $world, array $geography): array
     {
@@ -27,6 +27,17 @@ final class PlanetaryTerrainGenerator
             throw new \InvalidArgumentException('World hydrographics must be an integer from 0 to 10.');
         }
         $seed = hash('sha256', "CORE-PLANETARY-TERRAIN-V1\n" . $worldSeed . "\n" . $worldId);
+        // A 100%-hydrographic world has no natural dry surface. CORE's surface
+        // character test still needs a deterministic landing area, so provide
+        // a generated starter island without changing the world's UWP or its
+        // global hydrographics value. This is procedural baseline, not an edit.
+        $spawnLand = null;
+        if ($hydrographics === 10) {
+            $radiusKm = max(500.0, min(1200.0, $radius * 0.12));
+            $latitude = (hexdec(substr(hash('sha256', $seed . ':spawn-lat'), 0, 4)) / 65535.0) * 50.0 - 25.0;
+            $longitude = (hexdec(substr(hash('sha256', $seed . ':spawn-lon'), 0, 4)) / 65535.0) * 360.0 - 180.0;
+            $spawnLand = ['model'=>'generated_starter_island','latitude'=>round($latitude,4),'longitude'=>round($longitude,4),'radius_km'=>round($radiusKm,2)];
+        }
 
         return [
             'schema_version' => 1,
@@ -52,6 +63,7 @@ final class PlanetaryTerrainGenerator
                     'domain_warp_strength' => 0.22,
                     'mountain_threshold' => 0.82,
                     'hill_threshold' => 0.58,
+                    'spawn_land' => $spawnLand,
                 ],
             ],
             // Authored changes are deliberately separate from generated geography.

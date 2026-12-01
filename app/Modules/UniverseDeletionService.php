@@ -24,6 +24,7 @@ final class UniverseDeletionService
 
         $universe = $this->storage->read('universes', $universeId);
         if ($universe === null || ($universe['id'] ?? null) !== $universeId) throw new RuntimeException('Universe does not exist.');
+        $moduleConfiguration = $this->storage->read('universe_modules', $universeId);
         $characters = $this->charactersFor($universeId);
         $activeVisitors = $this->activeVisitorsFor($universeId);
         if ($activeVisitors !== []) throw new RuntimeException('Universe removal is blocked while characters from other accounts are visiting it. Visitors must return to their home universes first. No data was changed.');
@@ -41,6 +42,10 @@ final class UniverseDeletionService
         // This catches common Apache ownership/permission problems before deletion enters rollback.
         $this->storage->assertCollectionWritable('characters');
         $this->storage->assertCollectionWritable('universes');
+        if (is_array($moduleConfiguration)) {
+            $this->storage->assertCollectionWritable('universe_modules');
+            $this->storage->assertRecordLockUsable('universe_modules', $universeId);
+        }
         foreach ($expectedCharacterIds as $characterId) {
             $this->storage->assertRecordLockUsable('characters', $characterId);
         }
@@ -49,14 +54,16 @@ final class UniverseDeletionService
         // The backup must succeed before any live record is touched.
         $backup = $this->backups->create($universeId);
         $universeSnapshot = $this->storage->read('universes', $universeId);
+        $moduleConfigurationSnapshot = $this->storage->read('universe_modules', $universeId);
         $characterSnapshots = $this->charactersFor($universeId);
         $snapshotIds = array_map(static fn(array $c): string => (string)($c['id'] ?? ''), $characterSnapshots); sort($snapshotIds, SORT_STRING);
-        if ($universeSnapshot !== $universe || $characterSnapshots !== $characters || $snapshotIds !== $expectedCharacterIds) {
+        if ($universeSnapshot !== $universe || $moduleConfigurationSnapshot !== $moduleConfiguration || $characterSnapshots !== $characters || $snapshotIds !== $expectedCharacterIds) {
             throw new RuntimeException('Records changed while the pre-deletion backup was being created. No live records were deleted; backup ' . $backup['backup_id'] . ' was retained. Refresh the preview.');
         }
 
         $transactionId = 'ud_' . bin2hex(random_bytes(12));
         $records = [['collection' => 'universes', 'id' => $universeId, 'expected' => $universeSnapshot]];
+        if (is_array($moduleConfigurationSnapshot)) $records[] = ['collection' => 'universe_modules', 'id' => $universeId, 'expected' => $moduleConfigurationSnapshot];
         foreach ($characterSnapshots as $character) {
             $records[] = ['collection' => 'characters', 'id' => (string)$character['id'], 'expected' => $character];
         }
@@ -65,19 +72,20 @@ final class UniverseDeletionService
             // The storage layer acquires the universe lock first, then character locks in stable order.
             // CharacterService uses the same universe lock when creating characters, preventing a new
             // dependent character from appearing between the final dependency check and deletion.
-            $transaction = $this->storage->deleteBatchAtomically($records, $transactionId, function () use ($universeId, $expectedCharacterIds, $universeSnapshot, $characterSnapshots, $backup): void {
+            $transaction = $this->storage->deleteBatchAtomically($records, $transactionId, function () use ($universeId, $expectedCharacterIds, $universeSnapshot, $moduleConfigurationSnapshot, $characterSnapshots, $backup): void {
                 if ($this->activeVisitorsFor($universeId) !== []) throw new RuntimeException('Universe deletion is blocked because a character joined this shared universe after the preview. No live records were removed.');
                 $currentUniverse = $this->storage->read('universes', $universeId);
+                $currentModuleConfiguration = $this->storage->read('universe_modules', $universeId);
                 $currentCharacters = $this->charactersFor($universeId);
                 $currentIds = array_map(static fn(array $c): string => (string)($c['id'] ?? ''), $currentCharacters);
                 sort($currentIds, SORT_STRING);
-                if ($currentUniverse !== $universeSnapshot || $currentCharacters !== $characterSnapshots || $currentIds !== $expectedCharacterIds) {
+                if ($currentUniverse !== $universeSnapshot || $currentModuleConfiguration !== $moduleConfigurationSnapshot || $currentCharacters !== $characterSnapshots || $currentIds !== $expectedCharacterIds) {
                     throw new RuntimeException('Records or dependent characters changed before atomic deletion. No live records were removed; backup ' . $backup['backup_id'] . ' was retained. Generate a fresh preview.');
                 }
             });
 
-            if ($this->storage->read('universes', $universeId) !== null || $this->charactersFor($universeId) !== []) {
-                throw new RuntimeException('Atomic deletion committed but post-commit verification found live records. Preserve backup ' . $backup['backup_id'] . '.');
+            if ($this->storage->read('universes', $universeId) !== null || $this->storage->read('universe_modules', $universeId) !== null || $this->charactersFor($universeId) !== []) {
+                throw new RuntimeException('Atomic deletion committed but post-commit verification found live universe, module-configuration or character records. Preserve backup ' . $backup['backup_id'] . '.');
             }
         } catch (Throwable $failure) {
             if (str_contains($failure->getMessage(), 'before any live record was moved')) {
@@ -92,6 +100,7 @@ final class UniverseDeletionService
             }
             if (str_contains($failure->getMessage(), 'all live records were verified restored')) {
                 $universeRestored = $this->storage->read('universes', $universeId) === $universeSnapshot;
+                $moduleConfigurationRestored = $this->storage->read('universe_modules', $universeId) === $moduleConfigurationSnapshot;
                 $charactersRestored = true;
                 foreach ($characterSnapshots as $expectedCharacter) {
                     if ($this->storage->read('characters', (string)$expectedCharacter['id']) !== $expectedCharacter) {
@@ -99,7 +108,7 @@ final class UniverseDeletionService
                         break;
                     }
                 }
-                if ($universeRestored && $charactersRestored) {
+                if ($universeRestored && $moduleConfigurationRestored && $charactersRestored) {
                     Logger::warning('Universe deletion aborted; storage transaction verified all original records restored', [
                         'universe_id' => $universeId, 'backup_id' => $backup['backup_id'],
                         'transaction_id' => $transactionId, 'failure' => $failure->getMessage(),
@@ -113,6 +122,7 @@ final class UniverseDeletionService
                 // backup restore is a second recovery layer for missing records if filesystem rollback failed.
                 $restored = $this->backups->restore($backup['backup_id']);
                 $universeRestored = $this->storage->read('universes', $universeId) === $universeSnapshot;
+                $moduleConfigurationRestored = $this->storage->read('universe_modules', $universeId) === $moduleConfigurationSnapshot;
                 $charactersRestored = true;
                 foreach ($characterSnapshots as $expectedCharacter) {
                     if ($this->storage->read('characters', (string)$expectedCharacter['id']) !== $expectedCharacter) {
@@ -120,8 +130,8 @@ final class UniverseDeletionService
                         break;
                     }
                 }
-                if (!($restored['verified'] ?? false) || !$universeRestored || !$charactersRestored) {
-                    throw new RuntimeException('Backup restore returned without verifying the original universe and every pre-deletion character.');
+                if (!($restored['verified'] ?? false) || !$universeRestored || !$moduleConfigurationRestored || !$charactersRestored) {
+                    throw new RuntimeException('Backup restore returned without verifying the original universe, module configuration and every pre-deletion character.');
                 }
                 Logger::warning('Universe deletion failed; atomic rollback and backup recovery verified', [
                     'universe_id' => $universeId, 'backup_id' => $backup['backup_id'],

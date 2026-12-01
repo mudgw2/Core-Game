@@ -1,0 +1,22 @@
+CORE 0.1.253 — Missing-item dependency-chain discovery and sanitation
+
+WHAT CHANGED
+- Operations & QA now includes a dedicated missing-item dependency-chain scan.
+- Findings are grouped by missing item ID and list dependent definitions with their type, stable ID, source file, field and chain depth.
+- Recipe outputs are followed into downstream recipes, allowing the Workbench to show the dependent item records and the rest of a broken production chain.
+- Each missing-item group has an explicit sanitation action. It requires confirmation, re-scans under locks, refuses incomplete scans or items that have since been restored, backs up affected JSON files, removes dependent definitions and downstream item records, and cleans operational character inventory/resource-lot/tool/equipment references. Historical ledger rows are retained and marked.
+- Existing unrelated items and records are preserved. Scanning itself is read-only; no automatic cleanup is performed.
+- Data-integrity scanning now recognizes equipped-tool references and structured array input rows. Missing/malformed dependency source documents block sanitation.
+- Empty discovery and recipe catalogues remain valid; gameplay operations report clearly that no definitions are configured rather than fabricating content.
+- Tests were updated to use isolated fixtures and to respect intentionally empty live catalogues.
+
+VALIDATION
+- php tests/run.php: 239 PASS, 0 FAIL.
+- PHP syntax checks: PASS (including the full-project syntax test).
+- node --check assets/admin.js: PASS.
+- Current uploaded source scan: 0 missing-item groups, 0 scan errors.
+- Live Apache/browser QA: NOT PERFORMED. Browser verification of a deliberately orphaned fixture chain remains pending.
+- Existing live content catalogue files were preserved byte-for-byte during this patch.
+
+PATCH CONTENT
+This is an updated-files-only patch. It does not include or replace the live config/content catalogues, player records, Universe data, or storage assets.

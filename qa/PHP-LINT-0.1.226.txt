@@ -1,0 +1,6 @@
+CORE 0.1.226 PHP syntax validation
+
+Result: PASS
+PHP files checked: 118
+Command: php -l applied individually to every project .php file, excluding vendor and node_modules directories.
+Failures: 0

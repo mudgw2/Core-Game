@@ -7,6 +7,7 @@ use Core\Modules\Universe\UniverseLifecycleGuard;
 
 use Core\Storage\JsonStorage;
 use Core\Modules\Universe\NavigationGraph;
+use Core\Modules\Universe\WorldGenerator;
 use RuntimeException;
 
 /** Development-stage character records linked to a persisted universe. */
@@ -14,7 +15,7 @@ final class CharacterService
 {
     public function __construct(private JsonStorage $storage) {}
 
-    public function create(string $universeId, string $name, string $role = 'Explorer', string $speciesId = 'human', array $attributes = [], ?string $ownerAccountId = null, ?string $humanBonusAttribute = null, array $appearance = [], ?array $background = null): array
+    public function create(string $universeId, string $name, string $role = 'Explorer', string $speciesId = 'human', array $attributes = [], ?string $ownerAccountId = null, ?string $humanBonusAttribute = null, array $appearance = [], ?array $background = null, bool $administrativeOverride = false): array
     {
         $universeId = trim($universeId);
         $name = trim($name);
@@ -67,6 +68,7 @@ final class CharacterService
                 'ability_point_budget' => $creation['ability_point_budget'],
                 'human_bonus_attribute' => $creation['human_bonus_attribute'],
                 'appearance' => $savedAppearance,
+                'inventory' => ['resources' => [], 'tools' => [['instance_id' => 'tool_' . substr(hash('sha256', $id . ':starter:mineral_scanner'), 0, 20), 'item_id' => 'mineral_scanner', 'label' => 'Mineral Scanner', 'category' => 'survey_tool', 'model' => 'assets/models/tools/mineral_scanner_tool.glb', 'acquired_at' => $now, 'source' => 'starter_equipment']], 'equipped_tools' => []],
                 'age' => $backgroundSnapshot['age'] ?? null,
                 'background' => $backgroundSnapshot,
                 'lifecycle' => ['enabled' => true, 'locked' => false, 'updated_at' => $now, 'last_action' => 'created_unassigned'],
@@ -77,17 +79,19 @@ final class CharacterService
         }
         // Character creation shares the universe lock with universe deletion. This closes the race
         // where a new dependent character could appear after deletion enumerates its dependents.
-        return $this->storage->withRecordLockOperation('universes', $universeId, function () use ($universeId, $name, $role, $roleDefinition, $speciesDefinition, $validatedAttributes, $baseAttributes, $creation, $savedAppearance, $ownerAccountId, $backgroundSnapshot): array {
+        return $this->storage->withRecordLockOperation('universes', $universeId, function () use ($universeId, $name, $role, $roleDefinition, $speciesDefinition, $validatedAttributes, $baseAttributes, $creation, $savedAppearance, $ownerAccountId, $backgroundSnapshot, $administrativeOverride): array {
             $universe = $this->storage->read('universes', $universeId);
             if ($universe === null || ($universe['id'] ?? null) !== $universeId) {
                 throw new RuntimeException('The selected universe does not exist.');
             }
-            UniverseLifecycleGuard::assertCanPerformGameplayAction($universe);
+            if (!$administrativeOverride) UniverseLifecycleGuard::assertCanPerformGameplayAction($universe);
             $id = 'chr_' . bin2hex(random_bytes(12));
             $firstSystem = $universe['baseline']['systems'][0] ?? null;
             if (!is_array($firstSystem) || !isset($firstSystem['id'])) {
                 throw new RuntimeException('The selected universe has no valid starting system.');
             }
+            $firstWorld = (new WorldGenerator())->generateForSystem((string)($universe['seed'] ?? ''), $firstSystem)[0] ?? null;
+            $firstWorldId = is_array($firstWorld) ? (string)($firstWorld['id'] ?? '') : '';
             $now = gmdate('c');
             $record = [
                 'id' => $id,
@@ -106,14 +110,17 @@ final class CharacterService
                 'ability_point_budget' => $creation['ability_point_budget'],
                 'human_bonus_attribute' => $creation['human_bonus_attribute'],
                 'appearance' => $savedAppearance,
+                'inventory' => ['resources' => [], 'tools' => [['instance_id' => 'tool_' . substr(hash('sha256', $id . ':starter:mineral_scanner'), 0, 20), 'item_id' => 'mineral_scanner', 'label' => 'Mineral Scanner', 'category' => 'survey_tool', 'model' => 'assets/models/tools/mineral_scanner_tool.glb', 'acquired_at' => $now, 'source' => 'starter_equipment']], 'equipped_tools' => []],
                 'age' => $backgroundSnapshot['age'] ?? null,
                 'background' => $backgroundSnapshot,
                 'lifecycle' => ['enabled' => true, 'locked' => false, 'updated_at' => $now, 'last_action' => 'created'],
                 'current_system_id' => (string)$firstSystem['id'],
                 'current_constellation_id' => (string)($firstSystem['constellation_id'] ?? ''),
+                'current_world_id' => $firstWorldId !== '' ? $firstWorldId : null,
                 'location' => [
                     'constellation_id' => (string)($firstSystem['constellation_id'] ?? ''),
                     'system_id' => (string)$firstSystem['id'],
+                    'world_id' => $firstWorldId !== '' ? $firstWorldId : null,
                     'updated_at' => $now,
                 ],
                 'exploration' => [

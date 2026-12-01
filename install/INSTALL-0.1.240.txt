@@ -1,0 +1,8 @@
+CORE 0.1.240 — Crafting API routing hotfix
+
+1. Back up your current CORE installation.
+2. Extract this ZIP into /var/www/html/core-game/ while preserving the directory structure and allowing the included files to overwrite existing files.
+3. Hard-refresh the Workbench page (Ctrl+F5).
+4. Open Universe Management, select Manage for a Universe, then open Crafting and refresh the recipe list.
+
+This is an updated-files-only patch. It does not replace storage data or recipe records.

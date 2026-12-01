@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <g id="primitive-reduction-furnace-icon">
+    
+    <polygon points="18,98 30,82 46,84 44,106 26,110" fill="#544b44" />
+    <polygon points="44,106 46,84 64,86 64,112" fill="#463e38" />
+    <polygon points="64,112 64,86 84,84 86,106" fill="#36302b" />
+    <polygon points="86,106 84,84 102,80 112,96 96,108" fill="#292420" />
+    <polygon points="18,98 26,110 44,106 34,94" fill="#63584f" />
+    <polygon points="26,110 44,106 64,112 46,115" fill="#4c433c" />
+    <polygon points="64,112 86,106 96,108 82,115" fill="#241f1c" />
+
+    
+    <polygon points="18,98 28,74 44,76 46,84 30,82" fill="#786b60" />
+    <polygon points="28,74 42,68 54,72 44,76" fill="#87786c" />
+    <polygon points="86,72 102,72 112,96 102,80" fill="#3d3631" />
+
+    
+    <polygon points="28,74 44,44 64,46 54,72 42,68" fill="#8d725b" />
+    <polygon points="44,44 54,20 64,22 64,46" fill="#9e8067" />
+    <polygon points="54,20 64,12 64,22" fill="#ab8c71" />
+    <polygon points="28,74 42,68 44,76 30,82" fill="#7a624e" />
+    <polygon points="42,68 54,72 64,86 46,84 44,76" fill="#695443" />
+
+    
+    <polygon points="64,12 74,20 64,22" fill="#6b5544" />
+    <polygon points="64,22 74,20 84,44 64,46" fill="#5e4a3b" />
+    <polygon points="64,46 84,44 100,72 86,72 74,64" fill="#4e3d31" />
+    <polygon points="64,64 74,64 86,72 84,84 64,86" fill="#3d2f26" />
+
+    
+    <polygon points="48,38 64,34 80,38 74,48 54,48" fill="#2b211c" />
+    <polygon points="51,42 64,39 77,42 72,48 56,48" fill="#c85a1e" />
+    <polygon points="55,41 64,38 71,41 64,45" fill="#eb9438" />
+
+    
+    <polygon points="52,86 64,82 74,86 72,104 54,104" fill="#241a15" />
+    <polygon points="55,90 64,87 71,90 70,102 56,102" fill="#b84d18" />
+    <polygon points="58,92 64,90 68,93 64,100" fill="#e68a2e" />
+
+    
+    <polygon points="68,94 98,84 104,92 74,102" fill="#6e5642" />
+    <polygon points="68,94 74,102 72,106 66,99" fill="#4f3d2f" />
+    <polygon points="98,84 114,80 116,86 104,92" fill="#574435" />
+  </g>
+</svg>

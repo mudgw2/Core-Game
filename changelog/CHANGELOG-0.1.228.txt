@@ -1,0 +1,9 @@
+CORE 0.1.228 — Mining resource catalog boot hotfix
+
+- Registered iron_ore, copper_ore, aluminum_ore, silicate_ore, crystalline_gemstone, and radioactive_mineral in config/content/items.json.
+- All six entries use the existing resource category, are stackable, and include valid resource rarity metadata.
+- Updated MiningCatalog validation to report missing item references explicitly.
+- Added regression coverage for every configured mining resource and its inventory catalog item.
+- The fix restores module boot and the player workflow module-composition tests.
+
+No saved character inventory, resource-lot, survey, world, or universe records are rewritten by this patch.

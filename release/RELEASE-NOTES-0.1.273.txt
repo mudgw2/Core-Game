@@ -1,0 +1,19 @@
+CORE 0.1.273 — Content Item SVG asset resolution in gameplay
+
+Fixes Planetary Survey, inventory, item details, and the resource icon viewer so they display administrator-uploaded SVG icons from Content Management.
+
+Root cause:
+- Uploaded SVGs are stored as Content Item `icon_asset` references under storage/assets/items/<stable-item-id>/.
+- Mining resource options previously exposed only the legacy bundled `icon` path.
+- Gameplay's icon renderer accepted only legacy assets under assets/items/resources/ and therefore showed the generic R fallback for newly uploaded Content Management icons.
+
+Changes:
+- MiningCatalog now exposes the current Content Item `icon_asset` reference alongside the legacy bundled icon path.
+- Gameplay resolves uploaded SVGs through the existing item-asset read endpoint using the stable item ID. No file paths from the client are trusted.
+- Legacy bundled resource SVGs continue to work.
+- Planetary Survey resource choices and selected-resource header use the current Content Item asset.
+- Inventory cells, item details, and the scalable resource icon viewer use the same item-aware icon resolver.
+- Uploaded asset filenames are included in the URL version token, so replacing an SVG invalidates the browser cache without changing mining definitions or regenerating a world.
+- Item names, descriptions, Material Categories, and icons continue to come from Content Items; mining.json is not modified.
+
+No mutable catalogs, uploaded assets, characters, inventories, deposits, or world records are included in this patch.

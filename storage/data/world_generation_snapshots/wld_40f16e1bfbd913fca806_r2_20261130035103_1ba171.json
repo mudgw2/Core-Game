@@ -1,0 +1,4316 @@
+{
+    "id": "wld_40f16e1bfbd913fca806_r2_20261130035103_1ba171",
+    "world_id": "wld_40f16e1bfbd913fca806",
+    "universe_id": "uni_61825461bd7155d0c191d01e",
+    "system_id": "sys_7c6a9d2f7d9b50a9",
+    "source_revision": 2,
+    "created_at": "2026-11-30T03:51:03+00:00",
+    "mode": "repair_missing",
+    "generated_records": {
+        "world_geography": {
+            "id": "wld_40f16e1bfbd913fca806",
+            "universe_id": "uni_61825461bd7155d0c191d01e",
+            "system_id": "sys_7c6a9d2f7d9b50a9",
+            "world_id": "wld_40f16e1bfbd913fca806",
+            "created_at": "2026-11-18T18:41:27+00:00",
+            "geography": {
+                "schema_version": 2,
+                "planet": {
+                    "body_type": "exotic",
+                    "radius_km": 6400,
+                    "diameter_km": 12800,
+                    "circumference_km": 40212.39,
+                    "render_scale": "compressed_visual_scale",
+                    "coordinate_system": "spherical_latitude_longitude"
+                },
+                "global_surface": {
+                    "model": "seeded_spherical_field",
+                    "generator_version": 2,
+                    "hydrographics_fraction": 1,
+                    "legacy_hex_grid": true
+                },
+                "generator": {
+                    "name": "CORE Planetary Geography",
+                    "version": 2
+                },
+                "world": {
+                    "id": "wld_40f16e1bfbd913fca806",
+                    "seed": "WLD-FB96BE7C19BD9F12B0AF5886",
+                    "uwp": "B8BA0009",
+                    "size": 8,
+                    "hydrographics": 10,
+                    "population": 0,
+                    "starport": "B"
+                },
+                "map": {
+                    "coordinate_system": "axial_hex_grid",
+                    "columns": 20,
+                    "rows": 16,
+                    "hex_scale_km": 50,
+                    "hex_count": 320,
+                    "water_hex_count": 320,
+                    "hexes": [
+                        {
+                            "id": "hex_0101",
+                            "coordinates": "0101",
+                            "q": 0,
+                            "r": 0,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "f8797a4bfbc9"
+                        },
+                        {
+                            "id": "hex_0201",
+                            "coordinates": "0201",
+                            "q": 1,
+                            "r": 0,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "4c69650eb73d"
+                        },
+                        {
+                            "id": "hex_0301",
+                            "coordinates": "0301",
+                            "q": 2,
+                            "r": 0,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "3b01f0921613"
+                        },
+                        {
+                            "id": "hex_0401",
+                            "coordinates": "0401",
+                            "q": 3,
+                            "r": 0,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "b48030862236"
+                        },
+                        {
+                            "id": "hex_0501",
+                            "coordinates": "0501",
+                            "q": 4,
+                            "r": 0,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "0c1566dc0318"
+                        },
+                        {
+                            "id": "hex_0601",
+                            "coordinates": "0601",
+                            "q": 5,
+                            "r": 0,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "e87cce433bc6"
+                        },
+                        {
+                            "id": "hex_0701",
+                            "coordinates": "0701",
+                            "q": 6,
+                            "r": 0,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "23627c9da744"
+                        },
+                        {
+                            "id": "hex_0801",
+                            "coordinates": "0801",
+                            "q": 7,
+                            "r": 0,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "9c0101a8f67b"
+                        },
+                        {
+                            "id": "hex_0901",
+                            "coordinates": "0901",
+                            "q": 8,
+                            "r": 0,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "0a65be2253ae"
+                        },
+                        {
+                            "id": "hex_1001",
+                            "coordinates": "1001",
+                            "q": 9,
+                            "r": 0,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "f003b59e59d0"
+                        },
+                        {
+                            "id": "hex_1101",
+                            "coordinates": "1101",
+                            "q": 10,
+                            "r": 0,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "fb987f24c1e8"
+                        },
+                        {
+                            "id": "hex_1201",
+                            "coordinates": "1201",
+                            "q": 11,
+                            "r": 0,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "6b6ce3252a59"
+                        },
+                        {
+                            "id": "hex_1301",
+                            "coordinates": "1301",
+                            "q": 12,
+                            "r": 0,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "300ce94afaa3"
+                        },
+                        {
+                            "id": "hex_1401",
+                            "coordinates": "1401",
+                            "q": 13,
+                            "r": 0,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "6b95ce97e4f0"
+                        },
+                        {
+                            "id": "hex_1501",
+                            "coordinates": "1501",
+                            "q": 14,
+                            "r": 0,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "9ed93c98fad7"
+                        },
+                        {
+                            "id": "hex_1601",
+                            "coordinates": "1601",
+                            "q": 15,
+                            "r": 0,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "c887dc59db4c"
+                        },
+                        {
+                            "id": "hex_1701",
+                            "coordinates": "1701",
+                            "q": 16,
+                            "r": 0,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "c6eeed69434c"
+                        },
+                        {
+                            "id": "hex_1801",
+                            "coordinates": "1801",
+                            "q": 17,
+                            "r": 0,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "cb9fd6e378ab"
+                        },
+                        {
+                            "id": "hex_1901",
+                            "coordinates": "1901",
+                            "q": 18,
+                            "r": 0,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "6b4d34f233da"
+                        },
+                        {
+                            "id": "hex_2001",
+                            "coordinates": "2001",
+                            "q": 19,
+                            "r": 0,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "3bc7be247d2f"
+                        },
+                        {
+                            "id": "hex_0102",
+                            "coordinates": "0102",
+                            "q": 0,
+                            "r": 1,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "6b396152440e"
+                        },
+                        {
+                            "id": "hex_0202",
+                            "coordinates": "0202",
+                            "q": 1,
+                            "r": 1,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "03ec5bf527cd"
+                        },
+                        {
+                            "id": "hex_0302",
+                            "coordinates": "0302",
+                            "q": 2,
+                            "r": 1,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "51650800e737"
+                        },
+                        {
+                            "id": "hex_0402",
+                            "coordinates": "0402",
+                            "q": 3,
+                            "r": 1,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "d84ab9c6b3bf"
+                        },
+                        {
+                            "id": "hex_0502",
+                            "coordinates": "0502",
+                            "q": 4,
+                            "r": 1,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "d33037e1f014"
+                        },
+                        {
+                            "id": "hex_0602",
+                            "coordinates": "0602",
+                            "q": 5,
+                            "r": 1,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "51db75f91528"
+                        },
+                        {
+                            "id": "hex_0702",
+                            "coordinates": "0702",
+                            "q": 6,
+                            "r": 1,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "bb82d913f3c4"
+                        },
+                        {
+                            "id": "hex_0802",
+                            "coordinates": "0802",
+                            "q": 7,
+                            "r": 1,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "1ed08f6ef4ca"
+                        },
+                        {
+                            "id": "hex_0902",
+                            "coordinates": "0902",
+                            "q": 8,
+                            "r": 1,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "5ea30cb7015f"
+                        },
+                        {
+                            "id": "hex_1002",
+                            "coordinates": "1002",
+                            "q": 9,
+                            "r": 1,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "a53072bb0b9f"
+                        },
+                        {
+                            "id": "hex_1102",
+                            "coordinates": "1102",
+                            "q": 10,
+                            "r": 1,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "8b2ef0e4cb5c"
+                        },
+                        {
+                            "id": "hex_1202",
+                            "coordinates": "1202",
+                            "q": 11,
+                            "r": 1,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "2ea7d20fe8ae"
+                        },
+                        {
+                            "id": "hex_1302",
+                            "coordinates": "1302",
+                            "q": 12,
+                            "r": 1,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "39b8eae2b6e6"
+                        },
+                        {
+                            "id": "hex_1402",
+                            "coordinates": "1402",
+                            "q": 13,
+                            "r": 1,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "d7a9cde5f12c"
+                        },
+                        {
+                            "id": "hex_1502",
+                            "coordinates": "1502",
+                            "q": 14,
+                            "r": 1,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "084af76faeb7"
+                        },
+                        {
+                            "id": "hex_1602",
+                            "coordinates": "1602",
+                            "q": 15,
+                            "r": 1,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "8b234bf02e26"
+                        },
+                        {
+                            "id": "hex_1702",
+                            "coordinates": "1702",
+                            "q": 16,
+                            "r": 1,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "f3e0650bafec"
+                        },
+                        {
+                            "id": "hex_1802",
+                            "coordinates": "1802",
+                            "q": 17,
+                            "r": 1,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "1623aeb29e4b"
+                        },
+                        {
+                            "id": "hex_1902",
+                            "coordinates": "1902",
+                            "q": 18,
+                            "r": 1,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "e63d569c0f60"
+                        },
+                        {
+                            "id": "hex_2002",
+                            "coordinates": "2002",
+                            "q": 19,
+                            "r": 1,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "cf902073c34c"
+                        },
+                        {
+                            "id": "hex_0103",
+                            "coordinates": "0103",
+                            "q": 0,
+                            "r": 2,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "f08dab4df197"
+                        },
+                        {
+                            "id": "hex_0203",
+                            "coordinates": "0203",
+                            "q": 1,
+                            "r": 2,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "9367bc30223e"
+                        },
+                        {
+                            "id": "hex_0303",
+                            "coordinates": "0303",
+                            "q": 2,
+                            "r": 2,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "7f4826b7a22d"
+                        },
+                        {
+                            "id": "hex_0403",
+                            "coordinates": "0403",
+                            "q": 3,
+                            "r": 2,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "b32153f5a55b"
+                        },
+                        {
+                            "id": "hex_0503",
+                            "coordinates": "0503",
+                            "q": 4,
+                            "r": 2,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "f4b525797474"
+                        },
+                        {
+                            "id": "hex_0603",
+                            "coordinates": "0603",
+                            "q": 5,
+                            "r": 2,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "5ad40634b26c"
+                        },
+                        {
+                            "id": "hex_0703",
+                            "coordinates": "0703",
+                            "q": 6,
+                            "r": 2,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "aaef4a11e6cb"
+                        },
+                        {
+                            "id": "hex_0803",
+                            "coordinates": "0803",
+                            "q": 7,
+                            "r": 2,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "c3326748bd73"
+                        },
+                        {
+                            "id": "hex_0903",
+                            "coordinates": "0903",
+                            "q": 8,
+                            "r": 2,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "5271a53dbec2"
+                        },
+                        {
+                            "id": "hex_1003",
+                            "coordinates": "1003",
+                            "q": 9,
+                            "r": 2,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "560ec0ff2884"
+                        },
+                        {
+                            "id": "hex_1103",
+                            "coordinates": "1103",
+                            "q": 10,
+                            "r": 2,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "3e289a08bcf9"
+                        },
+                        {
+                            "id": "hex_1203",
+                            "coordinates": "1203",
+                            "q": 11,
+                            "r": 2,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "076e2f315d16"
+                        },
+                        {
+                            "id": "hex_1303",
+                            "coordinates": "1303",
+                            "q": 12,
+                            "r": 2,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "b6996bfc0fbd"
+                        },
+                        {
+                            "id": "hex_1403",
+                            "coordinates": "1403",
+                            "q": 13,
+                            "r": 2,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "3a082af7802f"
+                        },
+                        {
+                            "id": "hex_1503",
+                            "coordinates": "1503",
+                            "q": 14,
+                            "r": 2,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "3e839bf3d3bc"
+                        },
+                        {
+                            "id": "hex_1603",
+                            "coordinates": "1603",
+                            "q": 15,
+                            "r": 2,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "ca3318d3b573"
+                        },
+                        {
+                            "id": "hex_1703",
+                            "coordinates": "1703",
+                            "q": 16,
+                            "r": 2,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "33853185c799"
+                        },
+                        {
+                            "id": "hex_1803",
+                            "coordinates": "1803",
+                            "q": 17,
+                            "r": 2,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "15b49525a809"
+                        },
+                        {
+                            "id": "hex_1903",
+                            "coordinates": "1903",
+                            "q": 18,
+                            "r": 2,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "d1ed811ebc1a"
+                        },
+                        {
+                            "id": "hex_2003",
+                            "coordinates": "2003",
+                            "q": 19,
+                            "r": 2,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "ac73f1890504"
+                        },
+                        {
+                            "id": "hex_0104",
+                            "coordinates": "0104",
+                            "q": 0,
+                            "r": 3,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "00574a407608"
+                        },
+                        {
+                            "id": "hex_0204",
+                            "coordinates": "0204",
+                            "q": 1,
+                            "r": 3,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "1fa04893881c"
+                        },
+                        {
+                            "id": "hex_0304",
+                            "coordinates": "0304",
+                            "q": 2,
+                            "r": 3,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "3c70da245e0d"
+                        },
+                        {
+                            "id": "hex_0404",
+                            "coordinates": "0404",
+                            "q": 3,
+                            "r": 3,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "2e13b2698d7a"
+                        },
+                        {
+                            "id": "hex_0504",
+                            "coordinates": "0504",
+                            "q": 4,
+                            "r": 3,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "1bec9e4818ce"
+                        },
+                        {
+                            "id": "hex_0604",
+                            "coordinates": "0604",
+                            "q": 5,
+                            "r": 3,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "780309a21379"
+                        },
+                        {
+                            "id": "hex_0704",
+                            "coordinates": "0704",
+                            "q": 6,
+                            "r": 3,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "807592054e8a"
+                        },
+                        {
+                            "id": "hex_0804",
+                            "coordinates": "0804",
+                            "q": 7,
+                            "r": 3,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "16ac9b6fcc38"
+                        },
+                        {
+                            "id": "hex_0904",
+                            "coordinates": "0904",
+                            "q": 8,
+                            "r": 3,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "5ed7c0894a40"
+                        },
+                        {
+                            "id": "hex_1004",
+                            "coordinates": "1004",
+                            "q": 9,
+                            "r": 3,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "0545bf647a03"
+                        },
+                        {
+                            "id": "hex_1104",
+                            "coordinates": "1104",
+                            "q": 10,
+                            "r": 3,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "6442b6d361dd"
+                        },
+                        {
+                            "id": "hex_1204",
+                            "coordinates": "1204",
+                            "q": 11,
+                            "r": 3,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "ce2abfddf9ef"
+                        },
+                        {
+                            "id": "hex_1304",
+                            "coordinates": "1304",
+                            "q": 12,
+                            "r": 3,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "c272c4c5c47d"
+                        },
+                        {
+                            "id": "hex_1404",
+                            "coordinates": "1404",
+                            "q": 13,
+                            "r": 3,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "e7ec496c7445"
+                        },
+                        {
+                            "id": "hex_1504",
+                            "coordinates": "1504",
+                            "q": 14,
+                            "r": 3,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "32965152fa37"
+                        },
+                        {
+                            "id": "hex_1604",
+                            "coordinates": "1604",
+                            "q": 15,
+                            "r": 3,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "ef706d5ec4e0"
+                        },
+                        {
+                            "id": "hex_1704",
+                            "coordinates": "1704",
+                            "q": 16,
+                            "r": 3,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "cc2c1310dd5f"
+                        },
+                        {
+                            "id": "hex_1804",
+                            "coordinates": "1804",
+                            "q": 17,
+                            "r": 3,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "9815cd8e35c0"
+                        },
+                        {
+                            "id": "hex_1904",
+                            "coordinates": "1904",
+                            "q": 18,
+                            "r": 3,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "54930d1a9e87"
+                        },
+                        {
+                            "id": "hex_2004",
+                            "coordinates": "2004",
+                            "q": 19,
+                            "r": 3,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "2a82a752be72"
+                        },
+                        {
+                            "id": "hex_0105",
+                            "coordinates": "0105",
+                            "q": 0,
+                            "r": 4,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "ba9e6c7c86e6"
+                        },
+                        {
+                            "id": "hex_0205",
+                            "coordinates": "0205",
+                            "q": 1,
+                            "r": 4,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "be749c237926"
+                        },
+                        {
+                            "id": "hex_0305",
+                            "coordinates": "0305",
+                            "q": 2,
+                            "r": 4,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "335942b7baeb"
+                        },
+                        {
+                            "id": "hex_0405",
+                            "coordinates": "0405",
+                            "q": 3,
+                            "r": 4,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "295a9d7cd02a"
+                        },
+                        {
+                            "id": "hex_0505",
+                            "coordinates": "0505",
+                            "q": 4,
+                            "r": 4,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "800bfdabab3f"
+                        },
+                        {
+                            "id": "hex_0605",
+                            "coordinates": "0605",
+                            "q": 5,
+                            "r": 4,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "2ebcedf16515"
+                        },
+                        {
+                            "id": "hex_0705",
+                            "coordinates": "0705",
+                            "q": 6,
+                            "r": 4,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "9920cc38b749"
+                        },
+                        {
+                            "id": "hex_0805",
+                            "coordinates": "0805",
+                            "q": 7,
+                            "r": 4,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "263e4ded1f52"
+                        },
+                        {
+                            "id": "hex_0905",
+                            "coordinates": "0905",
+                            "q": 8,
+                            "r": 4,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "9867ab0daf0d"
+                        },
+                        {
+                            "id": "hex_1005",
+                            "coordinates": "1005",
+                            "q": 9,
+                            "r": 4,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "06beb4f4eb3b"
+                        },
+                        {
+                            "id": "hex_1105",
+                            "coordinates": "1105",
+                            "q": 10,
+                            "r": 4,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "264eeb505987"
+                        },
+                        {
+                            "id": "hex_1205",
+                            "coordinates": "1205",
+                            "q": 11,
+                            "r": 4,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "01b284722fd6"
+                        },
+                        {
+                            "id": "hex_1305",
+                            "coordinates": "1305",
+                            "q": 12,
+                            "r": 4,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "c3611cdac0ad"
+                        },
+                        {
+                            "id": "hex_1405",
+                            "coordinates": "1405",
+                            "q": 13,
+                            "r": 4,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "59d09bd6ebd1"
+                        },
+                        {
+                            "id": "hex_1505",
+                            "coordinates": "1505",
+                            "q": 14,
+                            "r": 4,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "0e0b6f2c9bb5"
+                        },
+                        {
+                            "id": "hex_1605",
+                            "coordinates": "1605",
+                            "q": 15,
+                            "r": 4,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "bb38100b15e7"
+                        },
+                        {
+                            "id": "hex_1705",
+                            "coordinates": "1705",
+                            "q": 16,
+                            "r": 4,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "8cc6579de356"
+                        },
+                        {
+                            "id": "hex_1805",
+                            "coordinates": "1805",
+                            "q": 17,
+                            "r": 4,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "b69f46e07418"
+                        },
+                        {
+                            "id": "hex_1905",
+                            "coordinates": "1905",
+                            "q": 18,
+                            "r": 4,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "c3ae99f33947"
+                        },
+                        {
+                            "id": "hex_2005",
+                            "coordinates": "2005",
+                            "q": 19,
+                            "r": 4,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "91153fde9295"
+                        },
+                        {
+                            "id": "hex_0106",
+                            "coordinates": "0106",
+                            "q": 0,
+                            "r": 5,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "0a97a431832e"
+                        },
+                        {
+                            "id": "hex_0206",
+                            "coordinates": "0206",
+                            "q": 1,
+                            "r": 5,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "9a0d98df3df5"
+                        },
+                        {
+                            "id": "hex_0306",
+                            "coordinates": "0306",
+                            "q": 2,
+                            "r": 5,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "b94f502a4702"
+                        },
+                        {
+                            "id": "hex_0406",
+                            "coordinates": "0406",
+                            "q": 3,
+                            "r": 5,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "6fc0cb463495"
+                        },
+                        {
+                            "id": "hex_0506",
+                            "coordinates": "0506",
+                            "q": 4,
+                            "r": 5,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "6b87cec696a3"
+                        },
+                        {
+                            "id": "hex_0606",
+                            "coordinates": "0606",
+                            "q": 5,
+                            "r": 5,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "906e6f99f07b"
+                        },
+                        {
+                            "id": "hex_0706",
+                            "coordinates": "0706",
+                            "q": 6,
+                            "r": 5,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "167cd168be98"
+                        },
+                        {
+                            "id": "hex_0806",
+                            "coordinates": "0806",
+                            "q": 7,
+                            "r": 5,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "98485ea31f1b"
+                        },
+                        {
+                            "id": "hex_0906",
+                            "coordinates": "0906",
+                            "q": 8,
+                            "r": 5,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "159cdfc8eacc"
+                        },
+                        {
+                            "id": "hex_1006",
+                            "coordinates": "1006",
+                            "q": 9,
+                            "r": 5,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "ffdb2bace49a"
+                        },
+                        {
+                            "id": "hex_1106",
+                            "coordinates": "1106",
+                            "q": 10,
+                            "r": 5,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "38a31eda89a7"
+                        },
+                        {
+                            "id": "hex_1206",
+                            "coordinates": "1206",
+                            "q": 11,
+                            "r": 5,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "0e3cccdb27bb"
+                        },
+                        {
+                            "id": "hex_1306",
+                            "coordinates": "1306",
+                            "q": 12,
+                            "r": 5,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "daf5d37fe58b"
+                        },
+                        {
+                            "id": "hex_1406",
+                            "coordinates": "1406",
+                            "q": 13,
+                            "r": 5,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "e7ca927a7328"
+                        },
+                        {
+                            "id": "hex_1506",
+                            "coordinates": "1506",
+                            "q": 14,
+                            "r": 5,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "65d5887ce35a"
+                        },
+                        {
+                            "id": "hex_1606",
+                            "coordinates": "1606",
+                            "q": 15,
+                            "r": 5,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "b33b133ac770"
+                        },
+                        {
+                            "id": "hex_1706",
+                            "coordinates": "1706",
+                            "q": 16,
+                            "r": 5,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "a9f8d186ae44"
+                        },
+                        {
+                            "id": "hex_1806",
+                            "coordinates": "1806",
+                            "q": 17,
+                            "r": 5,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "54d37cb8fca1"
+                        },
+                        {
+                            "id": "hex_1906",
+                            "coordinates": "1906",
+                            "q": 18,
+                            "r": 5,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "56973f44590e"
+                        },
+                        {
+                            "id": "hex_2006",
+                            "coordinates": "2006",
+                            "q": 19,
+                            "r": 5,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "52d9824da558"
+                        },
+                        {
+                            "id": "hex_0107",
+                            "coordinates": "0107",
+                            "q": 0,
+                            "r": 6,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "275ccd6bb942"
+                        },
+                        {
+                            "id": "hex_0207",
+                            "coordinates": "0207",
+                            "q": 1,
+                            "r": 6,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "7c4ecc8807f0"
+                        },
+                        {
+                            "id": "hex_0307",
+                            "coordinates": "0307",
+                            "q": 2,
+                            "r": 6,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "6cff3a98c497"
+                        },
+                        {
+                            "id": "hex_0407",
+                            "coordinates": "0407",
+                            "q": 3,
+                            "r": 6,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "c3ce5b501521"
+                        },
+                        {
+                            "id": "hex_0507",
+                            "coordinates": "0507",
+                            "q": 4,
+                            "r": 6,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "ddc912efe88e"
+                        },
+                        {
+                            "id": "hex_0607",
+                            "coordinates": "0607",
+                            "q": 5,
+                            "r": 6,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "e1494bdbcdcf"
+                        },
+                        {
+                            "id": "hex_0707",
+                            "coordinates": "0707",
+                            "q": 6,
+                            "r": 6,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "66000a246a3b"
+                        },
+                        {
+                            "id": "hex_0807",
+                            "coordinates": "0807",
+                            "q": 7,
+                            "r": 6,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "23b107e5ef60"
+                        },
+                        {
+                            "id": "hex_0907",
+                            "coordinates": "0907",
+                            "q": 8,
+                            "r": 6,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "9cd6d045c102"
+                        },
+                        {
+                            "id": "hex_1007",
+                            "coordinates": "1007",
+                            "q": 9,
+                            "r": 6,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "f51c8841eb00"
+                        },
+                        {
+                            "id": "hex_1107",
+                            "coordinates": "1107",
+                            "q": 10,
+                            "r": 6,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "7fcd3278f393"
+                        },
+                        {
+                            "id": "hex_1207",
+                            "coordinates": "1207",
+                            "q": 11,
+                            "r": 6,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "f98dce155cbb"
+                        },
+                        {
+                            "id": "hex_1307",
+                            "coordinates": "1307",
+                            "q": 12,
+                            "r": 6,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "3d2fd08c3724"
+                        },
+                        {
+                            "id": "hex_1407",
+                            "coordinates": "1407",
+                            "q": 13,
+                            "r": 6,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "02c172e6f3fd"
+                        },
+                        {
+                            "id": "hex_1507",
+                            "coordinates": "1507",
+                            "q": 14,
+                            "r": 6,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "021ead947834"
+                        },
+                        {
+                            "id": "hex_1607",
+                            "coordinates": "1607",
+                            "q": 15,
+                            "r": 6,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "ac5eefc4d554"
+                        },
+                        {
+                            "id": "hex_1707",
+                            "coordinates": "1707",
+                            "q": 16,
+                            "r": 6,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "d81154c23c9e"
+                        },
+                        {
+                            "id": "hex_1807",
+                            "coordinates": "1807",
+                            "q": 17,
+                            "r": 6,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "c4126d3f157e"
+                        },
+                        {
+                            "id": "hex_1907",
+                            "coordinates": "1907",
+                            "q": 18,
+                            "r": 6,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "6667250743e9"
+                        },
+                        {
+                            "id": "hex_2007",
+                            "coordinates": "2007",
+                            "q": 19,
+                            "r": 6,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "56009d83151b"
+                        },
+                        {
+                            "id": "hex_0108",
+                            "coordinates": "0108",
+                            "q": 0,
+                            "r": 7,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "2f9b8dc6206a"
+                        },
+                        {
+                            "id": "hex_0208",
+                            "coordinates": "0208",
+                            "q": 1,
+                            "r": 7,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "3a9683c0af74"
+                        },
+                        {
+                            "id": "hex_0308",
+                            "coordinates": "0308",
+                            "q": 2,
+                            "r": 7,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "8d0b658e3d2e"
+                        },
+                        {
+                            "id": "hex_0408",
+                            "coordinates": "0408",
+                            "q": 3,
+                            "r": 7,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "95560fe1204b"
+                        },
+                        {
+                            "id": "hex_0508",
+                            "coordinates": "0508",
+                            "q": 4,
+                            "r": 7,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "b4f9b902f40c"
+                        },
+                        {
+                            "id": "hex_0608",
+                            "coordinates": "0608",
+                            "q": 5,
+                            "r": 7,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "64d813cd05fe"
+                        },
+                        {
+                            "id": "hex_0708",
+                            "coordinates": "0708",
+                            "q": 6,
+                            "r": 7,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "1fbd602dd195"
+                        },
+                        {
+                            "id": "hex_0808",
+                            "coordinates": "0808",
+                            "q": 7,
+                            "r": 7,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "dbecc24d7164"
+                        },
+                        {
+                            "id": "hex_0908",
+                            "coordinates": "0908",
+                            "q": 8,
+                            "r": 7,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "6484debd5907"
+                        },
+                        {
+                            "id": "hex_1008",
+                            "coordinates": "1008",
+                            "q": 9,
+                            "r": 7,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "6d1f8a88968e"
+                        },
+                        {
+                            "id": "hex_1108",
+                            "coordinates": "1108",
+                            "q": 10,
+                            "r": 7,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "305f13b63c1b"
+                        },
+                        {
+                            "id": "hex_1208",
+                            "coordinates": "1208",
+                            "q": 11,
+                            "r": 7,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "f7f7782302e2"
+                        },
+                        {
+                            "id": "hex_1308",
+                            "coordinates": "1308",
+                            "q": 12,
+                            "r": 7,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "23a0bf7712a4"
+                        },
+                        {
+                            "id": "hex_1408",
+                            "coordinates": "1408",
+                            "q": 13,
+                            "r": 7,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "215ef74e45c3"
+                        },
+                        {
+                            "id": "hex_1508",
+                            "coordinates": "1508",
+                            "q": 14,
+                            "r": 7,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "1fc3de5c3ad4"
+                        },
+                        {
+                            "id": "hex_1608",
+                            "coordinates": "1608",
+                            "q": 15,
+                            "r": 7,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "bb369b96c93d"
+                        },
+                        {
+                            "id": "hex_1708",
+                            "coordinates": "1708",
+                            "q": 16,
+                            "r": 7,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "3277de261a86"
+                        },
+                        {
+                            "id": "hex_1808",
+                            "coordinates": "1808",
+                            "q": 17,
+                            "r": 7,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "5b8441942bca"
+                        },
+                        {
+                            "id": "hex_1908",
+                            "coordinates": "1908",
+                            "q": 18,
+                            "r": 7,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "a775f1492abf"
+                        },
+                        {
+                            "id": "hex_2008",
+                            "coordinates": "2008",
+                            "q": 19,
+                            "r": 7,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "e365aca32ece"
+                        },
+                        {
+                            "id": "hex_0109",
+                            "coordinates": "0109",
+                            "q": 0,
+                            "r": 8,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "f69325ab2376"
+                        },
+                        {
+                            "id": "hex_0209",
+                            "coordinates": "0209",
+                            "q": 1,
+                            "r": 8,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "776a07f048b5"
+                        },
+                        {
+                            "id": "hex_0309",
+                            "coordinates": "0309",
+                            "q": 2,
+                            "r": 8,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "77b6b4b11146"
+                        },
+                        {
+                            "id": "hex_0409",
+                            "coordinates": "0409",
+                            "q": 3,
+                            "r": 8,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "218b498b3411"
+                        },
+                        {
+                            "id": "hex_0509",
+                            "coordinates": "0509",
+                            "q": 4,
+                            "r": 8,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "f4a3a0dd5f7b"
+                        },
+                        {
+                            "id": "hex_0609",
+                            "coordinates": "0609",
+                            "q": 5,
+                            "r": 8,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "df34a0987e39"
+                        },
+                        {
+                            "id": "hex_0709",
+                            "coordinates": "0709",
+                            "q": 6,
+                            "r": 8,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "840937201b62"
+                        },
+                        {
+                            "id": "hex_0809",
+                            "coordinates": "0809",
+                            "q": 7,
+                            "r": 8,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "c0338360e10c"
+                        },
+                        {
+                            "id": "hex_0909",
+                            "coordinates": "0909",
+                            "q": 8,
+                            "r": 8,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "396818341794"
+                        },
+                        {
+                            "id": "hex_1009",
+                            "coordinates": "1009",
+                            "q": 9,
+                            "r": 8,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "128ca9f73a28"
+                        },
+                        {
+                            "id": "hex_1109",
+                            "coordinates": "1109",
+                            "q": 10,
+                            "r": 8,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "fa2a92f60dd7"
+                        },
+                        {
+                            "id": "hex_1209",
+                            "coordinates": "1209",
+                            "q": 11,
+                            "r": 8,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "69e4b358b989"
+                        },
+                        {
+                            "id": "hex_1309",
+                            "coordinates": "1309",
+                            "q": 12,
+                            "r": 8,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "1ec535c16fc0"
+                        },
+                        {
+                            "id": "hex_1409",
+                            "coordinates": "1409",
+                            "q": 13,
+                            "r": 8,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "5c7f53a302bd"
+                        },
+                        {
+                            "id": "hex_1509",
+                            "coordinates": "1509",
+                            "q": 14,
+                            "r": 8,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "cb6eb19977c0"
+                        },
+                        {
+                            "id": "hex_1609",
+                            "coordinates": "1609",
+                            "q": 15,
+                            "r": 8,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "0cb42b5f858d"
+                        },
+                        {
+                            "id": "hex_1709",
+                            "coordinates": "1709",
+                            "q": 16,
+                            "r": 8,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "d7140825aab4"
+                        },
+                        {
+                            "id": "hex_1809",
+                            "coordinates": "1809",
+                            "q": 17,
+                            "r": 8,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "0a5560c12563"
+                        },
+                        {
+                            "id": "hex_1909",
+                            "coordinates": "1909",
+                            "q": 18,
+                            "r": 8,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "1df5de1252ec"
+                        },
+                        {
+                            "id": "hex_2009",
+                            "coordinates": "2009",
+                            "q": 19,
+                            "r": 8,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "54912c6fefac"
+                        },
+                        {
+                            "id": "hex_0110",
+                            "coordinates": "0110",
+                            "q": 0,
+                            "r": 9,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "1209613381d1"
+                        },
+                        {
+                            "id": "hex_0210",
+                            "coordinates": "0210",
+                            "q": 1,
+                            "r": 9,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "deb784c92567"
+                        },
+                        {
+                            "id": "hex_0310",
+                            "coordinates": "0310",
+                            "q": 2,
+                            "r": 9,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "b9f8ffd8d0d1"
+                        },
+                        {
+                            "id": "hex_0410",
+                            "coordinates": "0410",
+                            "q": 3,
+                            "r": 9,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "183f8ef34fac"
+                        },
+                        {
+                            "id": "hex_0510",
+                            "coordinates": "0510",
+                            "q": 4,
+                            "r": 9,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "006cd5152321"
+                        },
+                        {
+                            "id": "hex_0610",
+                            "coordinates": "0610",
+                            "q": 5,
+                            "r": 9,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "b06fcc3a84fc"
+                        },
+                        {
+                            "id": "hex_0710",
+                            "coordinates": "0710",
+                            "q": 6,
+                            "r": 9,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "c1cc5eeac4b3"
+                        },
+                        {
+                            "id": "hex_0810",
+                            "coordinates": "0810",
+                            "q": 7,
+                            "r": 9,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "971ace0c2116"
+                        },
+                        {
+                            "id": "hex_0910",
+                            "coordinates": "0910",
+                            "q": 8,
+                            "r": 9,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "0f9cdf4f3709"
+                        },
+                        {
+                            "id": "hex_1010",
+                            "coordinates": "1010",
+                            "q": 9,
+                            "r": 9,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "13e8efc4a577"
+                        },
+                        {
+                            "id": "hex_1110",
+                            "coordinates": "1110",
+                            "q": 10,
+                            "r": 9,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "2ca4a743b5c7"
+                        },
+                        {
+                            "id": "hex_1210",
+                            "coordinates": "1210",
+                            "q": 11,
+                            "r": 9,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "0205b8c31db1"
+                        },
+                        {
+                            "id": "hex_1310",
+                            "coordinates": "1310",
+                            "q": 12,
+                            "r": 9,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "da622921991e"
+                        },
+                        {
+                            "id": "hex_1410",
+                            "coordinates": "1410",
+                            "q": 13,
+                            "r": 9,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "6e5e35efe651"
+                        },
+                        {
+                            "id": "hex_1510",
+                            "coordinates": "1510",
+                            "q": 14,
+                            "r": 9,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "06b82ba8a981"
+                        },
+                        {
+                            "id": "hex_1610",
+                            "coordinates": "1610",
+                            "q": 15,
+                            "r": 9,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "8e2c8da3a035"
+                        },
+                        {
+                            "id": "hex_1710",
+                            "coordinates": "1710",
+                            "q": 16,
+                            "r": 9,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "eee0a7461d83"
+                        },
+                        {
+                            "id": "hex_1810",
+                            "coordinates": "1810",
+                            "q": 17,
+                            "r": 9,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "b69a38c4da56"
+                        },
+                        {
+                            "id": "hex_1910",
+                            "coordinates": "1910",
+                            "q": 18,
+                            "r": 9,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "243f20979479"
+                        },
+                        {
+                            "id": "hex_2010",
+                            "coordinates": "2010",
+                            "q": 19,
+                            "r": 9,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "75747c6fec2b"
+                        },
+                        {
+                            "id": "hex_0111",
+                            "coordinates": "0111",
+                            "q": 0,
+                            "r": 10,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "aca4383901bb"
+                        },
+                        {
+                            "id": "hex_0211",
+                            "coordinates": "0211",
+                            "q": 1,
+                            "r": 10,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "cf42d4eb8400"
+                        },
+                        {
+                            "id": "hex_0311",
+                            "coordinates": "0311",
+                            "q": 2,
+                            "r": 10,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "b752429b053b"
+                        },
+                        {
+                            "id": "hex_0411",
+                            "coordinates": "0411",
+                            "q": 3,
+                            "r": 10,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "a32d4f230981"
+                        },
+                        {
+                            "id": "hex_0511",
+                            "coordinates": "0511",
+                            "q": 4,
+                            "r": 10,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "87960c7f0880"
+                        },
+                        {
+                            "id": "hex_0611",
+                            "coordinates": "0611",
+                            "q": 5,
+                            "r": 10,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "ce5d6c9185bb"
+                        },
+                        {
+                            "id": "hex_0711",
+                            "coordinates": "0711",
+                            "q": 6,
+                            "r": 10,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "ef301f383642"
+                        },
+                        {
+                            "id": "hex_0811",
+                            "coordinates": "0811",
+                            "q": 7,
+                            "r": 10,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "8d14050963c6"
+                        },
+                        {
+                            "id": "hex_0911",
+                            "coordinates": "0911",
+                            "q": 8,
+                            "r": 10,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "6efafca77392"
+                        },
+                        {
+                            "id": "hex_1011",
+                            "coordinates": "1011",
+                            "q": 9,
+                            "r": 10,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "508614f6bfdf"
+                        },
+                        {
+                            "id": "hex_1111",
+                            "coordinates": "1111",
+                            "q": 10,
+                            "r": 10,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "9ad6ce859a9b"
+                        },
+                        {
+                            "id": "hex_1211",
+                            "coordinates": "1211",
+                            "q": 11,
+                            "r": 10,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "c35f004fd439"
+                        },
+                        {
+                            "id": "hex_1311",
+                            "coordinates": "1311",
+                            "q": 12,
+                            "r": 10,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "3bb831803ad9"
+                        },
+                        {
+                            "id": "hex_1411",
+                            "coordinates": "1411",
+                            "q": 13,
+                            "r": 10,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "f81c24dd2e93"
+                        },
+                        {
+                            "id": "hex_1511",
+                            "coordinates": "1511",
+                            "q": 14,
+                            "r": 10,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "35021442b40f"
+                        },
+                        {
+                            "id": "hex_1611",
+                            "coordinates": "1611",
+                            "q": 15,
+                            "r": 10,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "ac44bb9eacde"
+                        },
+                        {
+                            "id": "hex_1711",
+                            "coordinates": "1711",
+                            "q": 16,
+                            "r": 10,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "2d1da78d593c"
+                        },
+                        {
+                            "id": "hex_1811",
+                            "coordinates": "1811",
+                            "q": 17,
+                            "r": 10,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "3e153a5745f9"
+                        },
+                        {
+                            "id": "hex_1911",
+                            "coordinates": "1911",
+                            "q": 18,
+                            "r": 10,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "70c3c513164a"
+                        },
+                        {
+                            "id": "hex_2011",
+                            "coordinates": "2011",
+                            "q": 19,
+                            "r": 10,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "c43a6abf2704"
+                        },
+                        {
+                            "id": "hex_0112",
+                            "coordinates": "0112",
+                            "q": 0,
+                            "r": 11,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "5e8233187f15"
+                        },
+                        {
+                            "id": "hex_0212",
+                            "coordinates": "0212",
+                            "q": 1,
+                            "r": 11,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "ff9169ac4e35"
+                        },
+                        {
+                            "id": "hex_0312",
+                            "coordinates": "0312",
+                            "q": 2,
+                            "r": 11,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "7118c674cc6a"
+                        },
+                        {
+                            "id": "hex_0412",
+                            "coordinates": "0412",
+                            "q": 3,
+                            "r": 11,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "ad6f9f7976a5"
+                        },
+                        {
+                            "id": "hex_0512",
+                            "coordinates": "0512",
+                            "q": 4,
+                            "r": 11,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "f246e2ed6a1c"
+                        },
+                        {
+                            "id": "hex_0612",
+                            "coordinates": "0612",
+                            "q": 5,
+                            "r": 11,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "b19823d42dbf"
+                        },
+                        {
+                            "id": "hex_0712",
+                            "coordinates": "0712",
+                            "q": 6,
+                            "r": 11,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "1c1f6344efdf"
+                        },
+                        {
+                            "id": "hex_0812",
+                            "coordinates": "0812",
+                            "q": 7,
+                            "r": 11,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "c3ce54c9c111"
+                        },
+                        {
+                            "id": "hex_0912",
+                            "coordinates": "0912",
+                            "q": 8,
+                            "r": 11,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "5a6c2a8c26bf"
+                        },
+                        {
+                            "id": "hex_1012",
+                            "coordinates": "1012",
+                            "q": 9,
+                            "r": 11,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "b0f3219979b3"
+                        },
+                        {
+                            "id": "hex_1112",
+                            "coordinates": "1112",
+                            "q": 10,
+                            "r": 11,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "01fa4db8037d"
+                        },
+                        {
+                            "id": "hex_1212",
+                            "coordinates": "1212",
+                            "q": 11,
+                            "r": 11,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "c2342f385d73"
+                        },
+                        {
+                            "id": "hex_1312",
+                            "coordinates": "1312",
+                            "q": 12,
+                            "r": 11,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "5ed183796f4a"
+                        },
+                        {
+                            "id": "hex_1412",
+                            "coordinates": "1412",
+                            "q": 13,
+                            "r": 11,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "dde9d13e6f1f"
+                        },
+                        {
+                            "id": "hex_1512",
+                            "coordinates": "1512",
+                            "q": 14,
+                            "r": 11,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "8fca03aed7dc"
+                        },
+                        {
+                            "id": "hex_1612",
+                            "coordinates": "1612",
+                            "q": 15,
+                            "r": 11,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "69f4d1ad611c"
+                        },
+                        {
+                            "id": "hex_1712",
+                            "coordinates": "1712",
+                            "q": 16,
+                            "r": 11,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "dc72f524bb4d"
+                        },
+                        {
+                            "id": "hex_1812",
+                            "coordinates": "1812",
+                            "q": 17,
+                            "r": 11,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "c81181154b24"
+                        },
+                        {
+                            "id": "hex_1912",
+                            "coordinates": "1912",
+                            "q": 18,
+                            "r": 11,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "9d54648a7853"
+                        },
+                        {
+                            "id": "hex_2012",
+                            "coordinates": "2012",
+                            "q": 19,
+                            "r": 11,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "18a276b8ff18"
+                        },
+                        {
+                            "id": "hex_0113",
+                            "coordinates": "0113",
+                            "q": 0,
+                            "r": 12,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "974a92818a76"
+                        },
+                        {
+                            "id": "hex_0213",
+                            "coordinates": "0213",
+                            "q": 1,
+                            "r": 12,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "06c219d10dfb"
+                        },
+                        {
+                            "id": "hex_0313",
+                            "coordinates": "0313",
+                            "q": 2,
+                            "r": 12,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "77efebdbe953"
+                        },
+                        {
+                            "id": "hex_0413",
+                            "coordinates": "0413",
+                            "q": 3,
+                            "r": 12,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "e8209b3cba15"
+                        },
+                        {
+                            "id": "hex_0513",
+                            "coordinates": "0513",
+                            "q": 4,
+                            "r": 12,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "8e48eee67a8e"
+                        },
+                        {
+                            "id": "hex_0613",
+                            "coordinates": "0613",
+                            "q": 5,
+                            "r": 12,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "62cd42747411"
+                        },
+                        {
+                            "id": "hex_0713",
+                            "coordinates": "0713",
+                            "q": 6,
+                            "r": 12,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "3bf5116f58aa"
+                        },
+                        {
+                            "id": "hex_0813",
+                            "coordinates": "0813",
+                            "q": 7,
+                            "r": 12,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "fc94a48fcfed"
+                        },
+                        {
+                            "id": "hex_0913",
+                            "coordinates": "0913",
+                            "q": 8,
+                            "r": 12,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "c31c19320ce5"
+                        },
+                        {
+                            "id": "hex_1013",
+                            "coordinates": "1013",
+                            "q": 9,
+                            "r": 12,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "348b083bb058"
+                        },
+                        {
+                            "id": "hex_1113",
+                            "coordinates": "1113",
+                            "q": 10,
+                            "r": 12,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "ae49b0e64fcc"
+                        },
+                        {
+                            "id": "hex_1213",
+                            "coordinates": "1213",
+                            "q": 11,
+                            "r": 12,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "8d242391d87a"
+                        },
+                        {
+                            "id": "hex_1313",
+                            "coordinates": "1313",
+                            "q": 12,
+                            "r": 12,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "4507fbbcaf2d"
+                        },
+                        {
+                            "id": "hex_1413",
+                            "coordinates": "1413",
+                            "q": 13,
+                            "r": 12,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "70eaa644570b"
+                        },
+                        {
+                            "id": "hex_1513",
+                            "coordinates": "1513",
+                            "q": 14,
+                            "r": 12,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "43e2476a1c8a"
+                        },
+                        {
+                            "id": "hex_1613",
+                            "coordinates": "1613",
+                            "q": 15,
+                            "r": 12,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "467a572ce6f8"
+                        },
+                        {
+                            "id": "hex_1713",
+                            "coordinates": "1713",
+                            "q": 16,
+                            "r": 12,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "4f8384bd41f2"
+                        },
+                        {
+                            "id": "hex_1813",
+                            "coordinates": "1813",
+                            "q": 17,
+                            "r": 12,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "fd183b5b039c"
+                        },
+                        {
+                            "id": "hex_1913",
+                            "coordinates": "1913",
+                            "q": 18,
+                            "r": 12,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "c5c56070215b"
+                        },
+                        {
+                            "id": "hex_2013",
+                            "coordinates": "2013",
+                            "q": 19,
+                            "r": 12,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "ff7411c3ca90"
+                        },
+                        {
+                            "id": "hex_0114",
+                            "coordinates": "0114",
+                            "q": 0,
+                            "r": 13,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "866e8df16cb5"
+                        },
+                        {
+                            "id": "hex_0214",
+                            "coordinates": "0214",
+                            "q": 1,
+                            "r": 13,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "d0c6fde68231"
+                        },
+                        {
+                            "id": "hex_0314",
+                            "coordinates": "0314",
+                            "q": 2,
+                            "r": 13,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "c3751c0ed8ea"
+                        },
+                        {
+                            "id": "hex_0414",
+                            "coordinates": "0414",
+                            "q": 3,
+                            "r": 13,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "a81b51790a2a"
+                        },
+                        {
+                            "id": "hex_0514",
+                            "coordinates": "0514",
+                            "q": 4,
+                            "r": 13,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "40f2743d8f6b"
+                        },
+                        {
+                            "id": "hex_0614",
+                            "coordinates": "0614",
+                            "q": 5,
+                            "r": 13,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "b335ace6694c"
+                        },
+                        {
+                            "id": "hex_0714",
+                            "coordinates": "0714",
+                            "q": 6,
+                            "r": 13,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "4e59e7193aa2"
+                        },
+                        {
+                            "id": "hex_0814",
+                            "coordinates": "0814",
+                            "q": 7,
+                            "r": 13,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "967d12521172"
+                        },
+                        {
+                            "id": "hex_0914",
+                            "coordinates": "0914",
+                            "q": 8,
+                            "r": 13,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "4a32b19a71a8"
+                        },
+                        {
+                            "id": "hex_1014",
+                            "coordinates": "1014",
+                            "q": 9,
+                            "r": 13,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "5b1bcb7af35a"
+                        },
+                        {
+                            "id": "hex_1114",
+                            "coordinates": "1114",
+                            "q": 10,
+                            "r": 13,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "daf705105812"
+                        },
+                        {
+                            "id": "hex_1214",
+                            "coordinates": "1214",
+                            "q": 11,
+                            "r": 13,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "ddca553cff35"
+                        },
+                        {
+                            "id": "hex_1314",
+                            "coordinates": "1314",
+                            "q": 12,
+                            "r": 13,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "e9870de081d7"
+                        },
+                        {
+                            "id": "hex_1414",
+                            "coordinates": "1414",
+                            "q": 13,
+                            "r": 13,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "b5d9bc57881c"
+                        },
+                        {
+                            "id": "hex_1514",
+                            "coordinates": "1514",
+                            "q": 14,
+                            "r": 13,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "d36127646f58"
+                        },
+                        {
+                            "id": "hex_1614",
+                            "coordinates": "1614",
+                            "q": 15,
+                            "r": 13,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "677d87fd2c50"
+                        },
+                        {
+                            "id": "hex_1714",
+                            "coordinates": "1714",
+                            "q": 16,
+                            "r": 13,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "4663a58f50dc"
+                        },
+                        {
+                            "id": "hex_1814",
+                            "coordinates": "1814",
+                            "q": 17,
+                            "r": 13,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "027daf8fe721"
+                        },
+                        {
+                            "id": "hex_1914",
+                            "coordinates": "1914",
+                            "q": 18,
+                            "r": 13,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "31ba1f6f917c"
+                        },
+                        {
+                            "id": "hex_2014",
+                            "coordinates": "2014",
+                            "q": 19,
+                            "r": 13,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "651869beafb6"
+                        },
+                        {
+                            "id": "hex_0115",
+                            "coordinates": "0115",
+                            "q": 0,
+                            "r": 14,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "4a8c75ec4947"
+                        },
+                        {
+                            "id": "hex_0215",
+                            "coordinates": "0215",
+                            "q": 1,
+                            "r": 14,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "dc9dea218ece"
+                        },
+                        {
+                            "id": "hex_0315",
+                            "coordinates": "0315",
+                            "q": 2,
+                            "r": 14,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "3476bdfecb16"
+                        },
+                        {
+                            "id": "hex_0415",
+                            "coordinates": "0415",
+                            "q": 3,
+                            "r": 14,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "b78f8f0312d0"
+                        },
+                        {
+                            "id": "hex_0515",
+                            "coordinates": "0515",
+                            "q": 4,
+                            "r": 14,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "18f8d4f27e37"
+                        },
+                        {
+                            "id": "hex_0615",
+                            "coordinates": "0615",
+                            "q": 5,
+                            "r": 14,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "09ac61861727"
+                        },
+                        {
+                            "id": "hex_0715",
+                            "coordinates": "0715",
+                            "q": 6,
+                            "r": 14,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "09fd2f283f08"
+                        },
+                        {
+                            "id": "hex_0815",
+                            "coordinates": "0815",
+                            "q": 7,
+                            "r": 14,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "b76ac44be0a7"
+                        },
+                        {
+                            "id": "hex_0915",
+                            "coordinates": "0915",
+                            "q": 8,
+                            "r": 14,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "0b28ca951e10"
+                        },
+                        {
+                            "id": "hex_1015",
+                            "coordinates": "1015",
+                            "q": 9,
+                            "r": 14,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "17c0f5d6c170"
+                        },
+                        {
+                            "id": "hex_1115",
+                            "coordinates": "1115",
+                            "q": 10,
+                            "r": 14,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "ad0fe40baff6"
+                        },
+                        {
+                            "id": "hex_1215",
+                            "coordinates": "1215",
+                            "q": 11,
+                            "r": 14,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "d72bfc4d35b0"
+                        },
+                        {
+                            "id": "hex_1315",
+                            "coordinates": "1315",
+                            "q": 12,
+                            "r": 14,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "51da16809c91"
+                        },
+                        {
+                            "id": "hex_1415",
+                            "coordinates": "1415",
+                            "q": 13,
+                            "r": 14,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "fcc9564a1933"
+                        },
+                        {
+                            "id": "hex_1515",
+                            "coordinates": "1515",
+                            "q": 14,
+                            "r": 14,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "d7010a4cac8f"
+                        },
+                        {
+                            "id": "hex_1615",
+                            "coordinates": "1615",
+                            "q": 15,
+                            "r": 14,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "24883ea7dc6c"
+                        },
+                        {
+                            "id": "hex_1715",
+                            "coordinates": "1715",
+                            "q": 16,
+                            "r": 14,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "e3f9dd0e9951"
+                        },
+                        {
+                            "id": "hex_1815",
+                            "coordinates": "1815",
+                            "q": 17,
+                            "r": 14,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "0c5be231b4d2"
+                        },
+                        {
+                            "id": "hex_1915",
+                            "coordinates": "1915",
+                            "q": 18,
+                            "r": 14,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "32707d69a953"
+                        },
+                        {
+                            "id": "hex_2015",
+                            "coordinates": "2015",
+                            "q": 19,
+                            "r": 14,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "5df811840ca2"
+                        },
+                        {
+                            "id": "hex_0116",
+                            "coordinates": "0116",
+                            "q": 0,
+                            "r": 15,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "cbf7ff56b0cd"
+                        },
+                        {
+                            "id": "hex_0216",
+                            "coordinates": "0216",
+                            "q": 1,
+                            "r": 15,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "deae91d469a0"
+                        },
+                        {
+                            "id": "hex_0316",
+                            "coordinates": "0316",
+                            "q": 2,
+                            "r": 15,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "60b6adb5f70f"
+                        },
+                        {
+                            "id": "hex_0416",
+                            "coordinates": "0416",
+                            "q": 3,
+                            "r": 15,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "093d8f36276d"
+                        },
+                        {
+                            "id": "hex_0516",
+                            "coordinates": "0516",
+                            "q": 4,
+                            "r": 15,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "56420d62c824"
+                        },
+                        {
+                            "id": "hex_0616",
+                            "coordinates": "0616",
+                            "q": 5,
+                            "r": 15,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "6e5de3314e41"
+                        },
+                        {
+                            "id": "hex_0716",
+                            "coordinates": "0716",
+                            "q": 6,
+                            "r": 15,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "da4dad2480ea"
+                        },
+                        {
+                            "id": "hex_0816",
+                            "coordinates": "0816",
+                            "q": 7,
+                            "r": 15,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "ee12fc4d16bc"
+                        },
+                        {
+                            "id": "hex_0916",
+                            "coordinates": "0916",
+                            "q": 8,
+                            "r": 15,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "009a17e8e4b1"
+                        },
+                        {
+                            "id": "hex_1016",
+                            "coordinates": "1016",
+                            "q": 9,
+                            "r": 15,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "a5451837d331"
+                        },
+                        {
+                            "id": "hex_1116",
+                            "coordinates": "1116",
+                            "q": 10,
+                            "r": 15,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "8461a3fb44eb"
+                        },
+                        {
+                            "id": "hex_1216",
+                            "coordinates": "1216",
+                            "q": 11,
+                            "r": 15,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "0b93d11cfd26"
+                        },
+                        {
+                            "id": "hex_1316",
+                            "coordinates": "1316",
+                            "q": 12,
+                            "r": 15,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "c5455fab251c"
+                        },
+                        {
+                            "id": "hex_1416",
+                            "coordinates": "1416",
+                            "q": 13,
+                            "r": 15,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "a59eebc3acb7"
+                        },
+                        {
+                            "id": "hex_1516",
+                            "coordinates": "1516",
+                            "q": 14,
+                            "r": 15,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "5797782a8ecf"
+                        },
+                        {
+                            "id": "hex_1616",
+                            "coordinates": "1616",
+                            "q": 15,
+                            "r": 15,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "22d3e503e4fc"
+                        },
+                        {
+                            "id": "hex_1716",
+                            "coordinates": "1716",
+                            "q": 16,
+                            "r": 15,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "eb9cb604b003"
+                        },
+                        {
+                            "id": "hex_1816",
+                            "coordinates": "1816",
+                            "q": 17,
+                            "r": 15,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "3349068d26cf"
+                        },
+                        {
+                            "id": "hex_1916",
+                            "coordinates": "1916",
+                            "q": 18,
+                            "r": 15,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "9797f5352554"
+                        },
+                        {
+                            "id": "hex_2016",
+                            "coordinates": "2016",
+                            "q": 19,
+                            "r": 15,
+                            "terrain": "water",
+                            "features": [
+                                "water"
+                            ],
+                            "water": true,
+                            "elevation_index": -0.15,
+                            "seed_fingerprint": "de19ee1ee662"
+                        }
+                    ]
+                },
+                "locations": {
+                    "spaceports": [],
+                    "population_centers": []
+                },
+                "generation_fingerprint": "6c117d50a5853a176a892535"
+            },
+            "generation_revision": 2
+        },
+        "world_terrain": {
+            "id": "wld_40f16e1bfbd913fca806",
+            "universe_id": "uni_61825461bd7155d0c191d01e",
+            "system_id": "sys_7c6a9d2f7d9b50a9",
+            "world_id": "wld_40f16e1bfbd913fca806",
+            "created_at": "2026-11-30T01:21:52+00:00",
+            "terrain": {
+                "schema_version": 1,
+                "world": {
+                    "id": "wld_40f16e1bfbd913fca806",
+                    "seed": "WLD-FB96BE7C19BD9F12B0AF5886",
+                    "terrain_seed": "3b3802f170512ec429e8718984e6662075140866da65eb0df0b9d178cf3f55ec",
+                    "radius_km": 6400
+                },
+                "generator": {
+                    "name": "CORE Spherical Fractal Terrain",
+                    "version": 1,
+                    "model": "spherical_domain_warped_fractal_noise",
+                    "parameters": {
+                        "hydrographics_fraction": 1,
+                        "elevation_scale_km": 48,
+                        "relief_exaggeration": 2.5,
+                        "ocean_depth_scale_km": 17.919999999999998,
+                        "continental_frequency": 1.6,
+                        "regional_frequency": 3,
+                        "mountain_frequency": 11,
+                        "detail_frequency": 24,
+                        "domain_warp_strength": 0.22,
+                        "mountain_threshold": 0.82,
+                        "hill_threshold": 0.58
+                    }
+                },
+                "modifications": [],
+                "feature_schema": {
+                    "supported_types": [
+                        "mountain",
+                        "volcano",
+                        "meteor_crater",
+                        "elevation_stamp"
+                    ],
+                    "coordinates": "latitude_longitude_degrees",
+                    "distance_unit": "kilometers",
+                    "height_unit": "kilometers",
+                    "fields": {
+                        "id": "stable developer-assigned identifier",
+                        "type": "one of supported_types",
+                        "latitude": "center latitude from -90 to 90",
+                        "longitude": "center longitude from -180 to 180",
+                        "radius_km": "feature influence radius",
+                        "height_km": "positive relief or crater rim height",
+                        "depth_km": "optional crater depression depth"
+                    }
+                }
+            },
+            "generation_revision": 2
+        },
+        "world_climate": {
+            "id": "wld_40f16e1bfbd913fca806",
+            "universe_id": "uni_61825461bd7155d0c191d01e",
+            "system_id": "sys_7c6a9d2f7d9b50a9",
+            "world_id": "wld_40f16e1bfbd913fca806",
+            "created_at": "2026-11-30T01:21:52+00:00",
+            "climate": {
+                "schema_version": 1,
+                "world": {
+                    "id": "wld_40f16e1bfbd913fca806",
+                    "seed": "WLD-FB96BE7C19BD9F12B0AF5886"
+                },
+                "generator": {
+                    "name": "CORE Planetary Climate Baseline",
+                    "version": 1
+                },
+                "parameters": {
+                    "mean_surface_temperature_c": 17.03,
+                    "equator_to_pole_temperature_drop_c": 28,
+                    "elevation_lapse_rate_c_per_km": 6.5,
+                    "axial_tilt_degrees": 6.31,
+                    "moisture_seed": "5f6f9fafe993ace2a655bf91",
+                    "hydrographics_fraction": 1,
+                    "atmosphere_profile": "11",
+                    "world_radius_km": 6400,
+                    "world_size_code": 8
+                },
+                "layers": [
+                    "temperature",
+                    "moisture",
+                    "atmospheric_effects"
+                ]
+            },
+            "generation_revision": 2
+        }
+    },
+    "persistent_player_data_modified": false
+}

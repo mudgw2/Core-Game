@@ -1,0 +1,3 @@
+CORE 0.1.229 — JavaScript Syntax Verification
+
+Result: 13 JavaScript files under player/ checked with node --check; all passed.

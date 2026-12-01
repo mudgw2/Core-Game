@@ -1,0 +1,9 @@
+CORE 0.1.255 — PHP QA permission-scope correction
+
+- Fixed the canonical PHP syntax test so it scans CORE's PHP application source roots and top-level PHP entry points rather than recursively traversing the entire deployment tree.
+- The multiplayer service is a separate Node.js application and is excluded from PHP lint discovery. This avoids false failures when Apache cannot read its scripts or node_modules directories; it does not suppress PHP syntax errors in CORE's PHP source directories.
+- The syntax test now fails clearly if an expected PHP source root is unreadable and verifies that the expected application source population was discovered.
+- Corrected a PHP string-interpolation warning in the QA endpoint regression assertion; the simulated Workbench response remains valid JSON without that warning.
+- No live content catalogues, player data, Universe data, or storage assets were changed.
+
+Validation: canonical CLI suite 241 PASS / 0 FAIL; simulated POST to `api/qa.php` returns valid JSON with 241 PASS / 0 FAIL; PHP syntax scan and changed-file lint pass. Live Apache/browser QA remains pending.

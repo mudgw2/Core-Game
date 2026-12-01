@@ -6,6 +6,7 @@ namespace Core\Modules\Core;
 use Core\Modules\ModuleContext;
 use Core\Modules\ModuleInterface;
 use Core\Storage\JsonStorage;
+use Core\Modules\Management\ModuleManagementService;
 
 /** Provides the shared configuration and persistence foundation for CORE modules. */
 final class CoreRuntimeModule implements ModuleInterface
@@ -24,7 +25,10 @@ final class CoreRuntimeModule implements ModuleInterface
         }
 
         $services = $context->services();
+        $storage = new JsonStorage($storagePath);
         $services->set('core.config', $this->config);
-        $services->set('core.storage', new JsonStorage($storagePath));
+        $services->set('core.storage', $storage);
+        // Module activation is infrastructure metadata and is available before optional gameplay services boot.
+        $services->set('core.module_management', new ModuleManagementService($storage));
     }
 }

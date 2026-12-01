@@ -1,0 +1,9 @@
+CORE 0.1.238 automated QA
+
+- CORE CLI regression suite: 225 PASS, 0 FAIL
+- PHP syntax: 135 files PASS
+- JavaScript syntax (`node --check assets/admin.js`): PASS
+- Project JSON validation (excluding third-party node_modules): 67 files PASS
+- Regression test added: exactly one refreshCharacters declaration; managed-universe API used; no global registry fallback; visible Refresh button uses managed refresh; Manage selection sets currentUniverseId before refreshing characters.
+
+Not tested here: live browser behavior on the user's Apache instance.

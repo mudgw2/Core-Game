@@ -1,0 +1,10 @@
+CORE 0.1.237
+
+- Renamed Characters & Travel to Characters and made the tab available only after explicit Universe → Manage selection.
+- Prevented Create / Load by seed from silently selecting a universe or unlocking universe-dependent Workbench tabs.
+- Added managed-universe character listing with server-side 50-row pagination, search and lifecycle filters.
+- Added character location display (Constellation / System / World) and revision-checked hierarchical location editing.
+- Added a basic administrator Add Character workflow.
+- Added independent administrative Enable / Disable actions for player access.
+- Added reversible Delete / Restore (soft archive) actions, preserving the complete character record and progression.
+- Added a dedicated administrative character lifecycle API wrapper and regression coverage.

@@ -1,0 +1,34 @@
+CORE 0.1.249 — Dependency-aware content item deletion
+
+This patch makes item deletion dependency-aware and protects data integrity on both
+sides of the API boundary.
+
+What changed
+- Added structured dependency analysis for global recipes, discoveries, ship modules,
+  planetary mining resource mappings, and per-Universe recipes.
+- Content Management now shows the administrator the definitions and fields that
+  reference an item and blocks deletion until those references are resolved.
+- Disabled and soft-deleted definitions are included because they remain persisted
+  and may be restored later.
+- Deletion is blocked if a known dependency source cannot be read or parsed.
+- The server-side save service independently enforces the same check, so direct API
+  calls cannot bypass the Workbench check.
+- Added api/content-dependencies.php as the Workbench dependency-analysis endpoint.
+
+Current source data: tech_insights has three dependencies:
+- Global recipe analyze_research (output.resource)
+- Ship module survey_scanner (inputs.tech_insights)
+- Retained/soft-deleted per-Universe recipe analyze_research (output.resource)
+
+The user must resolve those definitions before deleting tech_insights. No automatic
+cascade deletion is performed; unrelated definitions and historical records are kept.
+
+Verification
+- PHP syntax checks for changed PHP files: PASS
+- Admin JavaScript syntax: PASS
+- Automated test suite: 232 PASS, 0 FAIL
+- - Live Apache/browser QA: not performed.
+
+Install
+Extract the ZIP into the CORE application root, preserving directory paths and
+allowing overwrites. Do not replace storage/data or config/content data files.

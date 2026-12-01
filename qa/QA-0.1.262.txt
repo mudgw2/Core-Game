@@ -1,0 +1,11 @@
+CORE 0.1.262 QA
+
+JavaScript syntax: PASS (node --check assets/admin.js)
+PHP syntax: PASS (php -l tests/run.php; php -l index.php)
+Automated suite against supplied admin(6).zip source with 0.1.262 changed files overlaid: 237 passed, 9 failed.
+
+The 9 failures are in pre-existing/incomplete source-snapshot areas: isolated content fixture support, empty-recipe handling, starter universe-recipe migration, material-category service availability, browser QA delegation, missing-item integrity repair service, historical 0.1.259 catalog assertions, and historical 0.1.258 migration assertions. These are not claimed as passing or fixed by this patch.
+
+Regression assertion added: primary Content Management loader must render catalog entries without depending on api/content/material-categories.
+
+No live Apache/browser QA was possible in this environment. No JSON content catalog is included or modified.

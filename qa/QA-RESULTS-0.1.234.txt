@@ -1,0 +1,17 @@
+CORE 0.1.234 QA RESULTS
+
+CLI regression suite: 217 PASS, 0 FAIL
+API QA harness: 173 PASS, 0 FAIL
+PHP syntax: 123 project files PASS
+JavaScript syntax: 22 project files PASS
+JSON parse: 67 project JSON files PASS
+ZIP integrity: PASS (20 files)
+Browser/Apache QA: NOT RUN
+
+Required user QA:
+1. Listing with more than 50 universes: First / Previous / Next / Last and counts.
+2. Copy a seed and select universes across pages; verify Modules, Characters and Discoveries enable only after selection.
+3. Toggle enable/disable and lock/unlock from each row; verify independent per-universe behavior.
+4. Generate/rotate a share code; copy it; reload; confirm plaintext is no longer displayed.
+5. Confirm existing seeds, IDs, module configurations, characters and gameplay records remain intact.
+6. Confirm advanced Universe State API controls now live under Operations & QA.

@@ -1,0 +1,11 @@
+CORE 0.1.267 QA
+
+Automated test suite: 257 PASS, 0 FAIL.
+PHP syntax: PASS (full application PHP syntax scan through tests/run.php, plus modified files).
+JavaScript syntax: PASS (node --check assets/admin.js).
+Apache rewrite rule presence: PASS.
+Application GET/POST route presence: PASS.
+Workbench non-JSON response handling: PASS.
+Live Apache/browser verification: required.
+
+Root cause: the application registered /api/admin/world-generation GET and POST routes, but the root .htaccess rewrite allow-list did not forward this path to public/index.php. Apache therefore served an HTML error page, which the browser attempted to parse as JSON.

@@ -1,0 +1,9 @@
+CORE 0.1.247 — Recipe Editor Requirements
+- Standardized Recipe Editor and related Workbench labels to initial capitalization.
+- Added multiple required skill rows with minimum skill levels.
+- Added multiple required tool rows with item and quantity requirements.
+- Added structured crafting duration fields for years, months, days, hours, minutes and seconds.
+- Added optional crafting cost.
+- Persisted and validated all new fields in universe recipe documents.
+- Existing recipes remain compatible; omitted new fields receive safe defaults.
+- Requirements are currently definition-only; player crafting enforcement is not included.

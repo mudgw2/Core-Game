@@ -52,7 +52,47 @@ final class ContentManagementService
             $currentRevision = is_int($current['revision'] ?? null) && $current['revision'] > 0 ? $current['revision'] : 1;
             if ($expectedRevision !== $currentRevision) throw new RuntimeException('Content revision conflict: expected ' . $expectedRevision . ', current revision is ' . $currentRevision . '. Reload the catalog before saving.');
 
+            // Enforce dependency integrity on the server, not only in the browser.
+            // This protects the catalogue even when the save endpoint is called directly.
+            if ($catalog === 'items') {
+                $removedIds = array_diff(array_keys($current['entries'] ?? []), array_keys($candidate['entries']));
+                if ($removedIds !== []) {
+                    $projectRoot = dirname(dirname($this->contentDir));
+                    $dependencyService = new ContentDependencyService(
+                        $this->contentDir,
+                        $projectRoot . '/storage/data/universe-recipes',
+                        $this->contentDir . '/mining.json',
+                        $projectRoot . '/storage/data/characters'
+                    );
+                    foreach ($removedIds as $removedId) {
+                        $analysis = $dependencyService->forItem((string)$removedId);
+                        if ($analysis['scan_errors'] !== []) {
+                            throw new RuntimeException('Cannot delete item ' . $removedId . ': dependency analysis was incomplete. ' . implode(' | ', $analysis['scan_errors']));
+                        }
+                        if ($analysis['dependencies'] !== []) {
+                            $details = array_map(static fn(array $dependency): string => $dependency['type'] . ' "' . $dependency['label'] . '" (' . $dependency['id'] . ') at ' . $dependency['file'] . ' [' . $dependency['field'] . ']', $analysis['dependencies']);
+                            throw new RuntimeException('Cannot delete item ' . $removedId . ': ' . count($details) . ' definition(s) still reference it. Resolve these dependencies first: ' . implode('; ', $details));
+                        }
+                    }
+                }
+            }
+
             $candidate['schema_version'] = 1;
+            if ($catalog === 'items') {
+                foreach ($candidate['entries'] as $itemId => &$item) {
+                    if (!is_array($item)) continue;
+                    $existing = $current['entries'][$itemId] ?? [];
+                    $createdAt = $existing['created_at'] ?? ($item['created_at'] ?? null);
+                    if (!is_string($createdAt) || trim($createdAt) === '') $createdAt = gmdate('c');
+                    $item['created_at'] = $createdAt;
+                    foreach (['creator','owner'] as $field) if (!isset($item[$field]) || !is_string($item[$field])) $item[$field] = '';
+                    foreach (['tl','ql','cost','weight','durability'] as $field) {
+                        if (isset($item[$field]) && (!is_numeric($item[$field]) || !is_finite((float)$item[$field]) || (float)$item[$field] < 0)) throw new RuntimeException('Item ' . $itemId . ' has an invalid ' . strtoupper($field) . ' value.');
+                        if (isset($item[$field])) $item[$field] = (float)$item[$field];
+                    }
+                }
+                unset($item);
+            }
             $candidate['revision'] = $currentRevision + 1;
             $candidate['content_version'] = is_string($candidate['content_version'] ?? null) ? $candidate['content_version'] : ($current['content_version'] ?? '1');
             $candidate['updated_at'] = gmdate('c');
@@ -73,7 +113,7 @@ final class ContentManagementService
                 throw new RuntimeException('Previous content catalog backup failed verification. No catalog changes were made.');
             }
 
-            $json = json_encode($candidate, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR) . PHP_EOL;
+            $json = json_encode($candidate, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_PRESERVE_ZERO_FRACTION | JSON_THROW_ON_ERROR) . PHP_EOL;
             $temp = $dir . '/.content-' . $catalog . '-' . bin2hex(random_bytes(8)) . '.tmp';
             if (@file_put_contents($temp, $json, LOCK_EX) === false) throw new RuntimeException('Could not write temporary content catalog. Previous catalog remains active.');
             try {

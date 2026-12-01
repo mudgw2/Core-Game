@@ -1,0 +1,9 @@
+CORE 0.1.245 — Content Management Workbench redesign
+
+- Reorganized Content Management into Content Entries and a separate Item Characteristics Manager subtab.
+- Kept the Content Type selector and introduced a standard table listing with search and 50-entry pagination.
+- Added a general Add Entry action and row-level Edit, Enable/Disable, and Delete actions.
+- Saving or updating an entry now validates and persists the catalogue immediately using existing revision checks, backups, and atomic writes.
+- Enabled state is stored on entries; disabled Items are excluded from recipe input/output choices.
+- Recipe item dropdowns refresh the current Items catalogue when focused or opened, rather than relying only on the initial Crafting load.
+- Existing stable IDs, catalogue document formats, and characteristic schema management are preserved.

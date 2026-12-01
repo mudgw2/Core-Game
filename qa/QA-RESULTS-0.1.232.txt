@@ -1,0 +1,13 @@
+CORE 0.1.232 QA RESULTS
+
+CLI regression suite: 211 PASS, 0 FAIL.
+PHP syntax: 119 files PASS.
+JavaScript syntax: 22 files PASS.
+Project JSON validation: 67 files PASS, 0 failures.
+Resource icon viewer static checks: PASS.
+Dedicated Character Information floating-window static checks: PASS.
+C / I / K / V key-toggle static checks: PASS.
+M map-toggle preservation static check: PASS.
+ESC window snapshot/restore includes Resource Icon Viewer: PASS.
+
+Browser verification remains outstanding for: double-click hit testing, proportional SVG scaling while resizing, saved icon-viewer geometry, Character Information dragging/resizing, C/I/K/V/M toggles, and ESC hide/Resume restoration.

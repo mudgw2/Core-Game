@@ -1,0 +1,31 @@
+CORE 0.1.271 — Content Items drive planetary resource surveying
+
+Problem
+- Planetary Survey offered only resources explicitly duplicated in config/content/mining.json.
+- Adding a Resource item in Content Management (for example Slate) did not automatically make it surveyable or mineable.
+
+Changes
+- Content Items are now the source of truth for surveyable Resource definitions.
+- Existing mining.json resource definitions remain supported as explicit overrides for spawn chance, quantity, QL, eligible world types, and survey-field scales.
+- Any Resource item not already referenced by an explicit mining definition receives deterministic default hand-sampling rules without editing mining.json.
+- Default rules cover solid-surface world types and exclude gas giants.
+- Dynamic definitions use the stable Content Item ID as the resource/deposit ID and inventory reward reference.
+- Survey option labels, descriptions, icons, and Material Category are read from the current Content Item, so Content Management edits are reflected without duplicate metadata.
+- Generated deposit labels/descriptions and category also follow the current Content Item.
+- Existing explicit resource rules and existing character mining/survey records are not migrated or rewritten.
+- No items.json, mining.json, character records, inventory, world records, or runtime storage files are included in this patch.
+
+Default rules for newly added Resource items
+- Acquisition: hand sampling (survey first, then extraction from the discovered field).
+- Spawn chance: 70% per world spawn cycle.
+- Initial units: 20–80.
+- Hidden quality level: 1–100.
+- Eligible worlds: all configured solid-surface world types; never gas giants.
+- Survey fields: deterministic and resource-specific, using the same existing heatmap and extraction pipeline.
+
+QA
+- Automated tests: 264 PASS, 0 FAIL.
+- PHP syntax: PASS.
+- New regression test verifies Slate is automatically available in Survey, retains its Content Item ID, label, icon and Material Category, receives deterministic deposits, and generates its own survey heatmap.
+- Existing mining tests updated to account for the expanded dynamic resource list.
+- Live browser verification: pending.

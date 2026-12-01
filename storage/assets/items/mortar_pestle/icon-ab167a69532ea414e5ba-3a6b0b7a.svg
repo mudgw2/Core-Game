@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <g id="primitive-stone-mortar-pestle-icon">
+    
+    <polygon points="14,54 24,92 48,108 48,74" fill="#3a3835" />
+    <polygon points="48,108 48,74 76,72 74,104" fill="#2d2b29" />
+    <polygon points="74,104 76,72 86,56 82,88" fill="#22201e" />
+    <polygon points="24,92 48,108 36,96" fill="#292725" />
+    <polygon points="48,108 74,104 60,109" fill="#1d1b1a" />
+
+    
+    <polygon points="14,54 26,36 46,30 48,74 24,92" fill="#5e5a55" />
+    <polygon points="46,30 70,30 76,72 48,74" fill="#4b4844" />
+    <polygon points="70,30 86,42 86,56 76,72" fill="#363431" />
+    <polygon points="14,54 24,92 34,82 22,52" fill="#4f4c47" />
+
+    
+    <polygon points="14,54 26,36 34,42 23,56" fill="#7c7770" />
+    <polygon points="26,36 46,30 49,38 34,42" fill="#8b867e" />
+    <polygon points="46,30 70,30 67,38 49,38" fill="#706c65" />
+    <polygon points="70,30 86,42 79,47 67,38" fill="#524f4a" />
+    <polygon points="86,42 86,56 78,56 79,47" fill="#3f3c38" />
+    <polygon points="14,54 23,56 24,62 17,60" fill="#635f59" />
+
+    
+    <polygon points="23,56 34,42 49,38 48,58 32,62" fill="#33302d" />
+    <polygon points="49,38 67,38 79,47 68,58 48,58" fill="#262422" />
+    <polygon points="79,47 78,56 68,58" fill="#1c1a18" />
+    <polygon points="32,62 48,58 68,58 54,68 38,67" fill="#6c6253" />
+    <polygon points="48,58 58,56 54,64 44,63" fill="#857865" />
+    <polygon points="56,60 66,59 62,66 53,65" fill="#524a3e" />
+
+    
+    <polygon points="88,46 98,42 106,48 104,58 92,56" fill="#736e67" />
+    <polygon points="98,42 106,48 102,52 95,47" fill="#8a857d" />
+    <polygon points="92,56 104,58 116,88 102,94 89,70" fill="#5b5752" />
+    <polygon points="104,58 116,88 122,98 112,104 102,94" fill="#3f3c38" />
+    <polygon points="89,70 102,94 96,90 86,74" fill="#47443f" />
+    <polygon points="102,94 122,98 118,108 106,108 100,100" fill="#2b2926" />
+    <polygon points="106,108 118,108 112,111 104,109" fill="#1e1c1a" />
+  </g>
+</svg>

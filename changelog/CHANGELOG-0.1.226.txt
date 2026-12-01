@@ -1,0 +1,16 @@
+CORE 0.1.226 — Mining Heat, Window Management and Inventory Details
+
+- Make the selected saved survey heat-map square authoritative for extraction yield. The requested quantity is scaled by that square's concentration; a 0% square returns zero resources, does not deplete the deposit, does not update inventory/ledger, does not award Mining XP, and does not advance the character revision.
+- Preserve Mining skill's proportional yield bonus after the heat-adjusted base yield is calculated. Mining skill cannot turn a zero-heat square into a positive yield.
+- Make heat-map squares selectable. Each Extract 10 request sends the selected row/column, while the server reads the concentration from the character's latest persisted survey map rather than trusting client-supplied percentages.
+- Preserve the user's open/closed state of the Prototype extraction actions disclosure after each successful or unsuccessful extraction refresh. It closes only when the user closes it or leaves the panel.
+- Remove the broken avatar-generated swimming ripple rings and avatar-centred ripple shader disturbance. Preserve ordinary ocean waves, shore surf, foam, and environmental reflections.
+- Add a reusable drag-and-resize interaction for the right-docked Skills, Mining and Inventory windows. Drag the title bar to move; drag the bottom-right resize grip to change width and height. Save each panel's layout locally per character and restore it when reopened.
+- Improve inventory-cell readability by showing full item labels at a larger size and making each occupied cell selectable.
+- Double-click an occupied inventory cell to show item details. A Details button provides an alternate path. Details use the read-only items catalogue and show category, item ID, quantity, description, characteristics, latest available source record, and an explicit not-yet-defined value.
+- Keep the initial 60-cell inventory presentation. No container, slot expansion, stack-rule, item-value or resource-economy system is introduced.
+- No persistent world baseline, terrain definition or procedural seed is modified.
+
+Known deferred: first-person horizontal mouse panning; physical deposits and proximity mining; equipment/tool requirements and props; shared/global depletion and multiplayer mining; full resource economy, values, containers, refining and crafting balance.
+
+QA: 201 automated tests PASS, 0 FAIL. JavaScript and PHP syntax checks PASS. Browser rendering and Apache/session/CSRF interactions still require user QA.

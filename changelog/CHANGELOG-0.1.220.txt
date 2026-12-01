@@ -1,0 +1,6 @@
+CORE 0.1.220
+- Stabilized first-person camera by locking radius and removing automatic radius-driven mode switching.
+- Increased close-range water wave sampling scale and displacement amplitude to make geometric wave motion visible on the local mesh.
+- Added explicit scene-fog attenuation to the custom water shader.
+- Explicitly enabled fog on imported local-avatar materials.
+- Recalibrated atmosphere fog profiles for kilometre-based scene units and stronger underwater visibility attenuation.

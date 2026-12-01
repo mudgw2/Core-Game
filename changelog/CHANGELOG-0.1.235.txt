@@ -1,0 +1,8 @@
+CORE 0.1.235
+
+Fixed the Universe Workbench selection workflow.
+- Added an explicit Manage button and dedicated Workbench column for each universe.
+- Added a read-only administrative selection endpoint that works for enabled, disabled, locked, and unlocked universes.
+- Kept player Enable/Disable and Lock/Unlock controls separate from Workbench selection.
+- Selecting a universe loads the Workbench context and unlocks Modules & Mechanics, Characters & Travel, and Scanning & Discoveries.
+- Added regression coverage for disabled/locked administrative selection and data preservation.

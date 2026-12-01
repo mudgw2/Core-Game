@@ -704,5 +704,12 @@
         "updated_at": "2026-11-17T20:43:47+00:00"
     },
     "hierarchy_version": 1,
-    "hierarchy_rebuilt_at": "2026-11-17T18:02:30+00:00"
+    "hierarchy_rebuilt_at": "2026-11-17T18:02:30+00:00",
+    "lifecycle": {
+        "enabled": true,
+        "locked": false,
+        "revision": 4,
+        "updated_at": "2026-11-27T05:19:15+00:00",
+        "last_action": "enable"
+    }
 }

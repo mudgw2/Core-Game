@@ -1,0 +1,12 @@
+CORE 0.1.231 QA RESULTS
+
+CLI regression tests: 210 PASS, 0 FAIL.
+PHP syntax: 113 files PASS.
+JavaScript syntax: 13 files PASS.
+Project JSON validation: 31 files PASS.
+Approved resource SVGs: 6 present, native 128x128 viewBox confirmed.
+Mining resource option icon propagation: PASS.
+Inventory and Item Details icon markup: PASS (static regression check).
+Mining resource selector icon markup: PASS (static regression check).
+
+Browser rendering, SVG network requests, drag/drop window behaviour and live Inventory/Mining UI require in-browser QA.

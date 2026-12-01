@@ -1,0 +1,3 @@
+CORE 0.1.227 — Project JSON Validation
+
+Result: 66 project JSON files parsed successfully. Third-party node_modules and vendor directories were excluded.

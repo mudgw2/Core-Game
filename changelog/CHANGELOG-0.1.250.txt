@@ -1,0 +1,33 @@
+CORE 0.1.250 — Dependency management and daily integrity maintenance
+
+Content deletion
+- Replaced the dead-end dependency warning with a dependency popup listing the dependent definition, stable ID, source file, field and lifecycle state.
+- Added Delete Item Only, Delete Item and All Dependencies, and Disable Item Only actions.
+- Delete Item Only removes the item but preserves dependent definitions as disabled records with explicit integrity_issues markers, allowing administrators to inspect and repair them later.
+- Clean delete removes the item and the directly identified dependent definitions, including global content and per-Universe recipes.
+- Disable Item Only retains the item and its definitions but disables the item.
+- Server-side deletion uses a lock, backs up every affected JSON file, and attempts restoration if a multi-file write fails. Character inventory stacks, raw lots, tool instances and equipped-tool references are included; clean deletion removes operational instances while retaining marked historical ledger entries. Disabled definitions and definitions requiring disabled items are withheld from client-facing catalog projections and new gameplay operations.
+- Generic Content Management save continues to reject direct item removal that bypasses the dependency workflow.
+
+Data integrity and maintenance
+- Added read-only DataIntegrityService to inspect JSON readability and known dangling item references across global recipes, discoveries, ship modules, Universe recipes and mining resource mappings.
+- Added MaintenanceService with a non-overlap lock, once-per-day schedule gate, timestamped daily report, latest report and compact append-only maintenance log.
+- Added bin/core-maintenance.php for scheduled CLI invocation and --force manual runs.
+- Added Operations & QA controls for manual integrity scans and latest-report review.
+- Added configurable daily time and timezone in config/app.php.
+- Added docs/DAILY-MAINTENANCE.md with cron setup and safety guidance.
+
+Safety and limitations
+- Initial QA is read-only. No automatic repairs are performed.
+- Clean delete currently removes directly registered dependencies; recursive dependency graph expansion and additional module/player-data audits remain future work.
+- Cron installation is a server administrator step and is not performed by this patch.
+
+Verification
+- CLI test suite: 236 PASS, 0 FAIL.
+- PHP syntax checks: PASS.
+- Admin JavaScript syntax: PASS.
+- Temporary-fixture tests cover all three deletion actions, disabled unresolved-reference validation, backups, integrity reporting and maintenance report persistence.
+- Live Apache/browser QA: not performed.
+
+Install
+Extract the updated-files-only patch into the CORE application root, preserving paths. Keep existing storage/data and player data. The patch does not include or overwrite live game data.

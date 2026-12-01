@@ -1,0 +1,24 @@
+CORE 0.1.250 — Dependency management and daily integrity maintenance
+
+This release replaces the item-deletion dead end with an administrator-controlled dependency workflow and establishes the first read-only data-integrity/daily-maintenance foundation.
+
+Highlights
+- Dependency popup lists exact dependent definitions and storage locations.
+- Delete Item Only preserves dependants as disabled definitions with recorded integrity issues.
+- Delete Item and All Dependencies removes the item and directly registered dependent definitions after explicit confirmation.
+- Disable Item Only retains the item and its references but disables the item.
+- Dependency analysis includes global content, per-Universe recipes, mining mappings, and character inventory/resource lots/tool instances/equipment.
+- Clean deletion removes operational character assets but retains historical inventory ledger entries with a historical-reference marker.
+- Multi-file deletion creates backups and attempts rollback if a write fails.
+- Disabled content and definitions that require disabled items are withheld from client-facing catalog projections and new gameplay operations.
+- Operations & QA now provides manual integrity scans and latest maintenance report review.
+- Daily maintenance CLI runner checks configured time/timezone and executes once per day, with a non-overlap lock and timestamped logs.
+
+Important deployment step
+- Install the server cron trigger using the instructions in docs/DAILY-MAINTENANCE.md. The patch does not install cron automatically.
+- Set maintenance.daily_time and maintenance.timezone in config/app.php before enabling scheduled runs.
+
+Safety notes
+- QA is read-only; it does not automatically repair or delete data.
+- Clean delete currently resolves direct registered dependencies. Recursive dependency graph expansion and broader module/player-data audits are future work.
+- Live Apache/browser verification remains for user QA.

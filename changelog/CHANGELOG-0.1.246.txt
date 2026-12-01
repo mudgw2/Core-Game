@@ -1,0 +1,6 @@
+CORE 0.1.246 — Recipe structured-row persistence hotfix
+
+- Updated UniverseRecipeManagementService to accept the structured recipe editor's inputs array and outputs array.
+- Validates item IDs, positive whole-number quantities, and optional input minimum QL values.
+- Continues accepting legacy input item-quantity maps and legacy single-output objects so existing seeded recipes remain compatible.
+- Persists the structured recipe rows unchanged for future player-side crafting integration.

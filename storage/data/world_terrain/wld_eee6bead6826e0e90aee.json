@@ -1,0 +1,57 @@
+{
+    "id": "wld_eee6bead6826e0e90aee",
+    "universe_id": "uni_61825461bd7155d0c191d01e",
+    "system_id": "sys_7c6a9d2f7d9b50a9",
+    "world_id": "wld_eee6bead6826e0e90aee",
+    "created_at": "2026-11-30T03:56:53+00:00",
+    "terrain": {
+        "schema_version": 1,
+        "world": {
+            "id": "wld_eee6bead6826e0e90aee",
+            "seed": "WLD-AD874924E7A70A2F72F77EDB",
+            "terrain_seed": "c17bb3299c8ee7aec1aa14fcf9005281ee6131355d081e43a652653b10ca44c9",
+            "radius_km": 80
+        },
+        "generator": {
+            "name": "CORE Spherical Fractal Terrain",
+            "version": 2,
+            "model": "spherical_domain_warped_fractal_noise",
+            "parameters": {
+                "hydrographics_fraction": 0.8,
+                "elevation_scale_km": 0.8,
+                "relief_exaggeration": 2.5,
+                "ocean_depth_scale_km": 0.25,
+                "continental_frequency": 1.6,
+                "regional_frequency": 3,
+                "mountain_frequency": 11,
+                "detail_frequency": 24,
+                "domain_warp_strength": 0.22,
+                "mountain_threshold": 0.82,
+                "hill_threshold": 0.58,
+                "spawn_land": null
+            }
+        },
+        "modifications": [],
+        "feature_schema": {
+            "supported_types": [
+                "mountain",
+                "volcano",
+                "meteor_crater",
+                "elevation_stamp"
+            ],
+            "coordinates": "latitude_longitude_degrees",
+            "distance_unit": "kilometers",
+            "height_unit": "kilometers",
+            "fields": {
+                "id": "stable developer-assigned identifier",
+                "type": "one of supported_types",
+                "latitude": "center latitude from -90 to 90",
+                "longitude": "center longitude from -180 to 180",
+                "radius_km": "feature influence radius",
+                "height_km": "positive relief or crater rim height",
+                "depth_km": "optional crater depression depth"
+            }
+        }
+    },
+    "generation_revision": 2
+}

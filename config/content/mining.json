@@ -1,0 +1,252 @@
+{
+  "schema_version": 1,
+  "content_version": "0.1.0",
+  "description": "Data-driven planetary hand-sampling resources with independent resource-specific spherical heat fields and time-based spawn instances.",
+  "max_extraction_per_action": 25,
+  "experience": {
+    "surveying": 20,
+    "geology": 10,
+    "mining": 12
+  },
+  "entries": {
+    "ferric_vein": {
+      "label": "Ferric ore vein",
+      "description": "A broad concentration of iron-rich mineral material.",
+      "resource": "raw_ore",
+      "minimum_units": 55,
+      "maximum_units": 125,
+      "difficulty": 1,
+      "weight": 50,
+      "world_types": [
+        "temperate",
+        "desert",
+        "large_terrestrial",
+        "airless",
+        "exotic",
+        "ocean"
+      ]
+    },
+    "silicate_formation": {
+      "label": "Silicate formation",
+      "description": "An extensive deposit of silicate-bearing mineral material.",
+      "resource": "raw_ore",
+      "minimum_units": 70,
+      "maximum_units": 150,
+      "difficulty": 1,
+      "weight": 35,
+      "world_types": [
+        "temperate",
+        "desert",
+        "large_terrestrial",
+        "airless",
+        "asteroid",
+        "ocean"
+      ]
+    },
+    "rare_crystal_bearing": {
+      "label": "Rare crystal-bearing deposit",
+      "description": "A less common mineral formation containing valuable crystalline ore.",
+      "resource": "rare_ore",
+      "minimum_units": 16,
+      "maximum_units": 42,
+      "difficulty": 3,
+      "weight": 15,
+      "world_types": [
+        "desert",
+        "large_terrestrial",
+        "airless",
+        "exotic",
+        "asteroid"
+      ]
+    },
+    "asteroid_metal": {
+      "label": "Metal-rich asteroid material",
+      "description": "Concentrated metal-bearing material within an exposed asteroid body.",
+      "resource": "raw_ore",
+      "minimum_units": 80,
+      "maximum_units": 180,
+      "difficulty": 1,
+      "weight": 100,
+      "world_types": [
+        "asteroid"
+      ]
+    }
+  },
+  "survey": {
+    "grid_size": 9,
+    "range_meters_by_level": [
+      180,
+      260,
+      370,
+      510,
+      690,
+      920
+    ],
+    "field_feature_scales_km": [
+      24.0,
+      7.0,
+      2.0,
+      0.55
+    ],
+    "repeat_scan_region_degrees": 0.005
+  },
+  "spawn_cycle_days": 14,
+  "resources": {
+    "iron_ore": {
+      "label": "Iron Ore",
+      "description": "Ferrous mineral material suitable for structural metals and common alloy production.",
+      "category": "ferrous_metal",
+      "item_id": "iron_ore",
+      "acquisition_method": "hand_sampling",
+      "minimum_units": 70,
+      "maximum_units": 170,
+      "ql_min": 1,
+      "ql_max": 100,
+      "spawn_chance": 92,
+      "world_types": [
+        "temperate",
+        "desert",
+        "large_terrestrial",
+        "airless",
+        "exotic",
+        "ocean",
+        "asteroid"
+      ],
+      "field_feature_scales_km": [
+        3.8,
+        1.35,
+        0.42,
+        0.105
+      ]
+    },
+    "copper_ore": {
+      "label": "Copper Ore",
+      "description": "Conductive non-ferrous mineral material used in electrical and specialist components.",
+      "category": "non_ferrous_metal",
+      "item_id": "copper_ore",
+      "acquisition_method": "hand_sampling",
+      "minimum_units": 55,
+      "maximum_units": 145,
+      "ql_min": 1,
+      "ql_max": 100,
+      "spawn_chance": 82,
+      "world_types": [
+        "temperate",
+        "desert",
+        "large_terrestrial",
+        "airless",
+        "exotic",
+        "ocean",
+        "asteroid"
+      ],
+      "field_feature_scales_km": [
+        4.2,
+        1.55,
+        0.48,
+        0.12
+      ]
+    },
+    "aluminum_ore": {
+      "label": "Aluminum Ore",
+      "description": "Lightweight non-ferrous mineral material used in structural alloys and manufactured parts.",
+      "category": "non_ferrous_metal",
+      "item_id": "aluminum_ore",
+      "acquisition_method": "hand_sampling",
+      "minimum_units": 60,
+      "maximum_units": 155,
+      "ql_min": 1,
+      "ql_max": 100,
+      "spawn_chance": 76,
+      "world_types": [
+        "temperate",
+        "desert",
+        "large_terrestrial",
+        "airless",
+        "exotic",
+        "asteroid"
+      ],
+      "field_feature_scales_km": [
+        3.5,
+        1.2,
+        0.38,
+        0.095
+      ]
+    },
+    "silicate_ore": {
+      "label": "Silicate Ore",
+      "description": "Silicate-rich geological material used as a base mineral feedstock.",
+      "category": "silicate_ore",
+      "item_id": "silicate_ore",
+      "acquisition_method": "hand_sampling",
+      "minimum_units": 85,
+      "maximum_units": 190,
+      "ql_min": 1,
+      "ql_max": 100,
+      "spawn_chance": 96,
+      "world_types": [
+        "temperate",
+        "desert",
+        "large_terrestrial",
+        "airless",
+        "exotic",
+        "ocean",
+        "asteroid"
+      ],
+      "field_feature_scales_km": [
+        4.6,
+        1.7,
+        0.5,
+        0.13
+      ]
+    },
+    "crystalline_gemstone": {
+      "label": "Crystalline Gemstone",
+      "description": "Crystalline mineral material with specialist optical and high-value manufacturing applications.",
+      "category": "crystalline_gemstone",
+      "item_id": "crystalline_gemstone",
+      "acquisition_method": "hand_sampling",
+      "minimum_units": 12,
+      "maximum_units": 48,
+      "ql_min": 1,
+      "ql_max": 100,
+      "spawn_chance": 34,
+      "world_types": [
+        "desert",
+        "large_terrestrial",
+        "airless",
+        "exotic",
+        "asteroid"
+      ],
+      "field_feature_scales_km": [
+        2.8,
+        0.95,
+        0.3,
+        0.075
+      ]
+    },
+    "radioactive_mineral": {
+      "label": "Radioactive Mineral",
+      "description": "Radioactive mineral feedstock with specialized industrial and energy applications.",
+      "category": "radioactive",
+      "item_id": "radioactive_mineral",
+      "acquisition_method": "hand_sampling",
+      "minimum_units": 14,
+      "maximum_units": 62,
+      "ql_min": 1,
+      "ql_max": 100,
+      "spawn_chance": 22,
+      "world_types": [
+        "airless",
+        "desert",
+        "exotic",
+        "asteroid"
+      ],
+      "field_feature_scales_km": [
+        3.2,
+        1.05,
+        0.34,
+        0.085
+      ]
+    }
+  }
+}

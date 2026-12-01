@@ -1,0 +1,18 @@
+CORE 0.1.242 — Updated files
+
+Extract into the existing CORE 0.1.241 application root, preserving relative paths.
+
+Included files:
+- config/version.php
+- player/world.js
+- player/world.css
+- tests/run.php
+- CORE-DESIGN-PRINCIPLES.md
+- PROJECT_STATE.md
+- changelog/CHANGELOG-0.1.242.txt
+- release/RELEASE-NOTES-0.1.242.md
+- install/INSTALL-0.1.242.txt
+- qa/QA-RESULTS-0.1.242.txt
+- update/UPDATE-MANIFEST-0.1.242.txt
+
+No storage/, universe, character, account, geography, terrain, or GLB asset files are included. The Mineral Scanner GLB remains the shared asset installed in 0.1.241. No database or character-data migration is required. Back up the application before installing.

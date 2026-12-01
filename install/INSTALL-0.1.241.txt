@@ -1,0 +1,9 @@
+CORE 0.1.241 installation
+
+Extract this updated-files-only archive into the existing CORE project root (for example /var/www/html/core-game/), preserving directory structure and allowing overwrites.
+
+The patch includes the Mineral Scanner GLB at assets/models/tools/mineral_scanner_tool.glb. Do not remove this shared asset.
+
+After extraction, hard-refresh the browser (Ctrl+F5). Open the Mining window. The Mineral Scanner should appear in Inventory and in the Mining equipment control, initially unequipped. Test hand surveying, equip the scanner, survey again, then unequip and repeat.
+
+No database migration is required; character JSON records are migrated safely on first Mining status load. Back up the project before applying the patch.

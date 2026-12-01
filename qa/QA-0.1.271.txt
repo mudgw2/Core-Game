@@ -1,0 +1,24 @@
+CORE 0.1.271 QA REPORT
+
+Automated test suite
+- PASS: 264
+- FAIL: 0
+
+PHP syntax
+- PASS: all PHP files under app/, config/, and tests/ passed php -l.
+
+Regression coverage
+- PASS: a Resource Content Item not duplicated in mining.json is automatically assigned default mining rules.
+- PASS: Slate appears in resourcesForWorld() on an eligible solid-surface world.
+- PASS: the survey option retains the stable Content Item ID.
+- PASS: the survey option reads its display name, SVG icon, and Material Category from Content Items.
+- PASS: deterministic Slate deposit generation references the Slate Content Item ID.
+- PASS: Slate generates an independent survey heatmap.
+- PASS: gas giants are excluded from default hand-sampling eligibility.
+- PASS: existing mining, survey, extraction, quality, depletion, and inventory tests.
+
+Data safety
+- No mutable JSON catalogs or runtime/player data are included in the patch.
+- Existing explicit mining.json definitions remain unchanged and continue to override defaults.
+- No live browser or production Apache test was performed.
+- PASS: end-to-end Slate status, survey persistence, extraction, and inventory reward through MiningService.

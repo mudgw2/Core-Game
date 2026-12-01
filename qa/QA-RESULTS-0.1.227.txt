@@ -1,0 +1,10 @@
+CORE 0.1.227 — Automated QA Summary
+
+CLI regression suite: 205 PASS, 0 FAIL (php tests/run.php)
+Browser/API QA suite: 168 PASS, 0 FAIL (api/qa.php run in local CLI QA mode)
+PHP syntax: 118 project PHP files PASS
+JavaScript syntax: 13 player JavaScript files PASS
+Project JSON: 66 files PASS
+Archive integrity: verified after package creation
+
+Important: These are automated/static checks. Babylon.js shader/rendering behavior, actual browser UI interactions, API calls through the user's Apache session/CSRF context, and in-game visual behavior have not been browser-tested by the assistant. User QA is still required.

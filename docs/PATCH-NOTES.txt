@@ -1,0 +1,9 @@
+CORE 0.1.238 — Updated-files-only patch
+
+Purpose: Fix the Characters Workbench showing “No universe selected” after an administrator has selected a universe with Manage.
+
+Root cause: assets/admin.js declared async function refreshCharacters() twice. The later legacy all-universe registry declaration shadowed the earlier managed-universe loader. applySelectedUniverse() therefore called the wrong function, and the visible Refresh button also had a duplicate legacy handler.
+
+Fix: Keep one refreshCharacters() declaration, which uses api/admin-characters.php?universe_id=... and explicitly requires currentUniverseId. Remove the conflicting global registry loader and rebind the hidden legacy refresh control to the scoped loader.
+
+Install by extracting into the active /var/www/html/core-game directory, preserving paths and allowing overwrites. This patch updates the release version to 0.1.238.

@@ -1,0 +1,36 @@
+CORE 0.1.265 — In-game Crafting Window
+
+Gameplay UI
+- Added a movable/resizable floating Crafting window using CORE's shared gameplay-window manager, per-character window-layout persistence, z-ordering, close controls, and ESC/Game Menu restoration.
+- Bound Crafting to R. K remains assigned to Skills; the Crafting shortcut is listed in Game Menu → Keybindings, and Crafting is also available from the Game Menu.
+- Added a recipe dropdown backed by the selected character's active Universe recipe catalogue. By default, recipes above the character's saved skill levels are hidden. Show All Skills is unchecked by default and reveals unqualified recipes with their missing skill levels.
+- Recipe input slots display ghost item icons, required quantities and labels. Players can drag inventory stacks into a slot; category inputs can be satisfied by multiple stacks/items from the matching Material Category.
+- Required tools are shown separately and validated against the character's reusable tool instances. Tools are not consumed as ingredients.
+- Added the large circular Craft Item control, an elapsed/remaining timer, and a progress ring. Decorative arrows connect the input area to the central action and the action to the output area.
+- The expected output appears as a ghost icon and label. Completed output becomes a draggable item; dropping it on the Inventory window or choosing Move to Inventory (button or right-click context action) collects it.
+
+Server-side crafting
+- Added persistent, character-bound crafting jobs stored in inventory.crafting_jobs. Closing the window or leaving the page does not cancel a job; completion is calculated from persisted start/completion timestamps.
+- Recipe skill requirements, required tools, input item/category matching, source stack identity, quantities, character lifecycle, universe lifecycle, and expected character revision are validated server-side.
+- Ingredients are consumed atomically when the job starts. Resource lots and untracked resource totals are handled separately while keeping inventory.resources aggregate counts consistent. Generic item stacks and consumable tool instances are also supported as inputs.
+- Output is held by the crafting job until explicitly collected. Collection moves it into the appropriate character inventory collection (resources/resource lots, tools, or generic items), increments the character revision, and records ledger entries.
+- Collection is idempotent: a collected job cannot create a second copy. One running or completed-uncollected job is allowed per character at a time so an output cannot be overwritten.
+- Recipe time fields are interpreted as elapsed seconds (365 days/year and 30 days/month). A recipe with no configured duration completes immediately.
+- Added direct PHP wrappers and authenticated character-scoped API routes for recipe catalogue, job status, job start, and output collection. Mutations require the existing CSRF protection for signed-in accounts.
+
+Data integrity
+- Dependency analysis now detects generic inventory item instances and uncollected crafting outputs.
+- Normal item deletion is blocked while an uncollected crafting job still produces that item. The output must be collected first.
+- Clean dependency deletion removes generic item instances. Missing-item sanitation also removes generic item instances and marks affected uncollected jobs failed rather than leaving dangling output references.
+- Data integrity scan reports orphaned generic inventory items and missing uncollected crafting outputs.
+
+Data safety
+- No mutable item catalogue, recipe catalogue, character record, Universe record, or player storage data is included in this update package.
+- No live content definitions are added or overwritten. Crafting reads the existing per-Universe recipe records and the existing item/material-category catalogues.
+
+QA
+- Canonical CLI suite: 254 PASS, 0 FAIL.
+- Includes tests for skill filtering, Show All Skills, material-category multi-stack input, resource-lot and untracked-resource consumption, required-skill enforcement, required-tool checks, persistent timed jobs, completion after reload, output collection, duplicate-collection rejection, pending-output deletion protection, and integrity cleanup.
+- PHP syntax checks: PASS.
+- `node --check player/world.js`: PASS.
+- Live Apache/browser QA has not been performed by this patch. Please verify the R shortcut, window layout, inventory drag/drop, right-click output action, and the five-minute Stone Mortar & Pestle recipe in the browser.

@@ -1,0 +1,7 @@
+CORE 0.1.223 Hotfix 1
+
+Fixes a runtime ReferenceError in the first-person camera pitch calculation.
+Replaces the undefined clamp() call with equivalent Math.max/Math.min bounds.
+
+Installation: extract this archive into the existing core-game directory and allow overwrite.
+Files: player/world.js

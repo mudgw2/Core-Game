@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  
+  <g id="granite-stone">
+    
+    <polygon points="56,14 86,20 68,48 34,38" fill="#c7b8b3" />
+    <polygon points="86,20 108,38 88,54 68,48" fill="#b3a39e" />
+    <polygon points="34,38 68,48 52,68 18,56" fill="#baaba5" />
+
+    
+    <polygon points="68,48 88,54 76,80 52,68" fill="#968784" />
+    <polygon points="88,54 108,38 113,70 76,80" fill="#786b6a" />
+    <polygon points="18,56 52,68 42,92 14,80" fill="#9e8e8a" />
+
+    
+    <polygon points="52,68 76,80 62,109 42,92" fill="#635757" />
+    <polygon points="76,80 113,70 96,99 62,109" fill="#4d4344" />
+    <polygon points="14,80 42,92 62,109 30,104" fill="#6e6161" />
+
+    
+    <polygon points="44,24 52,22 49,30 41,28" fill="#ded8d5" />
+    <polygon points="68,24 77,26 73,34 65,31" fill="#4f494b" />
+    <polygon points="28,46 37,48 33,55 24,52" fill="#b88d84" />
+    <polygon points="58,52 66,55 61,62 54,59" fill="#474042" />
+    <polygon points="92,45 100,42 98,50 90,51" fill="#d4cdca" />
+    <polygon points="26,68 35,71 31,79 22,76" fill="#a87d75" />
+    <polygon points="82,62 90,60 87,69 79,68" fill="#3f383a" />
+    <polygon points="58,78 66,82 61,90 54,86" fill="#cfc8c5" />
+  </g>
+</svg>

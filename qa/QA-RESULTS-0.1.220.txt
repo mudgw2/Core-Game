@@ -1,0 +1,7 @@
+CORE 0.1.220 QA RESULTS
+
+Automated PHP test suite: 187 PASS, 0 FAIL.
+PHP syntax: config/version.php PASS; tests/run.php PASS.
+JavaScript syntax: player/world.js PASS; player/planetary-environment.js PASS; player/astronomical-environment.js PASS.
+
+Not tested in this environment: Babylon/WebGL shader compilation, actual browser rendering, first-person input feel, water displacement visibility, underwater haze appearance, frame rate. These require user browser QA.

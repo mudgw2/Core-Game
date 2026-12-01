@@ -13,6 +13,11 @@ return [
     'qa' => [
         'enabled' => true, // Development-only browser QA endpoint; disable before public deployment.
     ],
+    'maintenance' => [
+        'enabled' => true,
+        'daily_time' => '03:00', // 24-hour server-local time.
+        'timezone' => 'UTC',
+    ],
     'logging' => [
         'path' => dirname(__DIR__) . '/storage/logs/core.log',
     ],

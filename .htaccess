@@ -5,5 +5,23 @@ DirectoryIndex index.php
 # Legacy direct /api/*.php endpoints remain direct PHP scripts.
 <IfModule mod_rewrite.c>
     RewriteEngine On
-    RewriteRule ^api/(universe/(share|visit|leave)|multiplayer/token)/?$ public/index.php [QSA,L]
+    RewriteRule ^api/admin/world-generation/?$ public/index.php [QSA,L]
+    RewriteRule ^api/(universe/(share|visit|leave|modules(?:/(preview|apply))?)|multiplayer/token)/?$ public/index.php [QSA,L]
+</IfModule>
+# GLB uploads up to 100 MiB. The multipart request allowance is larger to
+# accommodate form-data overhead. Debian's mod_php commonly identifies itself
+# as php_module; mod_php.c is retained for alternate Apache module builds.
+<IfModule php_module>
+    php_value upload_max_filesize 110M
+    php_value post_max_size 115M
+    php_value memory_limit 512M
+    php_value max_execution_time 180
+    php_value max_input_time 180
+</IfModule>
+<IfModule mod_php.c>
+    php_value upload_max_filesize 110M
+    php_value post_max_size 115M
+    php_value memory_limit 512M
+    php_value max_execution_time 180
+    php_value max_input_time 180
 </IfModule>

@@ -1,0 +1,10 @@
+CORE 0.1.256 — PHP CLI discovery for Workbench syntax QA
+
+- Corrected the PHP syntax QA runner to resolve an executable PHP CLI binary explicitly rather than assuming PHP_BINARY is the CLI executable.
+- This handles Apache mod_php environments where PHP_BINARY may identify the web-server executable or otherwise be unsuitable for command-line linting.
+- Candidate discovery checks an optional CORE_PHP_CLI override, a CLI-shaped PHP_BINARY, PHP_BINDIR/php, and PHP executables on PATH. Each candidate is verified by running a PHP_SAPI probe and accepting only the CLI SAPI.
+- If no usable CLI binary is found, QA now reports one clear actionable error instead of attempting an invalid per-file shell command.
+- The existing explicit PHP source-root boundary remains in place; the separate Node.js multiplayer service is not scanned.
+- No gameplay code, live content catalogues, player data, Universe data, or storage assets were changed.
+
+Validation: canonical CLI suite 241 PASS / 0 FAIL; the same suite also passes when `CORE_PHP_CLI` is deliberately pointed at an invalid executable, confirming fallback discovery. Simulated POST to `api/qa.php` returns valid JSON with 241 PASS / 0 FAIL. Changed PHP files pass `php -l`. Live Apache/browser QA remains pending.

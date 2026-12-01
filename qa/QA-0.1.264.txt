@@ -1,0 +1,31 @@
+CORE 0.1.264 QA REPORT
+
+Automated validation against the supplied 0.1.263 source snapshot plus this patch
+- Full PHP test suite: PASS — 251 passed, 0 failed.
+- New inventory transaction test: PASS — grant Stone Mortar & Pestle, verify
+  stable item ID and universal metadata, preserve starter tool/resources/prior
+  ledger/exploration state, remove only the granted tool, verify revision changes,
+  reject stale revision, and reject cross-universe access.
+- New Workbench UI/API contract test: PASS — inventory view, item selector, quantity, grant/remove controls, and direct API wrapper.
+- New GLB configuration/error-path regression test: PASS — 100 MiB application
+  limit, PHP multipart settings, post_max_size rejection handling, and browser
+  non-JSON/HTTP error handling.
+- JavaScript syntax: PASS — node --check assets/admin.js.
+- PHP syntax: PASS — all changed PHP files.
+- No live server, browser, or HTTP GLB upload was available in this workspace.
+
+Deployment checks still required
+1. Install the updated files-only patch.
+2. Open Characters in the managed universe, select the test character, choose
+   Stone Mortar & Pestle, quantity 1, and click Grant item. Confirm it appears
+   under Tools and the revision/ledger update is shown. Reload the page and verify
+   the tool remains present.
+3. In Content Management, upload the user's 70.3 MiB self-contained GLB to an item.
+   Confirm the model is attached and survives a page reload.
+4. If Apache returns HTTP 500 after the .htaccess change, the host may disallow
+   PHP overrides in .htaccess; remove/relocate those PHP directives into the
+   active Apache PHP configuration and re-test. Also check Apache LimitRequestBody
+   if a large request is rejected before PHP receives it.
+
+The automated test result is source-level/local QA only; it does not claim the
+live Apache/browser checks have passed.

@@ -1,0 +1,6 @@
+CORE 0.1.241
+- Add Mineral Scanner GLB as shared tool asset and starter inventory item.
+- Add survey equipment slot and equip/unequip API.
+- Hand survey now uses 2×2 / 60 m, reduced Surveying and Geology XP, and one-unit extraction cap.
+- Scanner survey uses 9×9 / skill-scaled range and configured XP; temporary 1.2 yield multiplier is marked provisional.
+- Show reusable tools in inventory.

@@ -1,0 +1,6 @@
+CORE 0.1.221 verification
+
+JavaScript syntax checks: PASS (world.js, planetary-environment.js, astronomical-environment.js)
+PHP syntax check: pending
+Automated CORE suite: not executed in this build environment.
+Babylon shader compilation and in-browser visual/performance QA: NOT TESTED.

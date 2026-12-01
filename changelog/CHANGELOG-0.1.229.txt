@@ -1,0 +1,19 @@
+CORE 0.1.229 — Raw-resource sample analysis and QL discovery
+
+Added:
+- Protected POST /api/mining/analyze endpoint with character ownership/security policy, expected-revision checks, lifecycle guard, and raw-lot validation.
+- Analyze Sample action in the independent Inventory Item Details window.
+- Owner-facing disclosure of spawn Quality Level (QL) and stored material characteristics after successful analysis.
+- Spawn-wide discovery across the owner's existing lots and automatic discovered status for future lots from an analyzed spawn.
+- Idempotent repeat analysis; already-known QL does not create another revision.
+
+Preserved:
+- Heat/concentration determines extraction quantity; QL does not modify yield.
+- 0% survey concentration yields zero and does not mutate inventory or deposit depletion.
+- Separate resource lots and their provenance.
+- Hidden QL remains redacted until explicit analysis.
+- Existing movable/resizable UI, Item Details window, resource heat maps, and 14-day provisional spawn cycle.
+
+Prototype limitations:
+- Field assay currently requires no analyzer item and awards no XP.
+- Tool tiers, Geology-based assay precision, crafting XP, refining/manufacturing, and final-product quality propagation are not implemented.

@@ -80,7 +80,7 @@
         ]
     },
     "created_at": "2026-10-24T05:34:16+00:00",
-    "revision": 50,
+    "revision": 54,
     "scans": {
         "systems": {
             "sys_3a9a93b845899e87": {
@@ -93,7 +93,7 @@
                         "id": "dsc_33fb1eb7a3d625178418",
                         "type": "spatial_anomaly",
                         "label": "Spatial anomaly",
-                        "description": "A localized distortion in the system\u2019s background telemetry.",
+                        "description": "A localized distortion in the system’s background telemetry.",
                         "system_id": "sys_3a9a93b845899e87",
                         "system_name": "System 01",
                         "classification": "binary"
@@ -241,12 +241,7 @@
         "updated_at": "2026-10-24T06:05:26+00:00"
     },
     "inventory": {
-        "resources": {
-            "rare_ore": 2,
-            "salvage_parts": 3,
-            "intel_fragments": 2,
-            "raw_ore": 3
-        },
+        "resources": [],
         "ledger": [
             {
                 "id": "inv_561f8ebc01a045c3b925",
@@ -255,7 +250,8 @@
                 "label": "Rare ore",
                 "quantity": 2,
                 "system_id": "sys_4e73e6f3d1201a58",
-                "recorded_at": "2026-10-24T06:04:44+00:00"
+                "recorded_at": "2026-10-24T06:04:44+00:00",
+                "historical_item_reference": true
             },
             {
                 "id": "inv_6449068d5c4ed369bad1",
@@ -264,7 +260,8 @@
                 "label": "Salvage parts",
                 "quantity": 1,
                 "system_id": "sys_4e73e6f3d1201a58",
-                "recorded_at": "2026-10-24T06:04:48+00:00"
+                "recorded_at": "2026-10-24T06:04:48+00:00",
+                "historical_item_reference": true
             },
             {
                 "id": "inv_a78988b1519b63219bd0",
@@ -273,7 +270,8 @@
                 "label": "Intel fragments",
                 "quantity": 1,
                 "system_id": "sys_4e73e6f3d1201a58",
-                "recorded_at": "2026-10-24T06:04:49+00:00"
+                "recorded_at": "2026-10-24T06:04:49+00:00",
+                "historical_item_reference": true
             },
             {
                 "id": "inv_cc6a782902bc1c30c83c",
@@ -282,7 +280,8 @@
                 "label": "Intel fragments",
                 "quantity": 1,
                 "system_id": "sys_edf93ac2c6062a69",
-                "recorded_at": "2026-10-24T06:05:34+00:00"
+                "recorded_at": "2026-10-24T06:05:34+00:00",
+                "historical_item_reference": true
             },
             {
                 "id": "inv_6669c9a43fad52f01aac",
@@ -291,7 +290,8 @@
                 "label": "Raw ore",
                 "quantity": 3,
                 "system_id": "sys_edf93ac2c6062a69",
-                "recorded_at": "2026-10-24T06:05:35+00:00"
+                "recorded_at": "2026-10-24T06:05:35+00:00",
+                "historical_item_reference": true
             },
             {
                 "id": "inv_a096e9d4b395a79b8d62",
@@ -300,14 +300,18 @@
                 "label": "Salvage parts",
                 "quantity": 2,
                 "system_id": "sys_edf93ac2c6062a69",
-                "recorded_at": "2026-10-24T06:05:37+00:00"
+                "recorded_at": "2026-10-24T06:05:37+00:00",
+                "historical_item_reference": true
             }
-        ]
+        ],
+        "resource_lots": [],
+        "tools": []
     },
     "lifecycle": {
         "enabled": false,
         "locked": false,
         "updated_at": "2026-10-27T06:10:58+00:00",
         "last_action": "disable"
-    }
+    },
+    "updated_at": "2026-11-28T23:01:09+00:00"
 }

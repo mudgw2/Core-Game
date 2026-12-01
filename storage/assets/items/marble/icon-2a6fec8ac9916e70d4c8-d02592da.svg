@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  
+  <g id="marble">
+    
+    <polygon points="56,14 86,20 68,48 34,38" fill="#eceae4" />
+    <polygon points="86,20 108,38 88,54 68,48" fill="#dad7d0" />
+    <polygon points="34,38 68,48 52,68 18,56" fill="#e3e0d9" />
+
+    
+    <polygon points="68,48 88,54 76,80 52,68" fill="#c4c0b8" />
+    <polygon points="88,54 108,38 113,70 76,80" fill="#a5a199" />
+    <polygon points="18,56 52,68 42,92 14,80" fill="#cfcbc3" />
+
+    
+    <polygon points="52,68 76,80 62,109 42,92" fill="#8e8a82" />
+    <polygon points="76,80 113,70 96,99 62,109" fill="#737069" />
+    <polygon points="14,80 42,92 62,109 30,104" fill="#99958d" />
+
+    
+    <polygon points="44,24 53,23 50,31 42,29" fill="#f5f4f0" />
+    <polygon points="69,25 78,27 74,35 66,32" fill="#9f9b93" />
+    <polygon points="27,46 37,49 33,56 24,53" fill="#a8a49c" />
+    <polygon points="58,52 66,55 61,63 54,59" fill="#928e86" />
+    <polygon points="92,45 100,42 98,50 90,51" fill="#e6e4de" />
+    <polygon points="26,68 35,71 31,79 22,76" fill="#8a867e" />
+    <polygon points="82,62 90,60 87,69 79,68" fill="#69665f" />
+    <polygon points="58,78 66,82 61,90 54,86" fill="#b3afa7" />
+  </g>
+</svg>

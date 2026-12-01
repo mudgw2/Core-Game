@@ -1,0 +1,19 @@
+CORE 0.1.257 — Material Categories and Crafting Authoring
+
+- Added a revision-checked Material Categories manager to Content Management.
+- Added the initial Stone material category and Granite, Limestone, Marble, Sandstone, and Slate resource items, all assigned to Stone.
+- Added Silicate Powder and a Primitive Reduction Furnace item; renamed the existing Mortar Pestle display name to Stone Mortar & Pestle while preserving its stable ID.
+- Added an optional Material Category assignment to item definitions.
+- Added material-category ingredient choices to universe crafting recipe inputs, allowing recipes to request any item assigned to a category.
+- Added Workbench starter recipes: two items from Stone -> Stone Mortar & Pestle; Silicate Ore -> Silicate Powder using Stone Mortar & Pestle.
+- Existing universe recipe records receive missing starter recipes on load without overwriting recipes already authored in that universe.
+- Required Tools choices now include only enabled Content Management items classified as Tool; server validation enforces the same rule.
+- Reworded recipe item-reference validation so the plain-English explanation comes first and the technical detail follows.
+- Existing Item Categories remain unchanged; Material Categories are a separate grouping.
+- The existing live global recipe catalogue remains separate from Workbench starter templates.
+
+Important limitation: material-category recipe consumption and required-tool enforcement are not yet implemented in the live character crafting runtime. The new category inputs and required-tool definitions are currently available in the per-universe Workbench recipe authoring workflow only.
+
+Validation copy uses a plain-English action first, followed by a stable technical diagnostic code and field path.
+
+Local validation: 243 PASS / 0 FAIL. Changed JavaScript and PHP syntax checks passed. Live Apache/browser QA has not yet been performed.

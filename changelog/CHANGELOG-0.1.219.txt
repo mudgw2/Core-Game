@@ -1,0 +1,12 @@
+CORE 0.1.219 — Water transparency, reflections, underwater optics, and first-person alignment
+
+- First-person camera now aligns behind the avatar's current heading when entering first-person mode.
+- Close-range and distant water surfaces use alpha blending; close-range water becomes more transparent when viewed underwater.
+- Close-range waves have stronger vertex displacement and a narrower coastal foam band.
+- The close-range water shader samples the existing astronomical star texture for night reflections and receives actual positions of up to four visible moons for moon-aligned specular highlights.
+- Camera submersion now activates blue-green underwater fog, distance attenuation, and underwater ambient lighting.
+- UWP atmosphere scattering/horizon response is strengthened and atmospheric fog is scaled for gameplay distances; vacuum worlds remain clear.
+
+Not included: shoreline topology repair, wet-sand geometry, full underwater caustics/light shafts, or large-scale terrain geology. These remain open tasks. Persistent world and terrain data are unchanged.
+
+QA: 187 automated tests passed, 0 failed. JavaScript and PHP syntax checks passed. Browser/WebGL rendering and performance require user verification.

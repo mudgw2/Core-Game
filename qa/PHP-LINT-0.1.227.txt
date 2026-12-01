@@ -1,0 +1,3 @@
+CORE 0.1.227 — PHP Syntax Verification
+
+Result: 118 project PHP files checked; all passed `php -l`.

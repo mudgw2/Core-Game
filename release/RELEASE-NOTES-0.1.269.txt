@@ -1,0 +1,10 @@
+CORE 0.1.269
+
+Planetary movement, grounding, and relief correction.
+
+- Fixed server-authoritative spawn initialization for both PHP-granted players and explicitly authorized development sessions. Development test clients no longer remain at the room origin and snap there on the first movement update.
+- Retained finite coordinate bounds, verified room authentication, one-time initial positioning, and server-simulated directional movement.
+- Centralized the 0.025 km rendered-surface support offset and applied it consistently to initial spawn, local movement, multiplayer coordinate projection, and altitude clearance. This removes the 25 m discrepancy between the rendered terrain patch and character placement.
+- Replaced abrupt plains/hills/mountains elevation class switches with smooth elevation blending.
+- Bounded generated terrain relief to 8 km after a reduced exaggeration range, preventing old generator parameters from producing extreme vertical formations. Authored terrain modifications remain applied separately and are not discarded.
+- No world, character, inventory, item catalog, or runtime JSON data is modified by this patch.

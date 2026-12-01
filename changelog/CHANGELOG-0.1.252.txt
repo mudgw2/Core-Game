@@ -1,0 +1,11 @@
+CORE 0.1.252 — Item SVG and GLB assets
+
+- Added separate optional SVG icon and GLB model attachments to the structured Content Management item editor.
+- Assets are associated with stable item IDs and persisted as `icon_asset` and `model_asset` references in the item definition. Items may have either, both, or neither asset.
+- Added upload, removal, and read endpoints. Asset files are stored outside the web root in `storage/assets/items/` and are served only through the controlled asset endpoint.
+- SVG uploads remain native SVG. A conservative element/attribute allow-list rejects scripts, event handlers, text, embedded raster images, entities, external references, and unsupported markup. SVG responses use nosniff and a restrictive content security policy.
+- GLB uploads must have a valid GLB v2 header, declared length, JSON chunk, glTF 2.0 asset declaration and self-contained resources. External buffer/image URIs are rejected. Original GLB bytes are preserved.
+- Uploads are size-limited (SVG 1 MB; GLB 25 MB), stored under generated filenames, and attached through the revision-checked Content Management save service. Replaced assets are cleaned up after the new reference is saved.
+- The editor provides SVG preview, GLB attachment status, replace and remove controls. Asset upload/removal is disabled for unsaved new items; save the item first.
+- Automated QA covers valid SVG and GLB preservation, prohibited SVG content, external GLB resource rejection, and route/editor wiring.
+- Live Apache/browser QA not performed. Verify PHP upload limits permit the configured GLB maximum (25 MB) before production use.

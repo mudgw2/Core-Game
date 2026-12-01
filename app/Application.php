@@ -16,6 +16,9 @@ use Core\Modules\Core\CoreRuntimeModule;
 use Core\Modules\Core\CoreContentModule;
 use Core\Modules\Core\CoreDataManagementModule;
 use Core\Modules\Characters\CharacterModule;
+use Core\Modules\Skills\SkillsModule;
+use Core\Modules\Mining\MiningModule;
+use Core\Modules\Mining\MiningService;
 use Core\Modules\Universe\UniverseModule;
 use Throwable;
 
@@ -71,6 +74,8 @@ final class Application
         $this->registerModule(new CoreRuntimeModule($config));
         $this->registerModule(new UniverseModule());
         $this->registerModule(new CharacterModule());
+        $this->registerModule(new SkillsModule());
+        $this->registerModule(new MiningModule());
         $this->registerModule(new CoreDataManagementModule());
         $this->registerModule(new CoreContentModule());
         $order = $this->bootModules();
@@ -83,23 +88,166 @@ final class Application
         $this->bootDefaultModules();
         $config = $this->services->get('core.config');
 
+        // Apply bundled item additions as a guarded merge. Never ship or copy a full
+        // items.json snapshot over the live, administrator-managed catalog.
+        try {
+            $itemMigration = new \Core\Modules\ItemCatalogMigrationService(
+                CORE_ROOT . '/config/content',
+                CORE_ROOT . '/config/content/migrations/0.1.258-items.json',
+                CORE_ROOT . '/storage/backups/content'
+            );
+            $migrationResult = $itemMigration->apply();
+            if ($migrationResult['changed'] ?? false) {
+                Logger::info('Additive item catalog migration applied', $migrationResult);
+            }
+        } catch (Throwable $migrationError) {
+            Logger::error('Additive item catalog migration did not complete', ['message' => $migrationError->getMessage()]);
+        }
+
         $storage = $this->services->get('core.storage');
         $this->router->setBeforeDispatch(static fn(Request $request): ?Response => \Core\Http\PlayerApiSecurity::guard($request, $storage, $config));
         $universeService = $this->services->get('universe.service');
+        $universeListingService = $this->services->get('universe.listing');
+        $universeWorkbenchSelectionService = $this->services->get('universe.workbench_selection');
         $universeLifecycleService = $this->services->get('universe.lifecycle');
         $characterService = $this->services->get('character.service');
+        $characterAdministrationService = $this->services->get('character.admin');
+        $skillService = $this->services->get('character.skills');
+        $miningService = $this->services->get('mining.service');
+        $moduleManagementService = $this->services->get('core.module_management');
         $travelService = $this->services->get('character.travel');
         $scanService = $this->services->get('character.scan');
         $discoveryService = $this->services->get('character.discovery');
         $craftingService = $this->services->get('character.crafting');
+        $craftingWindowService = new \Core\Modules\Characters\CharacterCraftingWindowService($storage, CORE_ROOT . '/storage/data/universe-recipes', CORE_ROOT . '/config/content/workbench-recipes.json');
         $fittingService = $this->services->get('character.fitting');
         $lifecycleService = $this->services->get('character.lifecycle');
         $routeService = $this->services->get('navigation.routes');
         $dataManagementService = $this->services->get('data.management');
         $backupService = $this->services->get('universe.backups');
         $universeDeletionService = $this->services->get('universe.deletion');
+        $universeRecipeManager = new \Core\Modules\UniverseRecipeManagementService(CORE_ROOT . '/storage/data/universe-recipes', CORE_ROOT . '/config/content/workbench-recipes.json');
 
         $sharedUniverseService = new \Core\Modules\Universe\SharedUniverseService($storage);
+        $this->router->get('/api/universes', static function (Request $request) use ($universeListingService, $config): Response {
+            if (!self::developmentRequestAllowed($config)) return Response::json(['ok' => false, 'error' => ['code' => 'universe_listing_disabled', 'message' => 'Universe administration is available only from the local/private development Workbench.']], 403);
+            $rawPage = $request->query('page', '1');
+            $page = filter_var($rawPage, FILTER_VALIDATE_INT);
+            if ($page === false || $page < 1) return Response::json(['ok' => false, 'error' => ['code' => 'invalid_page', 'message' => 'Page must be a positive integer.']], 400);
+            $search = $request->query('q', '');
+            $filter = $request->query('filter', 'all');
+            if (!is_string($search) || !is_string($filter)) return Response::json(['ok' => false, 'error' => ['code' => 'invalid_universe_query', 'message' => 'Search and filter values must be strings.']], 400);
+            try { return Response::json(['ok' => true] + $universeListingService->page($page, $search, $filter)); }
+            catch (Throwable $e) {
+                $message = $e->getMessage();
+                if (str_contains($message, 'limited to') || str_contains($message, 'filter must') || str_contains($message, 'Page must')) return Response::json(['ok' => false, 'error' => ['code' => 'invalid_universe_query', 'message' => $message]], 400);
+                Logger::error('Universe Workbench listing failed', ['exception' => $e::class, 'message' => $message]);
+                return Response::json(['ok' => false, 'error' => ['code' => 'universe_listing_failed', 'message' => 'Universe listing could not be loaded. Check CORE logs.']], 500);
+            }
+        });
+        $this->router->get('/api/universe/manage', static function (Request $request) use ($universeWorkbenchSelectionService, $config): Response {
+            if (!self::developmentRequestAllowed($config)) {
+                return Response::json(['ok' => false, 'error' => ['code' => 'workbench_universe_selection_disabled', 'message' => 'Universe administration is available only from the local/private development Workbench.']], 403);
+            }
+            $universeId = $request->query('universe_id', '');
+            if (!is_string($universeId) || trim($universeId) === '') {
+                return Response::json(['ok' => false, 'error' => ['code' => 'missing_universe_id', 'message' => 'Provide a universe_id to manage.']], 400);
+            }
+            try {
+                $universe = $universeWorkbenchSelectionService->get($universeId);
+                $lifecycle = is_array($universe['lifecycle'] ?? null) ? $universe['lifecycle'] : [];
+                return Response::json([
+                    'ok' => true,
+                    'universe' => $universe,
+                    'administrative_selection' => true,
+                    'player_access' => [
+                        'enabled' => ($lifecycle['enabled'] ?? true) !== false,
+                        'locked' => ($lifecycle['locked'] ?? false) === true,
+                    ],
+                    'data_changed' => false,
+                ]);
+            } catch (Throwable $e) {
+                $message = $e->getMessage();
+                $status = str_contains($message, 'does not exist') ? 404 : 400;
+                return Response::json(['ok' => false, 'error' => ['code' => 'workbench_universe_selection_failed', 'message' => $message]], $status);
+            }
+        });
+        $this->router->get('/api/universe', static function (Request $request) use ($storage, $universeService, $config): Response {
+            if (!self::developmentRequestAllowed($config)) return Response::json(['ok' => false, 'error' => ['code' => 'universe_read_disabled', 'message' => 'Workbench universe selection is available only from the local/private development network.']], 403);
+            $universeId = $request->query('universe_id', '');
+            if (!is_string($universeId) || trim($universeId) === '') return Response::json(['ok' => false, 'error' => ['code' => 'missing_universe_id', 'message' => 'Provide a universe_id.']], 400);
+            try {
+                $record = $storage->read('universes', trim($universeId));
+                if (!is_array($record) || (string)($record['id'] ?? '') !== trim($universeId)) return Response::json(['ok' => false, 'error' => ['code' => 'universe_not_found', 'message' => 'Universe does not exist.']], 404);
+                $record = $universeService->ensureCurrentHierarchy(trim($universeId));
+                return Response::json(['ok' => true, 'universe' => $record]);
+            } catch (Throwable $e) {
+                Logger::error('Workbench universe selection failed', ['universe_id' => $universeId, 'exception' => $e::class, 'message' => $e->getMessage()]);
+                return Response::json(['ok' => false, 'error' => ['code' => 'universe_selection_failed', 'message' => 'The selected universe could not be loaded. Check CORE logs.']], 500);
+            }
+        });
+        $this->router->post('/api/universe/share-code', static function (Request $request) use ($sharedUniverseService, $config): Response {
+            if (!self::developmentRequestAllowed($config)) return Response::json(['ok' => false, 'error' => ['code' => 'share_code_management_disabled', 'message' => 'Share-code administration is available only from the local/private development Workbench.']], 403);
+            $body = $request->jsonBody();
+            $universeId = is_string($body['universe_id'] ?? null) ? trim($body['universe_id']) : '';
+            if ($universeId === '') return Response::json(['ok' => false, 'error' => ['code' => 'missing_universe_id', 'message' => 'Provide a universe_id.']], 400);
+            try { return Response::json(['ok' => true] + $sharedUniverseService->createWorkbenchShareCode($universeId)); }
+            catch (Throwable $e) {
+                $status = str_contains($e->getMessage(), 'does not exist') ? 404 : 400;
+                return Response::json(['ok' => false, 'error' => ['code' => 'share_code_generation_failed', 'message' => $e->getMessage()]], $status);
+            }
+        });
+        $this->router->get('/api/universe/modules', static function (Request $request) use ($moduleManagementService, $config): Response {
+            if (!self::developmentRequestAllowed($config)) return Response::json(['ok' => false, 'error' => ['code' => 'module_management_disabled', 'message' => 'Module management is available only from the local/private development Workbench.']], 403);
+            $universeId = $request->query('universe_id', '');
+            if (!is_string($universeId) || trim($universeId) === '') return Response::json(['ok' => false, 'error' => ['code' => 'missing_universe_id', 'message' => 'Provide a universe_id.']], 400);
+            try { return Response::json(['ok' => true, 'configuration' => $moduleManagementService->getForUniverse($universeId)]); }
+            catch (Throwable $e) {
+                $message = $e->getMessage();
+                if (str_contains($message, 'does not exist')) return Response::json(['ok' => false, 'error' => ['code' => 'universe_not_found', 'message' => $message]], 404);
+                Logger::error('Universe module configuration read failed', ['universe_id' => $universeId, 'exception' => $e::class, 'message' => $message]);
+                return Response::json(['ok' => false, 'error' => ['code' => 'module_configuration_read_failed', 'message' => 'Module configuration could not be loaded. Check CORE logs.']], 500);
+            }
+        });
+
+        $this->router->post('/api/universe/modules/preview', static function (Request $request) use ($moduleManagementService, $config): Response {
+            if (!self::developmentRequestAllowed($config)) return Response::json(['ok' => false, 'error' => ['code' => 'module_management_disabled', 'message' => 'Module management is available only from the local/private development Workbench.']], 403);
+            $body = $request->jsonBody();
+            $universeId = is_string($body['universe_id'] ?? null) ? trim($body['universe_id']) : '';
+            $enabled = $body['enabled_modules'] ?? null;
+            if ($universeId === '' || !is_array($enabled) || !array_is_list($enabled)) return Response::json(['ok' => false, 'error' => ['code' => 'invalid_module_preview', 'message' => 'Provide universe_id and enabled_modules as a list.']], 400);
+            try { return Response::json(['ok' => true, 'preview' => $moduleManagementService->preview($universeId, $enabled)]); }
+            catch (Throwable $e) {
+                $message = $e->getMessage();
+                if (str_contains($message, 'does not exist')) return Response::json(['ok' => false, 'error' => ['code' => 'universe_not_found', 'message' => $message]], 404);
+                if (str_contains($message, 'required') || str_contains($message, 'invalid') || str_contains($message, 'unknown module') || str_contains($message, 'planned module')) return Response::json(['ok' => false, 'error' => ['code' => 'invalid_module_preview', 'message' => $message]], 400);
+                Logger::error('Universe module preview failed', ['universe_id' => $universeId, 'exception' => $e::class, 'message' => $message]);
+                return Response::json(['ok' => false, 'error' => ['code' => 'module_preview_failed', 'message' => 'Module impact preview failed. Check CORE logs.']], 500);
+            }
+        });
+
+        $this->router->post('/api/universe/modules/apply', static function (Request $request) use ($moduleManagementService, $config): Response {
+            if (!self::developmentRequestAllowed($config)) return Response::json(['ok' => false, 'error' => ['code' => 'module_management_disabled', 'message' => 'Module management is available only from the local/private development Workbench.']], 403);
+            $body = $request->jsonBody();
+            $universeId = is_string($body['universe_id'] ?? null) ? trim($body['universe_id']) : '';
+            $enabled = $body['enabled_modules'] ?? null;
+            $revision = $body['expected_revision'] ?? null;
+            $previewHash = is_string($body['preview_hash'] ?? null) ? trim($body['preview_hash']) : '';
+            if ($universeId === '' || !is_array($enabled) || !array_is_list($enabled) || !is_int($revision) || $previewHash === '') return Response::json(['ok' => false, 'error' => ['code' => 'invalid_module_apply', 'message' => 'Provide universe_id, enabled_modules, expected_revision and preview_hash from a current impact preview.']], 400);
+            try {
+                $result = $moduleManagementService->apply($universeId, $enabled, $revision, $previewHash);
+                Logger::info('Universe gameplay modules updated', ['universe_id' => $universeId, 'revision' => $result['configuration']['revision'], 'changes' => $result['changes'], 'changed' => $result['changed']]);
+                return Response::json(['ok' => true, 'result' => $result]);
+            } catch (Throwable $e) {
+                $message = $e->getMessage();
+                if (str_contains($message, 'does not exist')) return Response::json(['ok' => false, 'error' => ['code' => 'universe_not_found', 'message' => $message]], 404);
+                if (str_contains($message, 'revision conflict') || str_contains($message, 'does not match the preview')) return Response::json(['ok' => false, 'error' => ['code' => 'module_configuration_conflict', 'message' => $message]], 409);
+                if (str_contains($message, 'required') || str_contains($message, 'invalid') || str_contains($message, 'unknown module') || str_contains($message, 'planned module')) return Response::json(['ok' => false, 'error' => ['code' => 'invalid_module_apply', 'message' => $message]], 400);
+                Logger::error('Universe module configuration apply failed', ['universe_id' => $universeId, 'exception' => $e::class, 'message' => $message]);
+                return Response::json(['ok' => false, 'error' => ['code' => 'module_apply_failed', 'message' => 'Module configuration could not be saved. Check CORE logs.']], 500);
+            }
+        });
+
         $this->router->post('/api/universe/share', static function (Request $request) use ($sharedUniverseService): Response {
             \Core\Http\PlayerApiSecurity::startSession();
             $accountId = \Core\Http\PlayerApiSecurity::currentUserId();
@@ -314,14 +462,27 @@ final class Application
             'version' => require CORE_ROOT . '/config/version.php',
         ]));
 
+        // Universe-owned recipe definitions are independent of the global starter catalogue.
+        $this->router->get('/api/admin/universe-recipes', static function (Request $request) use ($universeRecipeManager, $config): Response {
+            if (!self::developmentRequestAllowed($config)) return Response::json(['ok'=>false,'error'=>['message'=>'Recipe administration is development-only.']],403);
+            $id=$request->query('universe_id',''); if (!is_string($id)||$id==='') return Response::json(['ok'=>false,'error'=>['message'=>'Select a managed universe.']],400);
+            try { return Response::json(['ok'=>true,'document'=>$universeRecipeManager->load($id)]); } catch (Throwable $e) { return Response::json(['ok'=>false,'error'=>['message'=>$e->getMessage()]],400); }
+        });
+        $this->router->post('/api/admin/universe-recipes', static function (Request $request) use ($universeRecipeManager, $config): Response {
+            if (!self::developmentRequestAllowed($config)) return Response::json(['ok'=>false,'error'=>['message'=>'Recipe administration is development-only.']],403);
+            $body=$request->jsonBody(); $id=$body['universe_id']??''; $revision=$body['expected_revision']??null; $entries=$body['entries']??null;
+            if (!is_string($id)||!is_int($revision)||!is_array($entries)) return Response::json(['ok'=>false,'error'=>['message'=>'Provide universe_id, expected_revision, and recipe entries.']],400);
+            try { return Response::json(['ok'=>true,'document'=>$universeRecipeManager->save($id,$revision,$entries)]); } catch (Throwable $e) { $code=str_contains($e->getMessage(),'conflict')?409:400; return Response::json(['ok'=>false,'error'=>['message'=>$e->getMessage()]],$code); }
+        });
+
         // Read-only game definitions are externalized to config/content/*.json and exposed through the API.
-        $this->router->get('/api/content', static function (): Response {
-            try { return Response::json(['ok' => true, 'content' => ContentCatalog::allDocuments()]); }
+        $this->router->get('/api/content', static function () use ($config): Response {
+            try { $content=self::developmentRequestAllowed($config)?ContentCatalog::allDocuments():ContentCatalog::clientDocuments(); return Response::json(['ok' => true, 'content' => $content]); }
             catch (Throwable $e) { Logger::error('Game content catalog request failed', ['exception' => $e::class, 'message' => $e->getMessage()]); return Response::json(['ok' => false, 'error' => ['code' => 'content_catalog_failed', 'message' => 'Game content definitions could not be loaded. Check CORE logs.']], 500); }
         });
         foreach (['items' => 'items', 'recipes' => 'recipes', 'discoveries' => 'discoveries', 'ship-modules' => 'ship_modules'] as $pathName => $catalogName) {
-            $this->router->get('/api/content/' . $pathName, static function () use ($catalogName): Response {
-                try { return Response::json(['ok' => true, 'catalog' => $catalogName, 'document' => ContentCatalog::document($catalogName)]); }
+            $this->router->get('/api/content/' . $pathName, static function () use ($catalogName, $config): Response {
+                try { $document=self::developmentRequestAllowed($config)?ContentCatalog::document($catalogName):ContentCatalog::clientDocument($catalogName); return Response::json(['ok' => true, 'catalog' => $catalogName, 'document' => $document]); }
                 catch (Throwable $e) { Logger::error('Game content catalog request failed', ['catalog' => $catalogName, 'exception' => $e::class, 'message' => $e->getMessage()]); return Response::json(['ok' => false, 'error' => ['code' => 'content_catalog_failed', 'message' => 'Game content definitions could not be loaded. Check CORE logs.']], 500); }
             });
         }
@@ -350,7 +511,54 @@ final class Application
             catch (Throwable $e) { $message=$e->getMessage(); if (str_contains($message,'revision conflict')) return Response::json(['ok'=>false,'error'=>['code'=>'content_revision_conflict','message'=>$message]],409); Logger::warning('Characteristic schema save failed',['expected_revision'=>$revision,'message'=>$message]); return Response::json(['ok'=>false,'error'=>['code'=>'content_save_rejected','message'=>$message]],400); }
         });
 
+        $materialCategoryManager = new \Core\Modules\MaterialCategoryManagementService(CORE_ROOT . '/config/content/material-categories.json', CORE_ROOT . '/storage/backups/content', CORE_ROOT . '/storage/data/universe-recipes');
+        $this->router->get('/api/content/material-categories', static function () use ($materialCategoryManager, $config): Response {
+            if (!self::developmentRequestAllowed($config)) return Response::json(['ok'=>false,'error'=>['message'=>'Material category management is available only in development mode from a local/private network.']],403);
+            try { return Response::json(['ok'=>true,'document'=>$materialCategoryManager->load()]); }
+            catch (Throwable $e) { return Response::json(['ok'=>false,'error'=>['message'=>$e->getMessage()]],500); }
+        });
+        $this->router->post('/api/content/material-categories', static function (Request $request) use ($materialCategoryManager, $config): Response {
+            if (!self::developmentRequestAllowed($config)) return Response::json(['ok'=>false,'error'=>['message'=>'Material category management is available only in development mode from a local/private network.']],403);
+            $body=$request->jsonBody(); $revision=$body['expected_revision']??null; $entries=$body['entries']??null;
+            if (!is_int($revision)||!is_array($entries)) return Response::json(['ok'=>false,'error'=>['message'=>'Provide the current revision and material category definitions.']],400);
+            try { return Response::json(['ok'=>true,'saved'=>$materialCategoryManager->save($revision,$entries)]); }
+            catch (Throwable $e) { $message=$e->getMessage(); return Response::json(['ok'=>false,'error'=>['message'=>$message]],str_contains($message,'conflict')?409:400); }
+        });
+
         $contentManager = $this->services->get('content.management');
+        $itemAssetManager = new \Core\Modules\ItemAssetManagementService(CORE_ROOT, $contentManager);
+        $this->router->post('/api/content/item-asset/upload', static function (Request $request) use ($itemAssetManager, $config): Response {
+            if (!self::developmentRequestAllowed($config)) return Response::json(['ok'=>false,'error'=>['code'=>'content_management_disabled','message'=>'Item asset uploads are available only from the local/private development Workbench.']],403);
+            $itemId = is_string($_POST['item_id'] ?? null) ? trim($_POST['item_id']) : '';
+            $kind = is_string($_POST['kind'] ?? null) ? trim($_POST['kind']) : '';
+            try {
+                $contentLength = (int)($_SERVER['CONTENT_LENGTH'] ?? 0);
+                $postLimit = trim((string)ini_get('post_max_size'));
+                $postLimitBytes = self::iniSizeToBytes($postLimit);
+                if ($contentLength > 0 && $postLimitBytes > 0 && $contentLength > $postLimitBytes && empty($_FILES)) {
+                    return Response::json(['ok'=>false,'error'=>['code'=>'upload_post_limit','message'=>'The request exceeds PHP post_max_size (' . $postLimit . '). Set post_max_size above 105M and upload_max_filesize to at least 100M, then retry the upload. If the limit remains unchanged, verify that Apache allows PHP overrides in .htaccess.']],413);
+                }
+                if (!isset($_FILES['asset']) || !is_array($_FILES['asset'])) throw new \RuntimeException('Choose an SVG or GLB file first. If the request is large, check PHP post_max_size and upload_max_filesize.');
+                $asset = $itemAssetManager->upload($itemId, $kind, $_FILES['asset']);
+                return Response::json(['ok'=>true,'asset'=>$asset]);
+            } catch (Throwable $e) {
+                Logger::warning('Item asset upload rejected',['item_id'=>$itemId,'kind'=>$kind,'message'=>$e->getMessage()]);
+                return Response::json(['ok'=>false,'error'=>['code'=>'item_asset_upload_rejected','message'=>$e->getMessage()]],400);
+            }
+        });
+        $this->router->post('/api/content/item-asset/remove', static function (Request $request) use ($itemAssetManager, $config): Response {
+            if (!self::developmentRequestAllowed($config)) return Response::json(['ok'=>false,'error'=>['code'=>'content_management_disabled','message'=>'Item asset changes are available only from the local/private development Workbench.']],403);
+            $body=$request->jsonBody(); $itemId=is_string($body['item_id']??null)?trim($body['item_id']):''; $kind=is_string($body['kind']??null)?trim($body['kind']):'';
+            try { return Response::json(['ok'=>true,'asset'=>$itemAssetManager->remove($itemId,$kind)]); }
+            catch(Throwable $e) { Logger::warning('Item asset removal rejected',['item_id'=>$itemId,'kind'=>$kind,'message'=>$e->getMessage()]); return Response::json(['ok'=>false,'error'=>['code'=>'item_asset_remove_rejected','message'=>$e->getMessage()]],400); }
+        });
+        $this->router->get('/api/content/item-asset', static function (Request $request) use ($itemAssetManager, $config): Response {
+            $itemId=is_string($request->query('item_id'))?(string)$request->query('item_id'):''; $kind=is_string($request->query('kind'))?(string)$request->query('kind'):'';
+            try {
+                $asset=$itemAssetManager->read($itemId,$kind,self::developmentRequestAllowed($config));
+                return new Response($asset['body'],200,['Content-Type'=>$asset['content_type'],'X-Content-Type-Options'=>'nosniff','Cache-Control'=>'public, max-age=300','Content-Security-Policy'=>"default-src 'none'; sandbox"]);
+            } catch(Throwable $e) { return Response::json(['ok'=>false,'error'=>['code'=>'item_asset_not_found','message'=>$e->getMessage()]],404); }
+        });
         $this->router->post('/api/content/validate', static function (Request $request) use ($contentManager, $config): Response {
             if (!self::developmentRequestAllowed($config)) return Response::json(['ok' => false, 'error' => ['code' => 'content_management_disabled', 'message' => 'Content editing is available only in development mode from a local/private network.']], 403);
             $body = $request->jsonBody();
@@ -360,6 +568,20 @@ final class Application
             try { return Response::json(['ok' => true, 'validation' => $contentManager->validate($catalog, $document)]); }
             catch (Throwable $e) { Logger::warning('Game content draft validation failed', ['catalog' => $catalog, 'message' => $e->getMessage()]); return Response::json(['ok' => false, 'error' => ['code' => 'content_validation_failed', 'message' => $e->getMessage()]], 400); }
         });
+        $this->router->post('/api/content/dependencies', static function (Request $request) use ($config): Response {
+            if (!self::developmentRequestAllowed($config)) return Response::json(['ok' => false, 'error' => ['code' => 'content_management_disabled', 'message' => 'Content editing is available only in development mode from a local/private network.']], 403);
+            $body = $request->jsonBody();
+            $itemId = isset($body['item_id']) && is_string($body['item_id']) ? trim($body['item_id']) : '';
+            if ($itemId === '') return Response::json(['ok' => false, 'error' => ['code' => 'invalid_content_request', 'message' => 'Provide an item_id for dependency analysis.']], 400);
+            try {
+                $dependencies = new \Core\Modules\ContentDependencyService(CORE_ROOT . '/config/content', CORE_ROOT . '/storage/data/universe-recipes', CORE_ROOT . '/config/content/mining.json', CORE_ROOT . '/storage/data/characters');
+                return Response::json(['ok' => true, 'analysis' => $dependencies->forItem($itemId)]);
+            } catch (Throwable $e) {
+                Logger::warning('Content dependency analysis failed', ['item_id' => $itemId, 'message' => $e->getMessage()]);
+                return Response::json(['ok' => false, 'error' => ['code' => 'content_dependency_analysis_failed', 'message' => 'Could not safely inspect all known content dependencies: ' . $e->getMessage()]], 400);
+            }
+        });
+
         $this->router->post('/api/content/save', static function (Request $request) use ($contentManager, $config): Response {
             if (!self::developmentRequestAllowed($config)) return Response::json(['ok' => false, 'error' => ['code' => 'content_management_disabled', 'message' => 'Content editing is available only in development mode from a local/private network.']], 403);
             $body = $request->jsonBody();
@@ -397,6 +619,33 @@ final class Application
             } catch (\Throwable $e) {
                 \Core\Core\Logger::error('Simulation clock update failed', ['message' => $e->getMessage()]);
                 return Response::json(['ok' => false, 'error' => ['code' => 'simulation_clock_unavailable', 'message' => 'The simulation clock could not be updated.']], 500);
+            }
+        });
+
+        $worldMaintenance = new \Core\Modules\Universe\WorldGenerationMaintenanceService($storage);
+        $this->router->get('/api/admin/world-generation', static function (Request $request) use ($worldMaintenance, $config): Response {
+            if (!self::developmentRequestAllowed($config)) return Response::json(['ok'=>false,'error'=>['code'=>'world_maintenance_disabled','message'=>'World generation maintenance is available only from the local/private development Workbench.']],403);
+            try {
+                $universeId=trim((string)$request->query('universe_id',''));
+                $systemId=trim((string)$request->query('system_id',''));
+                $worldId=trim((string)$request->query('world_id',''));
+                if ($worldId==='') return Response::json(['ok'=>true,'worlds'=>$worldMaintenance->listWorlds($universeId,$systemId)]);
+                return Response::json(['ok'=>true,'inspection'=>$worldMaintenance->inspect($universeId,$systemId,$worldId)]);
+            } catch (Throwable $e) {
+                return Response::json(['ok'=>false,'error'=>['code'=>'world_inspection_failed','message'=>$e->getMessage()]],400);
+            }
+        });
+        $this->router->post('/api/admin/world-generation', static function (Request $request) use ($worldMaintenance, $config): Response {
+            if (!self::developmentRequestAllowed($config)) return Response::json(['ok'=>false,'error'=>['code'=>'world_maintenance_disabled','message'=>'World generation maintenance is available only from the local/private development Workbench.']],403);
+            $body=$request->jsonBody();
+            try {
+                $result=$worldMaintenance->run((string)($body['mode']??''),(string)($body['universe_id']??''),(string)($body['system_id']??''),(string)($body['world_id']??''),(int)($body['expected_revision']??0),'workbench');
+                return Response::json(['ok'=>true,'result'=>$result]);
+            } catch (Throwable $e) {
+                $message=$e->getMessage();
+                $status=str_contains($message,'revision changed')?409:400;
+                Logger::warning('World generation maintenance rejected', ['message'=>$message]);
+                return Response::json(['ok'=>false,'error'=>['code'=>'world_generation_maintenance_failed','message'=>$message]],$status);
             }
         });
 
@@ -696,11 +945,313 @@ final class Application
             }
         });
 
+        // Universe-scoped administrative character management. These endpoints are
+        // development Workbench operations and deliberately do not apply player
+        // universe enable/lock gates; every mutation remains revision checked.
+        $this->router->get('/api/admin/characters', static function (Request $request) use ($characterAdministrationService, $config): Response {
+            if (!self::developmentRequestAllowed($config)) return Response::json(['ok' => false, 'error' => ['code' => 'character_admin_disabled', 'message' => 'Character administration is available only from the local/private development Workbench.']], 403);
+            $universeId = $request->query('universe_id', '');
+            $pageValue = $request->query('page', '1');
+            $search = $request->query('q', '');
+            $filter = $request->query('filter', 'all');
+            if (!is_string($universeId) || !is_string($search) || !is_string($filter)) return Response::json(['ok' => false, 'error' => ['code' => 'invalid_character_admin_query', 'message' => 'Provide string universe_id, q and filter values.']], 400);
+            $page = filter_var($pageValue, FILTER_VALIDATE_INT);
+            if ($page === false || $page < 1) return Response::json(['ok' => false, 'error' => ['code' => 'invalid_page', 'message' => 'Page must be a positive integer.']], 400);
+            try { return Response::json(['ok' => true] + $characterAdministrationService->page($universeId, (int)$page, $search, $filter)); }
+            catch (Throwable $e) {
+                $message = $e->getMessage();
+                $status = str_contains($message, 'does not exist') ? 404 : 400;
+                Logger::warning('Workbench character listing rejected', ['universe_id' => $universeId, 'message' => $message]);
+                return Response::json(['ok' => false, 'error' => ['code' => 'character_admin_list_failed', 'message' => $message]], $status);
+            }
+        });
+
+        $this->router->get('/api/admin/characters/options', static function (Request $request) use ($characterAdministrationService, $config): Response {
+            if (!self::developmentRequestAllowed($config)) return Response::json(['ok' => false, 'error' => ['code' => 'character_admin_disabled', 'message' => 'Character administration is available only from the local/private development Workbench.']], 403);
+            $universeId = $request->query('universe_id', '');
+            if (!is_string($universeId) || trim($universeId) === '') return Response::json(['ok' => false, 'error' => ['code' => 'missing_universe_id', 'message' => 'A managed universe is required.']], 400);
+            try { return Response::json(['ok' => true] + $characterAdministrationService->locationOptions($universeId)); }
+            catch (Throwable $e) { $message = $e->getMessage(); return Response::json(['ok' => false, 'error' => ['code' => 'character_location_options_failed', 'message' => $message]], str_contains($message, 'does not exist') ? 404 : 400); }
+        });
+
+        $this->router->get('/api/admin/characters/inventory', static function (Request $request) use ($characterAdministrationService, $config): Response {
+            if (!self::developmentRequestAllowed($config)) return Response::json(['ok' => false, 'error' => ['code' => 'character_admin_disabled', 'message' => 'Character administration is available only from the local/private development Workbench.']], 403);
+            $universeId = $request->query('universe_id', '');
+            $characterId = $request->query('character_id', '');
+            if (!is_string($universeId) || !is_string($characterId) || trim($universeId) === '' || trim($characterId) === '') return Response::json(['ok' => false, 'error' => ['code' => 'invalid_inventory_query', 'message' => 'Provide universe_id and character_id.']], 400);
+            try { return Response::json(['ok' => true] + $characterAdministrationService->inventory($universeId, $characterId)); }
+            catch (Throwable $e) { $message = $e->getMessage(); return Response::json(['ok' => false, 'error' => ['code' => 'character_inventory_read_failed', 'message' => $message]], str_contains($message, 'does not exist') ? 404 : 400); }
+        });
+
+        $this->router->post('/api/admin/characters/inventory', static function (Request $request) use ($characterAdministrationService, $config): Response {
+            if (!self::developmentRequestAllowed($config)) return Response::json(['ok' => false, 'error' => ['code' => 'character_admin_disabled', 'message' => 'Character administration is available only from the local/private development Workbench.']], 403);
+            $body = $request->jsonBody();
+            $universeId = is_string($body['universe_id'] ?? null) ? trim($body['universe_id']) : '';
+            $characterId = is_string($body['character_id'] ?? null) ? trim($body['character_id']) : '';
+            $itemId = is_string($body['item_id'] ?? null) ? trim($body['item_id']) : '';
+            $action = is_string($body['action'] ?? null) ? trim($body['action']) : '';
+            $quantity = $body['quantity'] ?? null;
+            $expectedRevision = $body['expected_revision'] ?? null;
+            if ($universeId === '' || $characterId === '' || $itemId === '' || !is_int($quantity) || !is_int($expectedRevision) || !in_array($action, ['grant', 'remove'], true)) return Response::json(['ok' => false, 'error' => ['code' => 'invalid_inventory_change', 'message' => 'Provide universe_id, character_id, item_id, action, integer quantity and integer expected_revision.']], 400);
+            try { return Response::json(['ok' => true] + $characterAdministrationService->changeInventory($universeId, $characterId, $itemId, $quantity, $action, $expectedRevision)); }
+            catch (Throwable $e) { $message = $e->getMessage(); $status = str_contains($message, 'revision conflict') ? 409 : (str_contains($message, 'does not exist') ? 404 : 400); return Response::json(['ok' => false, 'error' => ['code' => 'character_inventory_change_rejected', 'message' => $message]], $status); }
+        });
+
+        $this->router->post('/api/admin/characters/location', static function (Request $request) use ($characterAdministrationService, $config): Response {
+            if (!self::developmentRequestAllowed($config)) return Response::json(['ok' => false, 'error' => ['code' => 'character_admin_disabled', 'message' => 'Character administration is available only from the local/private development Workbench.']], 403);
+            $body = $request->jsonBody();
+            $universeId = is_string($body['universe_id'] ?? null) ? trim($body['universe_id']) : '';
+            $characterId = is_string($body['character_id'] ?? null) ? trim($body['character_id']) : '';
+            $constellationId = is_string($body['constellation_id'] ?? null) ? trim($body['constellation_id']) : '';
+            $systemId = is_string($body['system_id'] ?? null) ? trim($body['system_id']) : '';
+            $worldId = is_string($body['world_id'] ?? null) ? trim($body['world_id']) : '';
+            $expectedRevision = $body['expected_revision'] ?? null;
+            if ($universeId === '' || $characterId === '' || $constellationId === '' || $systemId === '' || $worldId === '' || !is_int($expectedRevision)) return Response::json(['ok' => false, 'error' => ['code' => 'invalid_admin_character_location', 'message' => 'Provide universe_id, character_id, constellation_id, system_id, world_id and integer expected_revision.']], 400);
+            try {
+                $character = $characterAdministrationService->updateLocation($universeId, $characterId, $constellationId, $systemId, $worldId, $expectedRevision);
+                Logger::info('Workbench character location changed', ['universe_id' => $universeId, 'character_id' => $characterId, 'constellation_id' => $constellationId, 'system_id' => $systemId, 'world_id' => $worldId, 'revision' => $character['revision'] ?? null]);
+                return Response::json(['ok' => true, 'character' => $character]);
+            } catch (Throwable $e) {
+                $message = $e->getMessage();
+                if (str_contains($message, 'revision conflict')) return Response::json(['ok' => false, 'error' => ['code' => 'revision_conflict', 'message' => $message]], 409);
+                if (str_contains($message, 'does not exist')) return Response::json(['ok' => false, 'error' => ['code' => 'character_or_universe_not_found', 'message' => $message]], 404);
+                return Response::json(['ok' => false, 'error' => ['code' => 'admin_character_location_rejected', 'message' => $message]], 400);
+            }
+        });
+
+        $this->router->post('/api/admin/characters/lifecycle', static function (Request $request) use ($characterAdministrationService, $config): Response {
+            if (!self::developmentRequestAllowed($config)) return Response::json(['ok' => false, 'error' => ['code' => 'character_admin_disabled', 'message' => 'Character administration is available only from the local/private development Workbench.']], 403);
+            $body = $request->jsonBody();
+            $universeId = is_string($body['universe_id'] ?? null) ? trim($body['universe_id']) : '';
+            $characterId = is_string($body['character_id'] ?? null) ? trim($body['character_id']) : '';
+            $action = is_string($body['action'] ?? null) ? trim($body['action']) : '';
+            $expectedRevision = $body['expected_revision'] ?? null;
+            if ($universeId === '' || $characterId === '' || !in_array($action, ['enable', 'disable'], true) || !is_int($expectedRevision)) return Response::json(['ok' => false, 'error' => ['code' => 'invalid_admin_character_lifecycle', 'message' => 'Provide universe_id, character_id, action enable or disable, and integer expected_revision.']], 400);
+            try {
+                $character = $characterAdministrationService->setEnabled($universeId, $characterId, $action === 'enable', $expectedRevision);
+                Logger::info('Workbench character player access changed', ['universe_id' => $universeId, 'character_id' => $characterId, 'action' => $action, 'revision' => $character['revision'] ?? null]);
+                return Response::json(['ok' => true, 'action' => $action, 'character' => $character, 'record_preserved' => true]);
+            } catch (Throwable $e) {
+                $message = $e->getMessage();
+                if (str_contains($message, 'revision conflict')) return Response::json(['ok' => false, 'error' => ['code' => 'revision_conflict', 'message' => $message]], 409);
+                if (str_contains($message, 'does not exist')) return Response::json(['ok' => false, 'error' => ['code' => 'character_or_universe_not_found', 'message' => $message]], 404);
+                return Response::json(['ok' => false, 'error' => ['code' => 'admin_character_lifecycle_rejected', 'message' => $message]], 400);
+            }
+        });
+
+        $this->router->post('/api/admin/characters/archive', static function (Request $request) use ($characterAdministrationService, $config): Response {
+            if (!self::developmentRequestAllowed($config)) return Response::json(['ok' => false, 'error' => ['code' => 'character_admin_disabled', 'message' => 'Character administration is available only from the local/private development Workbench.']], 403);
+            $body = $request->jsonBody();
+            $universeId = is_string($body['universe_id'] ?? null) ? trim($body['universe_id']) : '';
+            $characterId = is_string($body['character_id'] ?? null) ? trim($body['character_id']) : '';
+            $action = is_string($body['action'] ?? null) ? trim($body['action']) : '';
+            $expectedRevision = $body['expected_revision'] ?? null;
+            if ($universeId === '' || $characterId === '' || !in_array($action, ['delete', 'restore'], true) || !is_int($expectedRevision)) return Response::json(['ok' => false, 'error' => ['code' => 'invalid_admin_character_archive', 'message' => 'Provide universe_id, character_id, action delete or restore, and integer expected_revision.']], 400);
+            try {
+                $character = $characterAdministrationService->setDeleted($universeId, $characterId, $action === 'delete', $expectedRevision);
+                Logger::warning('Workbench character soft-delete state changed', ['universe_id' => $universeId, 'character_id' => $characterId, 'action' => $action, 'revision' => $character['revision'] ?? null]);
+                return Response::json(['ok' => true, 'action' => $action, 'character' => $character, 'record_preserved' => true]);
+            } catch (Throwable $e) {
+                $message = $e->getMessage();
+                if (str_contains($message, 'revision conflict')) return Response::json(['ok' => false, 'error' => ['code' => 'revision_conflict', 'message' => $message]], 409);
+                if (str_contains($message, 'does not exist')) return Response::json(['ok' => false, 'error' => ['code' => 'character_or_universe_not_found', 'message' => $message]], 404);
+                return Response::json(['ok' => false, 'error' => ['code' => 'admin_character_archive_rejected', 'message' => $message]], 400);
+            }
+        });
+
+        $this->router->post('/api/admin/characters/create', static function (Request $request) use ($characterService, $config): Response {
+            if (!self::developmentRequestAllowed($config)) return Response::json(['ok' => false, 'error' => ['code' => 'character_admin_disabled', 'message' => 'Character administration is available only from the local/private development Workbench.']], 403);
+            $body = $request->jsonBody();
+            $universeId = is_string($body['universe_id'] ?? null) ? trim($body['universe_id']) : '';
+            $name = is_string($body['name'] ?? null) ? trim($body['name']) : '';
+            $role = is_string($body['role'] ?? null) ? trim($body['role']) : 'Explorer';
+            if ($universeId === '' || $name === '') return Response::json(['ok' => false, 'error' => ['code' => 'invalid_admin_character_create', 'message' => 'A managed universe and character name are required.']], 400);
+            try {
+                // This is an administrative create, so player disable/lock state does not block it.
+                $character = $characterService->create($universeId, $name, $role, 'human', [], null, null, [], null, true);
+                Logger::info('Character created by Workbench administrator', ['universe_id' => $universeId, 'character_id' => $character['id'] ?? null]);
+                return Response::json(['ok' => true, 'character' => $character], 201);
+            } catch (Throwable $e) {
+                $message = $e->getMessage();
+                if (str_contains($message, 'does not exist')) return Response::json(['ok' => false, 'error' => ['code' => 'universe_not_found', 'message' => $message]], 404);
+                Logger::warning('Workbench character creation rejected', ['universe_id' => $universeId, 'message' => $message]);
+                return Response::json(['ok' => false, 'error' => ['code' => 'admin_character_create_rejected', 'message' => $message]], 400);
+            }
+        });
+
+        $this->router->get('/api/characters/skills', static function (Request $request) use ($skillService, $characterService, $moduleManagementService, $config): Response {
+            if (!self::gameplayRequestAllowed($config)) return Response::json(['ok' => false, 'error' => ['code' => 'skills_api_disabled', 'message' => 'Character skills are available only in development mode from a local/private network.']], 403);
+            $characterId = $request->query('character_id', '');
+            if (!is_string($characterId) || trim($characterId) === '') return Response::json(['ok' => false, 'error' => ['code' => 'missing_character_id', 'message' => 'Provide a character_id query parameter.']], 400);
+            try {
+                $characterRecord = $characterService->getById(trim($characterId));
+                $activeUniverseId = \Core\Modules\Characters\CharacterUniverseContext::activeUniverseId($characterRecord);
+                if (!$moduleManagementService->isEnabled($activeUniverseId, 'core.skills')) return Response::json(['ok' => false, 'error' => ['code' => 'module_disabled', 'message' => 'Skills are disabled for this universe. Existing skill progression is preserved.']], 409);
+                return Response::json(['ok' => true, 'character_id' => trim($characterId), 'skills' => $skillService->getSheet($characterId)]);
+            }
+            catch (Throwable $e) {
+                if (str_contains($e->getMessage(), 'does not exist')) return Response::json(['ok' => false, 'error' => ['code' => 'character_not_found', 'message' => $e->getMessage()]], 404);
+                Logger::error('Character skills read failed', ['character_id' => $characterId, 'exception' => $e::class, 'message' => $e->getMessage()]);
+                return Response::json(['ok' => false, 'error' => ['code' => 'skills_read_failed', 'message' => 'Character skills could not be loaded. Check CORE logs.']], 500);
+            }
+        });
+
+        $this->router->get('/api/mining/deposits', static function (Request $request) use ($miningService, $moduleManagementService, $config): Response {
+            if (!self::gameplayRequestAllowed($config)) return Response::json(['ok' => false, 'error' => ['code' => 'mining_api_disabled', 'message' => 'Mining is available only in development mode from a local/private network.']], 403);
+            $universeId = $request->query('universe_id', '');
+            $characterId = $request->query('character_id', '');
+            $worldId = $request->query('world_id', '');
+            if (!is_string($universeId) || !is_string($characterId) || !is_string($worldId) || trim($universeId) === '' || trim($characterId) === '' || trim($worldId) === '') {
+                return Response::json(['ok' => false, 'error' => ['code' => 'invalid_mining_request', 'message' => 'Provide universe_id, character_id, and world_id.']], 400);
+            }
+            try {
+                if (!$moduleManagementService->isEnabled(trim($universeId), 'core.mining')) return Response::json(['ok' => false, 'error' => ['code' => 'module_disabled', 'message' => 'Planetary Surveying & Hand Mining are disabled for this universe. Existing mining records and inventory are preserved.']], 409);
+                return Response::json(['ok' => true] + $miningService->status($universeId, $characterId, $worldId));
+            }
+            catch (Throwable $e) {
+                $message = $e->getMessage();
+                if (str_contains($message, 'does not exist')) return Response::json(['ok' => false, 'error' => ['code' => 'mining_target_not_found', 'message' => $message]], 404);
+                if (str_contains($message, 'required') || str_contains($message, 'not belong') || str_contains($message, 'not valid') || str_contains($message, 'no current') || str_contains($message, 'gas giant') || str_contains($message, 'No mining deposits') || str_contains($message, 'resource') || str_contains($message, 'hand-sampled') || str_contains($message, 'disabled') || str_contains($message, 'locked')) return Response::json(['ok' => false, 'error' => ['code' => 'mining_unavailable', 'message' => $message]], 409);
+                Logger::error('Mining deposit read failed', ['character_id' => $characterId, 'world_id' => $worldId, 'exception' => $e::class, 'message' => $message]);
+                return Response::json(['ok' => false, 'error' => ['code' => 'mining_read_failed', 'message' => 'Mining deposits could not be loaded. Check CORE logs.']], 500);
+            }
+        });
+
+        $this->router->post('/api/mining/surface-extract', static function (Request $request) use ($miningService, $moduleManagementService, $config): Response {
+            if (!self::gameplayRequestAllowed($config)) return Response::json(['ok' => false, 'error' => ['code' => 'mining_api_disabled', 'message' => 'Surface harvesting is available only in development mode from a local/private network.']], 403);
+            $body = $request->jsonBody();
+            $universeId = is_string($body['universe_id'] ?? null) ? trim($body['universe_id']) : '';
+            $characterId = is_string($body['character_id'] ?? null) ? trim($body['character_id']) : '';
+            $worldId = is_string($body['world_id'] ?? null) ? trim($body['world_id']) : '';
+            $nodeId = is_string($body['node_id'] ?? null) ? trim($body['node_id']) : '';
+            $quantity = $body['quantity'] ?? 1;
+            $expectedRevision = $body['expected_revision'] ?? null;
+            if ($universeId === '' || $characterId === '' || $worldId === '' || $nodeId === '' || !is_int($quantity) || !is_int($expectedRevision)) {
+                return Response::json(['ok' => false, 'error' => ['code' => 'invalid_surface_harvest', 'message' => 'Provide universe_id, character_id, world_id, node_id, integer quantity, and expected_revision.']], 400);
+            }
+            try {
+                if (!$moduleManagementService->isEnabled($universeId, 'core.mining')) return Response::json(['ok' => false, 'error' => ['code' => 'module_disabled', 'message' => 'Surface harvesting is disabled for this universe. Existing surface patches and inventory are preserved.']], 409);
+                return Response::json(['ok' => true] + $miningService->extractSurfaceNode($universeId, $characterId, $worldId, $nodeId, $quantity, $expectedRevision));
+            } catch (Throwable $e) {
+                $message = $e->getMessage();
+                if (str_contains($message, 'revision conflict')) return Response::json(['ok' => false, 'error' => ['code' => 'revision_conflict', 'message' => $message]], 409);
+                if (str_contains($message, 'does not exist') || str_contains($message, 'not found')) return Response::json(['ok' => false, 'error' => ['code' => 'surface_node_not_found', 'message' => $message]], 404);
+                if (str_contains($message, 'required') || str_contains($message, 'must be') || str_contains($message, 'exhausted') || str_contains($message, 'not belong') || str_contains($message, 'disabled') || str_contains($message, 'locked')) return Response::json(['ok' => false, 'error' => ['code' => 'surface_harvest_rejected', 'message' => $message]], 409);
+                Logger::error('Surface resource harvest failed', ['character_id' => $characterId, 'world_id' => $worldId, 'node_id' => $nodeId, 'exception' => $e::class, 'message' => $message]);
+                return Response::json(['ok' => false, 'error' => ['code' => 'surface_harvest_failed', 'message' => 'Surface resource harvesting could not be saved. Check CORE logs.']], 500);
+            }
+        });
+
+        $this->router->post('/api/mining/survey', static function (Request $request) use ($miningService, $moduleManagementService, $config): Response {
+            if (!self::gameplayRequestAllowed($config)) return Response::json(['ok' => false, 'error' => ['code' => 'mining_api_disabled', 'message' => 'Mining is available only in development mode from a local/private network.']], 403);
+            $body = $request->jsonBody();
+            $universeId = is_string($body['universe_id'] ?? null) ? trim($body['universe_id']) : '';
+            $characterId = is_string($body['character_id'] ?? null) ? trim($body['character_id']) : '';
+            $worldId = is_string($body['world_id'] ?? null) ? trim($body['world_id']) : '';
+            $expectedRevision = $body['expected_revision'] ?? null;
+            $latitude = $body['latitude'] ?? 0;
+            $longitude = $body['longitude'] ?? 0;
+            $resourceId = is_string($body['resource_id'] ?? null) ? trim($body['resource_id']) : '';
+            if ($universeId === '' || $characterId === '' || $worldId === '' || $resourceId === '' || !is_int($expectedRevision)
+                || !is_numeric($latitude) || !is_numeric($longitude)
+                || !is_finite((float)$latitude) || !is_finite((float)$longitude)
+                || (float)$latitude < -90 || (float)$latitude > 90 || (float)$longitude < -180 || (float)$longitude > 180) {
+                return Response::json(['ok' => false, 'error' => ['code' => 'invalid_mining_survey', 'message' => 'Provide universe_id, character_id, world_id, resource_id, integer expected_revision, and valid latitude/longitude coordinates.']], 400);
+            }
+            try {
+                if (!$moduleManagementService->isEnabled($universeId, 'core.mining')) return Response::json(['ok' => false, 'error' => ['code' => 'module_disabled', 'message' => 'Planetary Surveying & Hand Mining are disabled for this universe. Existing surveys and resource records are preserved.']], 409);
+                $result = $miningService->survey($universeId, $characterId, $worldId, $resourceId, $expectedRevision, (float)$latitude, (float)$longitude);
+                Logger::info('Planetary resource survey completed', ['character_id' => $characterId, 'world_id' => $worldId, 'resource_id' => $resourceId, 'survey_status' => $result['survey_status'], 'deposits' => count($result['deposits']), 'new_area' => $result['new_area'], 'revision' => $result['character_revision']]);
+                return Response::json(['ok' => true] + $result);
+            } catch (Throwable $e) {
+                $message = $e->getMessage();
+                if (str_contains($message, 'revision conflict')) return Response::json(['ok' => false, 'error' => ['code' => 'revision_conflict', 'message' => $message]], 409);
+                if (str_contains($message, 'does not exist')) return Response::json(['ok' => false, 'error' => ['code' => 'mining_target_not_found', 'message' => $message]], 404);
+                if (str_contains($message, 'required') || str_contains($message, 'not belong') || str_contains($message, 'not valid') || str_contains($message, 'gas giant') || str_contains($message, 'No mining deposits') || str_contains($message, 'resource') || str_contains($message, 'hand-sampled') || str_contains($message, 'disabled') || str_contains($message, 'locked')) return Response::json(['ok' => false, 'error' => ['code' => 'mining_survey_rejected', 'message' => $message]], 409);
+                Logger::error('Planetary resource survey failed', ['character_id' => $characterId, 'world_id' => $worldId, 'exception' => $e::class, 'message' => $message]);
+                return Response::json(['ok' => false, 'error' => ['code' => 'mining_survey_failed', 'message' => 'The planetary survey could not be saved. Check CORE logs.']], 500);
+            }
+        });
+
+        $this->router->post('/api/mining/equip-scanner', static function (Request $request) use ($miningService, $moduleManagementService, $config): Response {
+            if (!self::gameplayRequestAllowed($config)) return Response::json(['ok' => false, 'error' => ['code' => 'mining_api_disabled', 'message' => 'Mining is available only in development mode from a local/private network.']], 403);
+            $body = $request->jsonBody();
+            $universeId = is_string($body['universe_id'] ?? null) ? trim($body['universe_id']) : '';
+            $characterId = is_string($body['character_id'] ?? null) ? trim($body['character_id']) : '';
+            $expectedRevision = $body['expected_revision'] ?? null;
+            $equipped = $body['equipped'] ?? null;
+            if ($universeId === '' || $characterId === '' || !is_int($expectedRevision) || !is_bool($equipped)) return Response::json(['ok' => false, 'error' => ['code' => 'invalid_scanner_equipment', 'message' => 'Provide universe_id, character_id, expected_revision, and equipped boolean.']], 400);
+            try {
+                if (!$moduleManagementService->isEnabled($universeId, 'core.mining')) return Response::json(['ok' => false, 'error' => ['code' => 'module_disabled', 'message' => 'Planetary surveying is disabled for this universe.']], 409);
+                return Response::json(['ok' => true] + $miningService->setScannerEquipped($universeId, $characterId, $expectedRevision, $equipped));
+            } catch (Throwable $e) {
+                $message = $e->getMessage();
+                if (str_contains($message, 'revision conflict') || str_contains($message, 'does not own') || str_contains($message, 'not belong') || str_contains($message, 'disabled') || str_contains($message, 'locked')) return Response::json(['ok' => false, 'error' => ['code' => 'scanner_equipment_rejected', 'message' => $message]], 409);
+                Logger::error('Scanner equipment update failed', ['character_id' => $characterId, 'message' => $message]);
+                return Response::json(['ok' => false, 'error' => ['code' => 'scanner_equipment_failed', 'message' => 'Scanner equipment could not be updated.']], 500);
+            }
+        });
+
+        $this->router->post('/api/mining/extract', static function (Request $request) use ($miningService, $moduleManagementService, $config): Response {
+            if (!self::gameplayRequestAllowed($config)) return Response::json(['ok' => false, 'error' => ['code' => 'mining_api_disabled', 'message' => 'Mining is available only in development mode from a local/private network.']], 403);
+            $body = $request->jsonBody();
+            $universeId = is_string($body['universe_id'] ?? null) ? trim($body['universe_id']) : '';
+            $characterId = is_string($body['character_id'] ?? null) ? trim($body['character_id']) : '';
+            $worldId = is_string($body['world_id'] ?? null) ? trim($body['world_id']) : '';
+            $depositId = is_string($body['deposit_id'] ?? null) ? trim($body['deposit_id']) : '';
+            $resourceId = is_string($body['resource_id'] ?? null) ? trim($body['resource_id']) : '';
+            $quantity = $body['quantity'] ?? 10;
+            $expectedRevision = $body['expected_revision'] ?? null;
+            $surveyRow = $body['survey_row'] ?? null;
+            $surveyColumn = $body['survey_column'] ?? null;
+            $validSurveySquare = ($surveyRow === null && $surveyColumn === null)
+                || (is_int($surveyRow) && $surveyRow >= 0 && is_int($surveyColumn) && $surveyColumn >= 0);
+            if ($universeId === '' || $characterId === '' || $worldId === '' || $depositId === '' || $resourceId === '' || !is_int($quantity) || !is_int($expectedRevision) || !$validSurveySquare) return Response::json(['ok' => false, 'error' => ['code' => 'invalid_mining_extraction', 'message' => 'Provide universe_id, character_id, world_id, deposit_id, resource_id, integer quantity, integer expected_revision, and an optional valid survey_row/survey_column pair.']], 400);
+            try {
+                if (!$moduleManagementService->isEnabled($universeId, 'core.mining')) return Response::json(['ok' => false, 'error' => ['code' => 'module_disabled', 'message' => 'Planetary Surveying & Hand Mining are disabled for this universe. Existing deposits and inventory are preserved.']], 409);
+                $result = $miningService->extract($universeId, $characterId, $worldId, $depositId, $quantity, $expectedRevision, $resourceId, $surveyRow, $surveyColumn);
+                Logger::info('Planetary resource extraction completed', ['character_id' => $characterId, 'world_id' => $worldId, 'deposit_id' => $depositId, 'resource_id' => $resourceId, 'quantity' => $result['reward']['quantity'] ?? 0, 'revision' => $result['character_revision']]);
+                return Response::json(['ok' => true] + $result);
+            } catch (Throwable $e) {
+                $message = $e->getMessage();
+                if (str_contains($message, 'revision conflict')) return Response::json(['ok' => false, 'error' => ['code' => 'revision_conflict', 'message' => $message]], 409);
+                if (str_contains($message, 'does not exist') || str_contains($message, 'not found')) return Response::json(['ok' => false, 'error' => ['code' => 'mining_target_not_found', 'message' => $message]], 404);
+                if (str_contains($message, 'required') || str_contains($message, 'must be') || str_contains($message, 'Survey this world') || str_contains($message, 'survey square') || str_contains($message, 'resource') || str_contains($message, 'spawn cycle') || str_contains($message, 'exhausted') || str_contains($message, 'not belong') || str_contains($message, 'Travel to') || str_contains($message, 'not valid') || str_contains($message, 'disabled') || str_contains($message, 'locked')) return Response::json(['ok' => false, 'error' => ['code' => 'mining_extraction_rejected', 'message' => $message]], 409);
+                Logger::error('Planetary resource extraction failed', ['character_id' => $characterId, 'world_id' => $worldId, 'deposit_id' => $depositId, 'exception' => $e::class, 'message' => $message]);
+                return Response::json(['ok' => false, 'error' => ['code' => 'mining_extraction_failed', 'message' => 'Resource extraction could not be saved. Check CORE logs.']], 500);
+            }
+        });
+
+        $this->router->post('/api/mining/analyze', static function (Request $request) use ($miningService, $moduleManagementService, $config): Response {
+            if (!self::gameplayRequestAllowed($config)) return Response::json(['ok' => false, 'error' => ['code' => 'mining_api_disabled', 'message' => 'Mining analysis is available only in development mode from a local/private network.']], 403);
+            $body = $request->jsonBody();
+            $universeId = is_string($body['universe_id'] ?? null) ? trim($body['universe_id']) : '';
+            $characterId = is_string($body['character_id'] ?? null) ? trim($body['character_id']) : '';
+            $lotId = is_string($body['lot_id'] ?? null) ? trim($body['lot_id']) : '';
+            $expectedRevision = $body['expected_revision'] ?? null;
+            if ($universeId === '' || $characterId === '' || $lotId === '' || !is_int($expectedRevision)) {
+                return Response::json(['ok' => false, 'error' => ['code' => 'invalid_mining_analysis', 'message' => 'Provide universe_id, character_id, lot_id, and integer expected_revision.']], 400);
+            }
+            try {
+                if (!$moduleManagementService->isEnabled($universeId, 'core.mining')) return Response::json(['ok' => false, 'error' => ['code' => 'module_disabled', 'message' => 'Resource sample analysis is disabled because Mining is disabled for this universe. Existing sample data is preserved.']], 409);
+                $result = $miningService->analyzeResourceLot($universeId, $characterId, $lotId, $expectedRevision);
+                Logger::info('Raw resource sample analyzed', ['character_id' => $characterId, 'lot_id' => $lotId, 'resource_type' => $result['analysis']['resource_type'] ?? '', 'quality_level' => $result['analysis']['quality_level'] ?? null, 'lots_revealed' => $result['analysis']['lots_revealed'] ?? 0, 'revision' => $result['character_revision']]);
+                return Response::json(['ok' => true] + $result);
+            } catch (Throwable $e) {
+                $message = $e->getMessage();
+                if (str_contains($message, 'revision conflict')) return Response::json(['ok' => false, 'error' => ['code' => 'revision_conflict', 'message' => $message]], 409);
+                if (str_contains($message, 'does not exist') || str_contains($message, 'not found')) return Response::json(['ok' => false, 'error' => ['code' => 'mining_sample_not_found', 'message' => $message]], 404);
+                if (str_contains($message, 'required') || str_contains($message, 'does not belong') || str_contains($message, 'disabled') || str_contains($message, 'locked') || str_contains($message, 'analyzable')) return Response::json(['ok' => false, 'error' => ['code' => 'mining_analysis_rejected', 'message' => $message]], 409);
+                Logger::error('Raw resource sample analysis failed', ['character_id' => $characterId, 'lot_id' => $lotId, 'exception' => $e::class, 'message' => $message]);
+                return Response::json(['ok' => false, 'error' => ['code' => 'mining_analysis_failed', 'message' => 'The raw resource sample could not be analyzed. Check CORE logs.']], 500);
+            }
+        });
+
         $this->router->get('/api/characters/record', static function (Request $request) use ($characterService, $config): Response {
             if (!self::gameplayRequestAllowed($config)) return Response::json(['ok' => false, 'error' => ['code' => 'character_api_disabled', 'message' => 'Character records are available only in development mode from a local/private network.']], 403);
             $characterId = $request->query('character_id', '');
             if (!is_string($characterId) || trim($characterId) === '') return Response::json(['ok' => false, 'error' => ['code' => 'missing_character_id', 'message' => 'Provide a character_id query parameter.']], 400);
-            try { return Response::json(['ok' => true, 'character' => $characterService->getById($characterId)]); }
+            try { return Response::json(['ok' => true, 'character' => MiningService::redactHiddenResourceData($characterService->getById($characterId))]); }
             catch (Throwable $e) {
                 if (str_contains($e->getMessage(), 'does not exist')) return Response::json(['ok' => false, 'error' => ['code' => 'character_not_found', 'message' => $e->getMessage()]], 404);
                 Logger::error('Character record read failed', ['character_id' => $characterId, 'exception' => $e::class, 'message' => $e->getMessage()]);
@@ -811,6 +1362,48 @@ final class Application
                 Logger::error('Character crafting failed', ['character_id' => $characterId, 'universe_id' => $universeId, 'recipe_id' => $recipeId, 'exception' => $e::class, 'message' => $message]);
                 return Response::json(['ok' => false, 'error' => ['code' => 'crafting_failed', 'message' => 'Crafting could not be saved. Check CORE logs.']], 500);
             }
+        });
+
+        $this->router->get('/api/characters/crafting-window', static function (Request $request) use ($craftingWindowService, $moduleManagementService, $config): Response {
+            if (!self::gameplayRequestAllowed($config)) return Response::json(['ok' => false, 'error' => ['code' => 'crafting_api_disabled', 'message' => 'Sign in to access character crafting.']], 403);
+            $universeId = $request->query('universe_id', '');
+            $characterId = $request->query('character_id', '');
+            $showAll = $request->query('show_all_skills', '0') === '1';
+            if (!is_string($universeId) || !is_string($characterId) || trim($universeId) === '' || trim($characterId) === '') return Response::json(['ok' => false, 'error' => ['code' => 'invalid_crafting_catalog_request', 'message' => 'Provide universe_id and character_id.']], 400);
+            try {
+                if (!$moduleManagementService->isEnabled($universeId, 'core.skills')) return Response::json(['ok' => false, 'error' => ['code' => 'module_disabled', 'message' => 'Skills are disabled for this universe. Enable the Skills module to use skill-filtered crafting.']], 409);
+                return Response::json(['ok' => true] + $craftingWindowService->catalog(trim($universeId), trim($characterId), $showAll));
+            } catch (Throwable $e) {
+                $message = $e->getMessage();
+                if (str_contains($message, 'does not exist')) return Response::json(['ok' => false, 'error' => ['code' => 'crafting_target_not_found', 'message' => $message]], 404);
+                if (str_contains($message, 'do not belong') || str_contains($message, 'required')) return Response::json(['ok' => false, 'error' => ['code' => 'invalid_crafting_catalog_request', 'message' => $message]], 400);
+                Logger::error('Crafting window catalogue failed', ['character_id' => $characterId, 'universe_id' => $universeId, 'exception' => $e::class, 'message' => $message]);
+                return Response::json(['ok' => false, 'error' => ['code' => 'crafting_catalog_failed', 'message' => 'Crafting recipes could not be loaded. Check CORE logs.']], 500);
+            }
+        });
+
+        $this->router->get('/api/characters/crafting-window/status', static function (Request $request) use ($craftingWindowService, $config): Response {
+            if (!self::gameplayRequestAllowed($config)) return Response::json(['ok' => false, 'error' => ['code' => 'crafting_api_disabled', 'message' => 'Sign in to access character crafting.']], 403);
+            $universeId = $request->query('universe_id', ''); $characterId = $request->query('character_id', '');
+            if (!is_string($universeId) || !is_string($characterId) || trim($universeId) === '' || trim($characterId) === '') return Response::json(['ok' => false, 'error' => ['code' => 'invalid_crafting_status_request', 'message' => 'Provide universe_id and character_id.']], 400);
+            try { return Response::json(['ok' => true] + $craftingWindowService->status(trim($universeId), trim($characterId))); }
+            catch (Throwable $e) { $message=$e->getMessage(); if(str_contains($message,'does not exist'))return Response::json(['ok'=>false,'error'=>['code'=>'crafting_target_not_found','message'=>$message]],404); if(str_contains($message,'do not belong'))return Response::json(['ok'=>false,'error'=>['code'=>'invalid_crafting_status_request','message'=>$message]],400); Logger::error('Crafting status read failed',['character_id'=>$characterId,'exception'=>$e::class,'message'=>$message]);return Response::json(['ok'=>false,'error'=>['code'=>'crafting_status_failed','message'=>'Crafting status could not be loaded. Check CORE logs.']],500); }
+        });
+
+        $this->router->post('/api/characters/crafting-window/start', static function (Request $request) use ($craftingWindowService, $moduleManagementService, $config): Response {
+            if (!self::gameplayRequestAllowed($config)) return Response::json(['ok' => false, 'error' => ['code' => 'crafting_api_disabled', 'message' => 'Sign in to access character crafting.']], 403);
+            $body=$request->jsonBody();$universeId=is_string($body['universe_id']??null)?trim($body['universe_id']):'';$characterId=is_string($body['character_id']??null)?trim($body['character_id']):'';$recipeId=is_string($body['recipe_id']??null)?trim($body['recipe_id']):'';$inputs=$body['inputs']??null;$expectedRevision=$body['expected_revision']??null;
+            if($universeId===''||$characterId===''||$recipeId===''||!is_array($inputs)||!is_int($expectedRevision))return Response::json(['ok'=>false,'error'=>['code'=>'invalid_crafting_start_request','message'=>'Provide universe_id, character_id, recipe_id, input selections, and integer expected_revision.']],400);
+            try { if(!$moduleManagementService->isEnabled($universeId,'core.skills'))return Response::json(['ok'=>false,'error'=>['code'=>'module_disabled','message'=>'Skills are disabled for this universe.']],409);$result=$craftingWindowService->start($universeId,$characterId,$recipeId,$inputs,$expectedRevision);Logger::info('Persistent crafting job started',['character_id'=>$characterId,'universe_id'=>$universeId,'recipe_id'=>$recipeId,'job_id'=>$result['job']['id']??null]);return Response::json(['ok'=>true]+$result); }
+            catch(Throwable $e){$message=$e->getMessage();if(str_contains($message,'revision conflict'))return Response::json(['ok'=>false,'error'=>['code'=>'revision_conflict','message'=>$message]],409);if(str_contains($message,'does not exist'))return Response::json(['ok'=>false,'error'=>['code'=>'crafting_target_not_found','message'=>$message]],404);if(str_contains($message,'required')||str_contains($message,'must')||str_contains($message,'missing')||str_contains($message,'unavailable')||str_contains($message,'not match')||str_contains($message,'not in the required')||str_contains($message,'no longer')||str_contains($message,'already')||str_contains($message,'wait for')||str_contains($message,'belong')||str_contains($message,'Requires')||str_contains($message,'insufficient')||str_contains($message,'exactly'))return Response::json(['ok'=>false,'error'=>['code'=>'crafting_rejected','message'=>$message]],409);Logger::error('Persistent crafting start failed',['character_id'=>$characterId,'universe_id'=>$universeId,'exception'=>$e::class,'message'=>$message]);return Response::json(['ok'=>false,'error'=>['code'=>'crafting_start_failed','message'=>'Crafting could not be started. Check CORE logs.']],500);}
+        });
+
+        $this->router->post('/api/characters/crafting-window/collect', static function (Request $request) use ($craftingWindowService, $config): Response {
+            if (!self::gameplayRequestAllowed($config)) return Response::json(['ok' => false, 'error' => ['code' => 'crafting_api_disabled', 'message' => 'Sign in to access character crafting.']], 403);
+            $body=$request->jsonBody();$universeId=is_string($body['universe_id']??null)?trim($body['universe_id']):'';$characterId=is_string($body['character_id']??null)?trim($body['character_id']):'';$jobId=is_string($body['job_id']??null)?trim($body['job_id']):'';$expectedRevision=$body['expected_revision']??null;
+            if($universeId===''||$characterId===''||$jobId===''||!is_int($expectedRevision))return Response::json(['ok'=>false,'error'=>['code'=>'invalid_crafting_collect_request','message'=>'Provide universe_id, character_id, job_id, and integer expected_revision.']],400);
+            try{$result=$craftingWindowService->collect($universeId,$characterId,$jobId,$expectedRevision);return Response::json(['ok'=>true]+$result);}
+            catch(Throwable $e){$message=$e->getMessage();if(str_contains($message,'revision conflict')||str_contains($message,'already')||str_contains($message,'not complete')||str_contains($message,'could not be found')||str_contains($message,'no longer available')||str_contains($message,'belong'))return Response::json(['ok'=>false,'error'=>['code'=>'crafting_collect_rejected','message'=>$message]],409);Logger::error('Crafting output collection failed',['character_id'=>$characterId,'job_id'=>$jobId,'exception'=>$e::class,'message'=>$message]);return Response::json(['ok'=>false,'error'=>['code'=>'crafting_collect_failed','message'=>'Crafted output could not be moved to inventory. Check CORE logs.']],500);}
         });
 
         $this->router->post('/api/characters/fit', static function (Request $request) use ($fittingService, $config): Response {
@@ -1071,6 +1664,34 @@ final class Application
             }
         });
 
+        $this->router->post('/api/content/delete', static function (Request $request) use ($config): Response {
+            if (!self::developmentRequestAllowed($config)) return Response::json(['ok'=>false,'error'=>['code'=>'content_management_disabled','message'=>'Content editing is available only in development mode from a local/private network.']],403);
+            $body=$request->jsonBody(); $itemId=is_string($body['item_id']??null)?trim($body['item_id']):''; $action=is_string($body['action']??null)?$body['action']:'';
+            try { $result=(new \Core\Modules\ContentDeletionService(CORE_ROOT))->execute($itemId,$action); return Response::json(['ok'=>true,'result'=>$result]); }
+            catch(Throwable $e) { Logger::warning('Content deletion operation failed',['item_id'=>$itemId,'action'=>$action,'message'=>$e->getMessage()]); return Response::json(['ok'=>false,'error'=>['code'=>'content_deletion_failed','message'=>$e->getMessage()]],400); }
+        });
+        $this->router->post('/api/content/integrity-orphans', static function (Request $request) use ($config): Response {
+            if (!self::developmentRequestAllowed($config)) return Response::json(['ok'=>false,'error'=>['code'=>'content_management_disabled','message'=>'Integrity repair is available only from the local/private development Workbench.']],403);
+            try { return Response::json(['ok'=>true,'scan'=>(new \Core\Modules\ContentIntegrityRepairService(CORE_ROOT))->scan()]); }
+            catch (Throwable $e) { Logger::warning('Content integrity scan failed',['message'=>$e->getMessage()]); return Response::json(['ok'=>false,'error'=>['code'=>'content_integrity_scan_failed','message'=>$e->getMessage()]],400); }
+        });
+        $this->router->post('/api/content/integrity-sanitize', static function (Request $request) use ($config): Response {
+            if (!self::developmentRequestAllowed($config)) return Response::json(['ok'=>false,'error'=>['code'=>'content_management_disabled','message'=>'Integrity repair is available only from the local/private development Workbench.']],403);
+            $body=$request->jsonBody(); $itemId=is_string($body['item_id']??null)?trim($body['item_id']):'';
+            try { return Response::json(['ok'=>true,'result'=>(new \Core\Modules\ContentIntegrityRepairService(CORE_ROOT))->sanitize($itemId)]); }
+            catch (Throwable $e) { Logger::warning('Content integrity sanitation failed',['item_id'=>$itemId,'message'=>$e->getMessage()]); return Response::json(['ok'=>false,'error'=>['code'=>'content_integrity_sanitize_failed','message'=>$e->getMessage()]],400); }
+        });
+
+        $this->router->get('/api/maintenance/report', static function (Request $request) use ($config): Response {
+            if (!self::developmentRequestAllowed($config)) return Response::json(['ok'=>false,'error'=>['code'=>'maintenance_access_denied','message'=>'Maintenance reports are available only from the local/private development Workbench.']],403);
+            $service=new \Core\Modules\MaintenanceService(CORE_ROOT,$config['maintenance']??[]); return Response::json(['ok'=>true,'report'=>$service->latest()]);
+        });
+        $this->router->post('/api/maintenance/run', static function (Request $request) use ($config): Response {
+            if (!self::developmentRequestAllowed($config)) return Response::json(['ok'=>false,'error'=>['code'=>'maintenance_access_denied','message'=>'Maintenance QA is available only from the local/private development Workbench.']],403);
+            try { $report=(new \Core\Modules\MaintenanceService(CORE_ROOT,$config['maintenance']??[]))->run(true); return Response::json(['ok'=>true,'report'=>$report]); }
+            catch(Throwable $e) { Logger::warning('Manual maintenance run failed',['message'=>$e->getMessage()]); return Response::json(['ok'=>false,'error'=>['code'=>'maintenance_run_failed','message'=>$e->getMessage()]],500); }
+        });
+
         $this->router->get('/', static fn(): Response => Response::json([
             'name' => 'CORE',
             'message' => 'CORE foundation is running.',
@@ -1082,6 +1703,10 @@ final class Application
                 'GET /api/content/discoveries',
                 'GET /api/content/ship-modules',
                 'GET /api/characters/record?character_id=... (account-owned character or trusted Workbench)',
+                'GET /api/characters/skills?character_id=... (account-owned character or trusted Workbench)',
+                'GET /api/mining/deposits?universe_id=...&character_id=...&world_id=... (account-owned character or trusted Workbench)',
+                'POST /api/mining/survey with universe_id, character_id, world_id, and expected_revision',
+                'POST /api/mining/extract with universe_id, character_id, world_id, deposit_id, quantity, and expected_revision',
                 'GET /api/universe/preview?seed=your-seed',
                 'POST /api/universe with JSON {"seed":"your-seed"}',
                 'GET /api/characters?universe_id=... (signed-in account session or trusted development Workbench)',
@@ -1102,6 +1727,14 @@ final class Application
     private static function gameplayRequestAllowed(array $config): bool
     {
         return self::developmentRequestAllowed($config) || \Core\Http\PlayerApiSecurity::currentUserId() !== null;
+    }
+
+    private static function iniSizeToBytes(string $value): int
+    {
+        if ($value === '') return 0;
+        $unit = strtolower(substr($value, -1));
+        $number = (float)$value;
+        return (int)match ($unit) { 'g' => $number * 1024 * 1024 * 1024, 'm' => $number * 1024 * 1024, 'k' => $number * 1024, default => $number };
     }
 
     private static function developmentRequestAllowed(array $config): bool

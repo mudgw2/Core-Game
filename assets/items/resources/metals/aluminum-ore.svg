@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <g id="aluminum-ore-specimen">
+    
+    <polygon points="34,94 64,115 96,97 86,74 52,78" fill="#465363" />
+    <polygon points="64,115 96,97 110,69 86,74" fill="#36414f" />
+    <polygon points="34,94 52,78 25,62 19,79" fill="#536275" />
+    <polygon points="52,78 86,74 72,56 44,58" fill="#5e6e82" />
+
+    
+    <polygon points="86,74 110,69 102,42 78,44" fill="#6f8096" />
+    <polygon points="78,44 102,42 84,22 65,29" fill="#8597ad" />
+    <polygon points="65,29 84,22 57,13 48,26" fill="#9baec4" />
+
+    
+    <polygon points="48,26 57,13 33,23 24,41" fill="#bcc9d9" />
+    <polygon points="24,41 33,23 16,44 25,62" fill="#a5b4c7" />
+    <polygon points="24,41 48,26 44,58 25,62" fill="#cad5e3" />
+    <polygon points="48,26 65,29 72,56 44,58" fill="#b3c1d2" />
+
+    
+    <polygon points="25,62 44,58 52,78 34,94" fill="#7c8da3" />
+    <polygon points="72,56 86,74 68,84 52,78" fill="#69798e" />
+    <polygon points="84,22 102,42 88,53 78,44" fill="#78889e" />
+
+    
+    <polygon points="33,23 57,13 48,26 24,41" fill="#e6edf5" />
+    <polygon points="16,44 33,23 24,41" fill="#d3dde8" />
+    <polygon points="48,26 65,29 56,41 44,58" fill="#d7e1ec" />
+
+    
+    <polyline points="33,23 48,26 65,29 84,22" fill="none" stroke="#f5f8fc" stroke-width="1.2" stroke-linejoin="round" opacity="0.8" />
+    <polyline points="24,41 44,58 72,56 86,74 64,115" fill="none" stroke="#2a333f" stroke-width="1.4" stroke-linejoin="round" opacity="0.65" />
+  </g>
+</svg>

@@ -1,0 +1,23 @@
+CORE 0.1.263 QA REPORT
+
+Targeted validation
+- JavaScript syntax check: PASS (node --check assets/admin.js)
+- PHP syntax check: PASS (api/content-material-categories.php)
+- PHP syntax check: PASS (tests/run.php)
+- Direct material-category endpoint smoke test: PASS (HTTP 200, application/json)
+- Universe recipe endpoint smoke test: PASS (HTTP 200, application/json; starter recipes returned for a test universe)
+- Regression test: PASS — material-category endpoint wrapper dispatches to the registered application route.
+- Regression test: PASS — recipe listing does not await item or material-category lookups.
+
+Full automated suite against the supplied reconstructed source snapshot
+- 245 PASS
+- 3 FAIL
+
+The three failures are source-snapshot limitations outside this patch:
+1. Existing character crafting test expects a legacy empty-catalog behavior that the supplied source does not provide.
+2. Existing Browser QA endpoint contract assertion does not match the supplied api/qa.php implementation.
+3. Existing missing-item integrity repair test references ContentIntegrityRepairService, which is absent from the supplied archive.
+
+The user's latest reported live QA result before this patch was 246 tests passed. This patch's local reconstructed-snapshot result is not represented as a replacement for that live result.
+
+Live browser QA is still required after installation. Confirm that the selected universe's existing recipes appear, then open a recipe for editing to verify item/category selectors.

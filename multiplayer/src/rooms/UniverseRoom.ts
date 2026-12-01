@@ -132,10 +132,14 @@ export class UniverseRoom extends Room {
 
   private setInitialOrFlightPosition(client: Client, value: unknown): void {
     const player = this.playerPresence.get(client.sessionId);
-    // Position initialization/flight landing is restricted to PHP-authenticated
-    // game clients. Coordinates are finite and bounded; normal movement remains
+    // The room only contains clients that passed onAuth (PHP HMAC grant or the
+    // explicitly enabled development join token). Both trusted session types
+    // must initialize at the validated world spawn; otherwise development
+    // clients remain at the origin and snap there on their first movement tick.
+    // Coordinates are finite and bounded; normal movement remains
     // server-simulated from directional input.
-    if (!player || player.authMode !== "php" || !value || typeof value !== "object" || Array.isArray(value)) return;
+    if (!player || (player.authMode !== "php" && player.authMode !== "development")
+      || !value || typeof value !== "object" || Array.isArray(value)) return;
     const candidate = value as Record<string, unknown>;
     const x = Number(candidate.x);
     const z = Number(candidate.z);

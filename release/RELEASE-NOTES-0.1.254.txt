@@ -1,0 +1,19 @@
+CORE 0.1.254 — Browser QA suite synchronization and isolated gameplay fixtures
+
+WHAT CHANGED
+- Fixed the discrepancy between Workbench automated QA and the CLI test runner. The browser endpoint previously carried a stale 173-test suite with legacy assumptions about live recipe, discovery and ship-module definitions.
+- The Workbench endpoint now executes the canonical tests/run.php suite and returns structured JSON with the same version, test count, pass/fail totals, and per-test details as the CLI run.
+- Added a scoped ContentCatalog content-root override for isolated QA fixtures. The override is restored in a finally block and does not alter live catalogue files.
+- Added positive-path tests for system discovery, investigation rewards, recipe crafting, and ship-module installation using temporary fixture definitions.
+- Kept empty live recipe, discovery and ship-module catalogues valid; no junk or legacy definitions are restored to production content.
+- Corrected a content-management backup test so its original fixture recipe is actually written before the save/backup operation.
+
+VALIDATION
+- php tests/run.php: 241 PASS, 0 FAIL.
+- Simulated local POST to api/qa.php: valid JSON, 241 PASS, 0 FAIL.
+- PHP syntax checks: PASS for all modified PHP files.
+- Live Apache/browser QA: NOT PERFORMED. Please run Operations & QA after installing the patch.
+- Live content catalogue files were not modified.
+
+PATCH CONTENT
+- Updated files only. No replacement of live content catalogues, player records, Universe data, or storage assets.

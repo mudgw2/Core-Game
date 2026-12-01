@@ -1,0 +1,26 @@
+{
+    "id": "wld_40f16e1bfbd913fca806_r2_08934b4a",
+    "world_id": "wld_40f16e1bfbd913fca806",
+    "universe_id": "uni_61825461bd7155d0c191d01e",
+    "system_id": "sys_7c6a9d2f7d9b50a9",
+    "revision": 2,
+    "previous_revision": 1,
+    "mode": "regenerate",
+    "seed": "WLD-FB96BE7C19BD9F12B0AF5886",
+    "generator_versions": {
+        "geography": 2,
+        "terrain": 1,
+        "climate": 1
+    },
+    "snapshot_id": "wld_40f16e1bfbd913fca806_r1_20261130033639_ee5583",
+    "actor": "workbench",
+    "created_at": "2026-11-30T03:36:39+00:00",
+    "result": "generated_baseline_committed",
+    "reconciliation": {
+        "status": "not_required_no_registered_player_world_objects",
+        "restored": 0,
+        "relocated": 0,
+        "conflicts": 0
+    },
+    "persistent_player_data_modified": false
+}

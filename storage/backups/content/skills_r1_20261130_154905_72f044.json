@@ -1,0 +1,29 @@
+{
+  "schema_version": 1,
+  "content_version": "0.1.0",
+  "description": "Initial data-driven skill definitions. Skill progress is persisted on each character.",
+  "experience_per_level": 100,
+  "entries": {
+    "surveying": {
+      "label": "Surveying",
+      "description": "Locate and classify useful natural and artificial resources.",
+      "category": "Exploration",
+      "governing_attribute": "intelligence",
+      "max_level": 5
+    },
+    "geology": {
+      "label": "Geology",
+      "description": "Interpret planetary formations and identify mineral-bearing strata.",
+      "category": "Science",
+      "governing_attribute": "intelligence",
+      "max_level": 5
+    },
+    "mining": {
+      "label": "Mining",
+      "description": "Extract mineral resources efficiently and safely.",
+      "category": "Industry",
+      "governing_attribute": "strength",
+      "max_level": 5
+    }
+  }
+}

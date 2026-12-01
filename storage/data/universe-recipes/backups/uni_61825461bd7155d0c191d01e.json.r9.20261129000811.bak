@@ -1,0 +1,47 @@
+{
+    "schema_version": 1,
+    "universe_id": "uni_61825461bd7155d0c191d01e",
+    "revision": 9,
+    "updated_at": "2026-11-28T23:09:19+00:00",
+    "entries": {
+        "iron_ingot": {
+            "label": "Iron Ingot",
+            "description": "An Iron Ingot",
+            "inputs": [
+                {
+                    "item_id": "iron_ore",
+                    "quantity": 2
+                }
+            ],
+            "outputs": [
+                {
+                    "item_id": "iron_ingot",
+                    "quantity": 1
+                }
+            ],
+            "enabled": true,
+            "deleted_at": null,
+            "required_skills": [
+                {
+                    "skill_id": "geology",
+                    "minimum_level": 1
+                }
+            ],
+            "required_tools": [
+                {
+                    "item_id": "mortar_pestle",
+                    "quantity": 1
+                }
+            ],
+            "crafting_time": {
+                "years": 0,
+                "months": 0,
+                "days": 0,
+                "hours": 0,
+                "minutes": 0,
+                "seconds": 0
+            },
+            "crafting_cost": null
+        }
+    }
+}

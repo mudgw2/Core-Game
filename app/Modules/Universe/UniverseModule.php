@@ -28,6 +28,8 @@ final class UniverseModule implements ModuleInterface
 
         $backups = new UniverseBackupService($storage, dirname($storagePath) . '/backups');
         $services->set('universe.service', new UniverseService($storage));
+        $services->set('universe.listing', new UniverseListingService($storage));
+        $services->set('universe.workbench_selection', new UniverseWorkbenchSelectionService($storage));
         $services->set('universe.lifecycle', new UniverseLifecycleService($storage));
         $services->set('navigation.routes', new NavigationRouteService($storage));
         $services->set('universe.backups', $backups);

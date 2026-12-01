@@ -1,0 +1,8 @@
+CORE 0.1.268 — World-generation repair scope and dry-spawn correction
+
+- Repair Missing Generation is explicitly reported and tested as a selected-world-only operation. Its result identifies the target world, repaired assets, unchanged assets, and spawn suitability.
+- Inspection now treats a fully hydrographic (hydrographics 10) world as incomplete when its terrain definition lacks the generated dry starter-island support required by surface-character initialization.
+- Repair adds that missing procedural starter-island definition while preserving authored terrain modifications and the world's UWP/hydrographics value.
+- The starter island is deterministic from the world's stable terrain seed and is consumed by the planetary surface sampler and initial dry-spawn selection.
+- Sibling worlds, character records, and player data are not repair targets.
+- Existing valid geography and climate are retained; only missing/invalid required generated assets are rebuilt.

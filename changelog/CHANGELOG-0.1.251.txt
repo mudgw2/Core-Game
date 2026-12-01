@@ -1,0 +1,13 @@
+CORE 0.1.251 — Content catalog numeric round-trip verification fix
+
+- Fixed item catalog saves failing temporary-file verification when numeric universal properties (TL, QL, Cost, Weight, Durability) were normalized to floats.
+- JSON serialization now preserves zero fractional parts so values such as 1.0 round-trip as floats rather than becoming integers and failing strict verification.
+- Added a regression test that saves and reloads numeric item properties through ContentManagementService.
+
+Verification
+- CLI test suite: 237 PASS, 0 FAIL.
+- Changed PHP syntax: PASS.
+- Live Apache/browser QA: not performed.
+
+Install
+Extract this updated-files-only patch into the CORE application root, preserving paths. No storage or player data is included.

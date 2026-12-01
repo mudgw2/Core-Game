@@ -93,7 +93,7 @@
     "current_system_id": "sys_1570cf07b799d349",
     "current_constellation_id": "con_b5bf388ef31b940e",
     "created_at": "2026-11-18T16:23:45+00:00",
-    "revision": 1,
+    "revision": 60,
     "exploration": {
         "explored_systems": [
             {
@@ -103,5 +103,3478 @@
                 "first_visited_revision": 1
             }
         ]
-    }
+    },
+    "mining": {
+        "schema_version": 3,
+        "worlds": {
+            "wld_abe8ab9524af32656e1b": {
+                "world_id": "wld_abe8ab9524af32656e1b",
+                "system_id": "sys_1570cf07b799d349",
+                "world_name": "World 01-1",
+                "spawn_cycle_id": "cycle_1484",
+                "spawn_cycle_starts_at": "2026-11-19T00:00:00+00:00",
+                "spawn_cycle_ends_at": "2026-12-03T00:00:00+00:00",
+                "deposits": {
+                    "dep_12d4181f19530327a092": {
+                        "id": "dep_12d4181f19530327a092",
+                        "type": "iron_ore",
+                        "resource_type": "iron_ore",
+                        "label": "Iron Ore field sample",
+                        "description": "Ferrous mineral material suitable for structural metals and common alloy production.",
+                        "resource": "iron_ore",
+                        "resource_label": "Iron Ore",
+                        "category": "ferrous_metal",
+                        "acquisition_method": "hand_sampling",
+                        "difficulty": 1,
+                        "spawn_active": true,
+                        "spawn_cycle_id": "cycle_1484",
+                        "cycle_ends_at": "2026-12-03T00:00:00+00:00",
+                        "initial_units": 118,
+                        "remaining_units": 78,
+                        "extracted_units": 40,
+                        "quality_level": 88,
+                        "characteristics": {
+                            "overall_quality": 88,
+                            "conductivity": 44,
+                            "shock_resistance": 38,
+                            "unit_toughness": 88
+                        },
+                        "quality_discovered": false,
+                        "spawn_fingerprint": "ac857a44506e7834cff956c3bb84f22f5c9bdab153820d336a286f86fc996981",
+                        "last_extraction_heat_percent": 84,
+                        "last_extraction_survey_cell": {
+                            "row": 4,
+                            "column": 4
+                        }
+                    },
+                    "dep_3be5577d628c12cfbc22": {
+                        "id": "dep_3be5577d628c12cfbc22",
+                        "type": "copper_ore",
+                        "resource_type": "copper_ore",
+                        "label": "Copper Ore field sample",
+                        "description": "Conductive non-ferrous mineral material used in electrical and specialist components.",
+                        "resource": "copper_ore",
+                        "resource_label": "Copper Ore",
+                        "category": "non_ferrous_metal",
+                        "acquisition_method": "hand_sampling",
+                        "difficulty": 1,
+                        "spawn_active": true,
+                        "spawn_cycle_id": "cycle_1484",
+                        "cycle_ends_at": "2026-12-03T00:00:00+00:00",
+                        "initial_units": 130,
+                        "remaining_units": 110,
+                        "extracted_units": 20,
+                        "quality_level": 55,
+                        "characteristics": {
+                            "overall_quality": 55,
+                            "conductivity": 87,
+                            "shock_resistance": 6,
+                            "unit_toughness": 35
+                        },
+                        "quality_discovered": false,
+                        "spawn_fingerprint": "5bb8f336ce85d71fa782c41a5bea565aa59b77799850eada7211cbfb12a7811b",
+                        "last_extraction_heat_percent": 71,
+                        "last_extraction_survey_cell": {
+                            "row": 1,
+                            "column": 1
+                        }
+                    },
+                    "dep_9d4704c29c8028b9de0c": {
+                        "id": "dep_9d4704c29c8028b9de0c",
+                        "type": "aluminum_ore",
+                        "resource_type": "aluminum_ore",
+                        "label": "Aluminum Ore field sample",
+                        "description": "Lightweight non-ferrous mineral material used in structural alloys and manufactured parts.",
+                        "resource": "aluminum_ore",
+                        "resource_label": "Aluminum Ore",
+                        "category": "non_ferrous_metal",
+                        "acquisition_method": "hand_sampling",
+                        "difficulty": 1,
+                        "spawn_active": true,
+                        "spawn_cycle_id": "cycle_1484",
+                        "cycle_ends_at": "2026-12-03T00:00:00+00:00",
+                        "initial_units": 148,
+                        "remaining_units": 128,
+                        "extracted_units": 20,
+                        "quality_level": 3,
+                        "characteristics": {
+                            "overall_quality": 3,
+                            "conductivity": 63,
+                            "shock_resistance": 36,
+                            "unit_toughness": 5
+                        },
+                        "quality_discovered": false,
+                        "spawn_fingerprint": "1ad9745394511c3830462dc288335172f1d9d9d731e46fc4126f728337d8d27c",
+                        "last_extraction_heat_percent": 36,
+                        "last_extraction_survey_cell": {
+                            "row": 4,
+                            "column": 4
+                        }
+                    },
+                    "dep_acf5c7730b28483ef38e": {
+                        "id": "dep_acf5c7730b28483ef38e",
+                        "type": "silicate_ore",
+                        "resource_type": "silicate_ore",
+                        "label": "Silicate Ore field sample",
+                        "description": "Silicate-rich geological material used as a base mineral feedstock.",
+                        "resource": "silicate_ore",
+                        "resource_label": "Silicate Ore",
+                        "category": "silicate_ore",
+                        "acquisition_method": "hand_sampling",
+                        "difficulty": 1,
+                        "spawn_active": true,
+                        "spawn_cycle_id": "cycle_1484",
+                        "cycle_ends_at": "2026-12-03T00:00:00+00:00",
+                        "initial_units": 162,
+                        "remaining_units": 162,
+                        "extracted_units": 0,
+                        "quality_level": 97,
+                        "characteristics": {
+                            "overall_quality": 97,
+                            "conductivity": 53,
+                            "shock_resistance": 99,
+                            "unit_toughness": 11
+                        },
+                        "quality_discovered": false,
+                        "spawn_fingerprint": "4a7dcd49fa9067f18df2d37072efac5c3cb7299a182eecfe7cc65a520dac1406"
+                    },
+                    "dep_153646b81d63851747e3": {
+                        "id": "dep_153646b81d63851747e3",
+                        "type": "crystalline_gemstone",
+                        "resource_type": "crystalline_gemstone",
+                        "label": "Crystalline Gemstone field sample",
+                        "description": "Crystalline mineral material with specialist optical and high-value manufacturing applications.",
+                        "resource": "crystalline_gemstone",
+                        "resource_label": "Crystalline Gemstone",
+                        "category": "crystalline_gemstone",
+                        "acquisition_method": "hand_sampling",
+                        "difficulty": 1,
+                        "spawn_active": true,
+                        "spawn_cycle_id": "cycle_1484",
+                        "cycle_ends_at": "2026-12-03T00:00:00+00:00",
+                        "initial_units": 16,
+                        "remaining_units": 0,
+                        "extracted_units": 16,
+                        "quality_level": 45,
+                        "characteristics": {
+                            "overall_quality": 45,
+                            "conductivity": 72,
+                            "shock_resistance": 73,
+                            "unit_toughness": 97
+                        },
+                        "quality_discovered": false,
+                        "spawn_fingerprint": "213171c267225184ad94e89c6ec9476370d8827c5719eeb0bd87ff51481b6c65",
+                        "last_extraction_heat_percent": 84,
+                        "last_extraction_survey_cell": {
+                            "row": 4,
+                            "column": 4
+                        }
+                    }
+                },
+                "surveyed_cells": {
+                    "scan_19217_38188_cycle_1484": {
+                        "latitude": 6.08904,
+                        "longitude": 12.026863,
+                        "surveyed_at": "2026-11-27T01:35:16+00:00",
+                        "surveying_level": 1
+                    },
+                    "scan_19193_38215_cycle_1484": {
+                        "latitude": 5.966148,
+                        "longitude": 12.11572,
+                        "surveyed_at": "2026-11-27T03:42:24+00:00",
+                        "surveying_level": 1
+                    },
+                    "scan_19193_38216_cycle_1484": {
+                        "latitude": 5.96611,
+                        "longitude": 12.120856,
+                        "surveyed_at": "2026-11-27T04:17:19+00:00",
+                        "surveying_level": 1
+                    },
+                    "scan_19193_38216_cycle_1484:hand": {
+                        "latitude": 5.96611,
+                        "longitude": 12.120856,
+                        "surveyed_at": "2026-11-27T22:57:11+00:00",
+                        "surveying_level": 1
+                    },
+                    "scan_19193_38216_cycle_1484:scanner": {
+                        "latitude": 5.96611,
+                        "longitude": 12.120856,
+                        "surveyed_at": "2026-11-27T22:42:40+00:00",
+                        "surveying_level": 1
+                    }
+                },
+                "surveys": {
+                    "copper_ore": {
+                        "scan_key": "scan_19193_38216_cycle_1484:hand",
+                        "map": {
+                            "schema_version": 2,
+                            "generator": "CORE-RESOURCE-HEAT-FIELD-V2",
+                            "resource_id": "copper_ore",
+                            "resource_label": "Copper Ore",
+                            "spawn_active": true,
+                            "spawn_cycle_id": "cycle_1484",
+                            "cycle_ends_at": "2026-12-03T00:00:00+00:00",
+                            "grid_size": 2,
+                            "range_meters": 60,
+                            "surveying_level": 1,
+                            "center": {
+                                "latitude": 5.96611,
+                                "longitude": 12.120856
+                            },
+                            "cells": [
+                                {
+                                    "row": 0,
+                                    "column": 0,
+                                    "concentration_percent": 100,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 5.966587,
+                                    "longitude": 12.120376
+                                },
+                                {
+                                    "row": 0,
+                                    "column": 1,
+                                    "concentration_percent": 97,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 5.966587,
+                                    "longitude": 12.120856
+                                },
+                                {
+                                    "row": 1,
+                                    "column": 0,
+                                    "concentration_percent": 69,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 5.96611,
+                                    "longitude": 12.120376
+                                },
+                                {
+                                    "row": 1,
+                                    "column": 1,
+                                    "concentration_percent": 71,
+                                    "zone": "hot",
+                                    "is_player_position": true,
+                                    "latitude": 5.96611,
+                                    "longitude": 12.120856
+                                }
+                            ],
+                            "generated_at": "2026-11-27T22:57:11+00:00",
+                            "survey_method": "hand_survey",
+                            "scanner_equipped": false,
+                            "surveyed_at": "2026-11-27T22:57:11+00:00"
+                        }
+                    },
+                    "aluminum_ore": {
+                        "scan_key": "scan_19193_38216_cycle_1484",
+                        "map": {
+                            "schema_version": 2,
+                            "generator": "CORE-RESOURCE-HEAT-FIELD-V2",
+                            "resource_id": "aluminum_ore",
+                            "resource_label": "Aluminum Ore",
+                            "spawn_active": true,
+                            "spawn_cycle_id": "cycle_1484",
+                            "cycle_ends_at": "2026-12-03T00:00:00+00:00",
+                            "grid_size": 9,
+                            "range_meters": 260,
+                            "surveying_level": 1,
+                            "center": {
+                                "latitude": 5.96611,
+                                "longitude": 12.120856
+                            },
+                            "cells": [
+                                {
+                                    "row": 0,
+                                    "column": 0,
+                                    "concentration_percent": 18,
+                                    "zone": "cold",
+                                    "is_player_position": false,
+                                    "latitude": 5.968179,
+                                    "longitude": 12.118776
+                                },
+                                {
+                                    "row": 0,
+                                    "column": 1,
+                                    "concentration_percent": 36,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 5.968179,
+                                    "longitude": 12.119296
+                                },
+                                {
+                                    "row": 0,
+                                    "column": 2,
+                                    "concentration_percent": 41,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 5.968179,
+                                    "longitude": 12.119816
+                                },
+                                {
+                                    "row": 0,
+                                    "column": 3,
+                                    "concentration_percent": 72,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 5.968179,
+                                    "longitude": 12.120336
+                                },
+                                {
+                                    "row": 0,
+                                    "column": 4,
+                                    "concentration_percent": 82,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 5.968179,
+                                    "longitude": 12.120856
+                                },
+                                {
+                                    "row": 0,
+                                    "column": 5,
+                                    "concentration_percent": 86,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 5.968179,
+                                    "longitude": 12.121376
+                                },
+                                {
+                                    "row": 0,
+                                    "column": 6,
+                                    "concentration_percent": 53,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 5.968179,
+                                    "longitude": 12.121896
+                                },
+                                {
+                                    "row": 0,
+                                    "column": 7,
+                                    "concentration_percent": 82,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 5.968179,
+                                    "longitude": 12.122417
+                                },
+                                {
+                                    "row": 0,
+                                    "column": 8,
+                                    "concentration_percent": 83,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 5.968179,
+                                    "longitude": 12.122937
+                                },
+                                {
+                                    "row": 1,
+                                    "column": 0,
+                                    "concentration_percent": 10,
+                                    "zone": "cold",
+                                    "is_player_position": false,
+                                    "latitude": 5.967662,
+                                    "longitude": 12.118776
+                                },
+                                {
+                                    "row": 1,
+                                    "column": 1,
+                                    "concentration_percent": 51,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 5.967662,
+                                    "longitude": 12.119296
+                                },
+                                {
+                                    "row": 1,
+                                    "column": 2,
+                                    "concentration_percent": 58,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 5.967662,
+                                    "longitude": 12.119816
+                                },
+                                {
+                                    "row": 1,
+                                    "column": 3,
+                                    "concentration_percent": 66,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 5.967662,
+                                    "longitude": 12.120336
+                                },
+                                {
+                                    "row": 1,
+                                    "column": 4,
+                                    "concentration_percent": 75,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 5.967662,
+                                    "longitude": 12.120856
+                                },
+                                {
+                                    "row": 1,
+                                    "column": 5,
+                                    "concentration_percent": 91,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 5.967662,
+                                    "longitude": 12.121376
+                                },
+                                {
+                                    "row": 1,
+                                    "column": 6,
+                                    "concentration_percent": 76,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 5.967662,
+                                    "longitude": 12.121896
+                                },
+                                {
+                                    "row": 1,
+                                    "column": 7,
+                                    "concentration_percent": 96,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 5.967662,
+                                    "longitude": 12.122417
+                                },
+                                {
+                                    "row": 1,
+                                    "column": 8,
+                                    "concentration_percent": 96,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 5.967662,
+                                    "longitude": 12.122937
+                                },
+                                {
+                                    "row": 2,
+                                    "column": 0,
+                                    "concentration_percent": 24,
+                                    "zone": "cold",
+                                    "is_player_position": false,
+                                    "latitude": 5.967144,
+                                    "longitude": 12.118776
+                                },
+                                {
+                                    "row": 2,
+                                    "column": 1,
+                                    "concentration_percent": 77,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 5.967144,
+                                    "longitude": 12.119296
+                                },
+                                {
+                                    "row": 2,
+                                    "column": 2,
+                                    "concentration_percent": 80,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 5.967144,
+                                    "longitude": 12.119816
+                                },
+                                {
+                                    "row": 2,
+                                    "column": 3,
+                                    "concentration_percent": 47,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 5.967144,
+                                    "longitude": 12.120336
+                                },
+                                {
+                                    "row": 2,
+                                    "column": 4,
+                                    "concentration_percent": 46,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 5.967144,
+                                    "longitude": 12.120856
+                                },
+                                {
+                                    "row": 2,
+                                    "column": 5,
+                                    "concentration_percent": 68,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 5.967144,
+                                    "longitude": 12.121376
+                                },
+                                {
+                                    "row": 2,
+                                    "column": 6,
+                                    "concentration_percent": 94,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 5.967144,
+                                    "longitude": 12.121896
+                                },
+                                {
+                                    "row": 2,
+                                    "column": 7,
+                                    "concentration_percent": 80,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 5.967144,
+                                    "longitude": 12.122417
+                                },
+                                {
+                                    "row": 2,
+                                    "column": 8,
+                                    "concentration_percent": 78,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 5.967144,
+                                    "longitude": 12.122937
+                                },
+                                {
+                                    "row": 3,
+                                    "column": 0,
+                                    "concentration_percent": 95,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 5.966627,
+                                    "longitude": 12.118776
+                                },
+                                {
+                                    "row": 3,
+                                    "column": 1,
+                                    "concentration_percent": 66,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 5.966627,
+                                    "longitude": 12.119296
+                                },
+                                {
+                                    "row": 3,
+                                    "column": 2,
+                                    "concentration_percent": 46,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 5.966627,
+                                    "longitude": 12.119816
+                                },
+                                {
+                                    "row": 3,
+                                    "column": 3,
+                                    "concentration_percent": 14,
+                                    "zone": "cold",
+                                    "is_player_position": false,
+                                    "latitude": 5.966627,
+                                    "longitude": 12.120336
+                                },
+                                {
+                                    "row": 3,
+                                    "column": 4,
+                                    "concentration_percent": 20,
+                                    "zone": "cold",
+                                    "is_player_position": false,
+                                    "latitude": 5.966627,
+                                    "longitude": 12.120856
+                                },
+                                {
+                                    "row": 3,
+                                    "column": 5,
+                                    "concentration_percent": 18,
+                                    "zone": "cold",
+                                    "is_player_position": false,
+                                    "latitude": 5.966627,
+                                    "longitude": 12.121376
+                                },
+                                {
+                                    "row": 3,
+                                    "column": 6,
+                                    "concentration_percent": 54,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 5.966627,
+                                    "longitude": 12.121896
+                                },
+                                {
+                                    "row": 3,
+                                    "column": 7,
+                                    "concentration_percent": 14,
+                                    "zone": "cold",
+                                    "is_player_position": false,
+                                    "latitude": 5.966627,
+                                    "longitude": 12.122417
+                                },
+                                {
+                                    "row": 3,
+                                    "column": 8,
+                                    "concentration_percent": 10,
+                                    "zone": "cold",
+                                    "is_player_position": false,
+                                    "latitude": 5.966627,
+                                    "longitude": 12.122937
+                                },
+                                {
+                                    "row": 4,
+                                    "column": 0,
+                                    "concentration_percent": 49,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 5.96611,
+                                    "longitude": 12.118776
+                                },
+                                {
+                                    "row": 4,
+                                    "column": 1,
+                                    "concentration_percent": 42,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 5.96611,
+                                    "longitude": 12.119296
+                                },
+                                {
+                                    "row": 4,
+                                    "column": 2,
+                                    "concentration_percent": 37,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 5.96611,
+                                    "longitude": 12.119816
+                                },
+                                {
+                                    "row": 4,
+                                    "column": 3,
+                                    "concentration_percent": 30,
+                                    "zone": "cold",
+                                    "is_player_position": false,
+                                    "latitude": 5.96611,
+                                    "longitude": 12.120336
+                                },
+                                {
+                                    "row": 4,
+                                    "column": 4,
+                                    "concentration_percent": 36,
+                                    "zone": "warm",
+                                    "is_player_position": true,
+                                    "latitude": 5.96611,
+                                    "longitude": 12.120856
+                                },
+                                {
+                                    "row": 4,
+                                    "column": 5,
+                                    "concentration_percent": 36,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 5.96611,
+                                    "longitude": 12.121376
+                                },
+                                {
+                                    "row": 4,
+                                    "column": 6,
+                                    "concentration_percent": 44,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 5.96611,
+                                    "longitude": 12.121896
+                                },
+                                {
+                                    "row": 4,
+                                    "column": 7,
+                                    "concentration_percent": 34,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 5.96611,
+                                    "longitude": 12.122417
+                                },
+                                {
+                                    "row": 4,
+                                    "column": 8,
+                                    "concentration_percent": 32,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 5.96611,
+                                    "longitude": 12.122937
+                                },
+                                {
+                                    "row": 5,
+                                    "column": 0,
+                                    "concentration_percent": 0,
+                                    "zone": "cold",
+                                    "is_player_position": false,
+                                    "latitude": 5.965593,
+                                    "longitude": 12.118776
+                                },
+                                {
+                                    "row": 5,
+                                    "column": 1,
+                                    "concentration_percent": 18,
+                                    "zone": "cold",
+                                    "is_player_position": false,
+                                    "latitude": 5.965593,
+                                    "longitude": 12.119296
+                                },
+                                {
+                                    "row": 5,
+                                    "column": 2,
+                                    "concentration_percent": 49,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 5.965593,
+                                    "longitude": 12.119816
+                                },
+                                {
+                                    "row": 5,
+                                    "column": 3,
+                                    "concentration_percent": 91,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 5.965593,
+                                    "longitude": 12.120336
+                                },
+                                {
+                                    "row": 5,
+                                    "column": 4,
+                                    "concentration_percent": 59,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 5.965593,
+                                    "longitude": 12.120856
+                                },
+                                {
+                                    "row": 5,
+                                    "column": 5,
+                                    "concentration_percent": 56,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 5.965593,
+                                    "longitude": 12.121376
+                                },
+                                {
+                                    "row": 5,
+                                    "column": 6,
+                                    "concentration_percent": 28,
+                                    "zone": "cold",
+                                    "is_player_position": false,
+                                    "latitude": 5.965593,
+                                    "longitude": 12.121896
+                                },
+                                {
+                                    "row": 5,
+                                    "column": 7,
+                                    "concentration_percent": 82,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 5.965593,
+                                    "longitude": 12.122417
+                                },
+                                {
+                                    "row": 5,
+                                    "column": 8,
+                                    "concentration_percent": 88,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 5.965593,
+                                    "longitude": 12.122937
+                                },
+                                {
+                                    "row": 6,
+                                    "column": 0,
+                                    "concentration_percent": 35,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 5.965075,
+                                    "longitude": 12.118776
+                                },
+                                {
+                                    "row": 6,
+                                    "column": 1,
+                                    "concentration_percent": 1,
+                                    "zone": "cold",
+                                    "is_player_position": false,
+                                    "latitude": 5.965075,
+                                    "longitude": 12.119296
+                                },
+                                {
+                                    "row": 6,
+                                    "column": 2,
+                                    "concentration_percent": 0,
+                                    "zone": "cold",
+                                    "is_player_position": false,
+                                    "latitude": 5.965075,
+                                    "longitude": 12.119816
+                                },
+                                {
+                                    "row": 6,
+                                    "column": 3,
+                                    "concentration_percent": 21,
+                                    "zone": "cold",
+                                    "is_player_position": false,
+                                    "latitude": 5.965075,
+                                    "longitude": 12.120336
+                                },
+                                {
+                                    "row": 6,
+                                    "column": 4,
+                                    "concentration_percent": 49,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 5.965075,
+                                    "longitude": 12.120856
+                                },
+                                {
+                                    "row": 6,
+                                    "column": 5,
+                                    "concentration_percent": 41,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 5.965075,
+                                    "longitude": 12.121376
+                                },
+                                {
+                                    "row": 6,
+                                    "column": 6,
+                                    "concentration_percent": 18,
+                                    "zone": "cold",
+                                    "is_player_position": false,
+                                    "latitude": 5.965075,
+                                    "longitude": 12.121896
+                                },
+                                {
+                                    "row": 6,
+                                    "column": 7,
+                                    "concentration_percent": 26,
+                                    "zone": "cold",
+                                    "is_player_position": false,
+                                    "latitude": 5.965075,
+                                    "longitude": 12.122417
+                                },
+                                {
+                                    "row": 6,
+                                    "column": 8,
+                                    "concentration_percent": 19,
+                                    "zone": "cold",
+                                    "is_player_position": false,
+                                    "latitude": 5.965075,
+                                    "longitude": 12.122937
+                                },
+                                {
+                                    "row": 7,
+                                    "column": 0,
+                                    "concentration_percent": 25,
+                                    "zone": "cold",
+                                    "is_player_position": false,
+                                    "latitude": 5.964558,
+                                    "longitude": 12.118776
+                                },
+                                {
+                                    "row": 7,
+                                    "column": 1,
+                                    "concentration_percent": 0,
+                                    "zone": "cold",
+                                    "is_player_position": false,
+                                    "latitude": 5.964558,
+                                    "longitude": 12.119296
+                                },
+                                {
+                                    "row": 7,
+                                    "column": 2,
+                                    "concentration_percent": 0,
+                                    "zone": "cold",
+                                    "is_player_position": false,
+                                    "latitude": 5.964558,
+                                    "longitude": 12.119816
+                                },
+                                {
+                                    "row": 7,
+                                    "column": 3,
+                                    "concentration_percent": 14,
+                                    "zone": "cold",
+                                    "is_player_position": false,
+                                    "latitude": 5.964558,
+                                    "longitude": 12.120336
+                                },
+                                {
+                                    "row": 7,
+                                    "column": 4,
+                                    "concentration_percent": 64,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 5.964558,
+                                    "longitude": 12.120856
+                                },
+                                {
+                                    "row": 7,
+                                    "column": 5,
+                                    "concentration_percent": 52,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 5.964558,
+                                    "longitude": 12.121376
+                                },
+                                {
+                                    "row": 7,
+                                    "column": 6,
+                                    "concentration_percent": 18,
+                                    "zone": "cold",
+                                    "is_player_position": false,
+                                    "latitude": 5.964558,
+                                    "longitude": 12.121896
+                                },
+                                {
+                                    "row": 7,
+                                    "column": 7,
+                                    "concentration_percent": 33,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 5.964558,
+                                    "longitude": 12.122417
+                                },
+                                {
+                                    "row": 7,
+                                    "column": 8,
+                                    "concentration_percent": 18,
+                                    "zone": "cold",
+                                    "is_player_position": false,
+                                    "latitude": 5.964558,
+                                    "longitude": 12.122937
+                                },
+                                {
+                                    "row": 8,
+                                    "column": 0,
+                                    "concentration_percent": 10,
+                                    "zone": "cold",
+                                    "is_player_position": false,
+                                    "latitude": 5.964041,
+                                    "longitude": 12.118776
+                                },
+                                {
+                                    "row": 8,
+                                    "column": 1,
+                                    "concentration_percent": 0,
+                                    "zone": "cold",
+                                    "is_player_position": false,
+                                    "latitude": 5.964041,
+                                    "longitude": 12.119296
+                                },
+                                {
+                                    "row": 8,
+                                    "column": 2,
+                                    "concentration_percent": 1,
+                                    "zone": "cold",
+                                    "is_player_position": false,
+                                    "latitude": 5.964041,
+                                    "longitude": 12.119816
+                                },
+                                {
+                                    "row": 8,
+                                    "column": 3,
+                                    "concentration_percent": 28,
+                                    "zone": "cold",
+                                    "is_player_position": false,
+                                    "latitude": 5.964041,
+                                    "longitude": 12.120336
+                                },
+                                {
+                                    "row": 8,
+                                    "column": 4,
+                                    "concentration_percent": 86,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 5.964041,
+                                    "longitude": 12.120856
+                                },
+                                {
+                                    "row": 8,
+                                    "column": 5,
+                                    "concentration_percent": 67,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 5.964041,
+                                    "longitude": 12.121376
+                                },
+                                {
+                                    "row": 8,
+                                    "column": 6,
+                                    "concentration_percent": 20,
+                                    "zone": "cold",
+                                    "is_player_position": false,
+                                    "latitude": 5.964041,
+                                    "longitude": 12.121896
+                                },
+                                {
+                                    "row": 8,
+                                    "column": 7,
+                                    "concentration_percent": 52,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 5.964041,
+                                    "longitude": 12.122417
+                                },
+                                {
+                                    "row": 8,
+                                    "column": 8,
+                                    "concentration_percent": 30,
+                                    "zone": "cold",
+                                    "is_player_position": false,
+                                    "latitude": 5.964041,
+                                    "longitude": 12.122937
+                                }
+                            ],
+                            "generated_at": "2026-11-27T04:16:34+00:00",
+                            "surveyed_at": "2026-11-27T04:16:34+00:00"
+                        }
+                    },
+                    "crystalline_gemstone": {
+                        "scan_key": "scan_19193_38216_cycle_1484:scanner",
+                        "map": {
+                            "schema_version": 2,
+                            "generator": "CORE-RESOURCE-HEAT-FIELD-V2",
+                            "resource_id": "crystalline_gemstone",
+                            "resource_label": "Crystalline Gemstone",
+                            "spawn_active": true,
+                            "spawn_cycle_id": "cycle_1484",
+                            "cycle_ends_at": "2026-12-03T00:00:00+00:00",
+                            "grid_size": 9,
+                            "range_meters": 260,
+                            "surveying_level": 1,
+                            "center": {
+                                "latitude": 5.96611,
+                                "longitude": 12.120856
+                            },
+                            "cells": [
+                                {
+                                    "row": 0,
+                                    "column": 0,
+                                    "concentration_percent": 48,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 5.968179,
+                                    "longitude": 12.118776
+                                },
+                                {
+                                    "row": 0,
+                                    "column": 1,
+                                    "concentration_percent": 5,
+                                    "zone": "cold",
+                                    "is_player_position": false,
+                                    "latitude": 5.968179,
+                                    "longitude": 12.119296
+                                },
+                                {
+                                    "row": 0,
+                                    "column": 2,
+                                    "concentration_percent": 4,
+                                    "zone": "cold",
+                                    "is_player_position": false,
+                                    "latitude": 5.968179,
+                                    "longitude": 12.119816
+                                },
+                                {
+                                    "row": 0,
+                                    "column": 3,
+                                    "concentration_percent": 28,
+                                    "zone": "cold",
+                                    "is_player_position": false,
+                                    "latitude": 5.968179,
+                                    "longitude": 12.120336
+                                },
+                                {
+                                    "row": 0,
+                                    "column": 4,
+                                    "concentration_percent": 72,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 5.968179,
+                                    "longitude": 12.120856
+                                },
+                                {
+                                    "row": 0,
+                                    "column": 5,
+                                    "concentration_percent": 100,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 5.968179,
+                                    "longitude": 12.121376
+                                },
+                                {
+                                    "row": 0,
+                                    "column": 6,
+                                    "concentration_percent": 70,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 5.968179,
+                                    "longitude": 12.121896
+                                },
+                                {
+                                    "row": 0,
+                                    "column": 7,
+                                    "concentration_percent": 76,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 5.968179,
+                                    "longitude": 12.122417
+                                },
+                                {
+                                    "row": 0,
+                                    "column": 8,
+                                    "concentration_percent": 78,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 5.968179,
+                                    "longitude": 12.122937
+                                },
+                                {
+                                    "row": 1,
+                                    "column": 0,
+                                    "concentration_percent": 25,
+                                    "zone": "cold",
+                                    "is_player_position": false,
+                                    "latitude": 5.967662,
+                                    "longitude": 12.118776
+                                },
+                                {
+                                    "row": 1,
+                                    "column": 1,
+                                    "concentration_percent": 0,
+                                    "zone": "cold",
+                                    "is_player_position": false,
+                                    "latitude": 5.967662,
+                                    "longitude": 12.119296
+                                },
+                                {
+                                    "row": 1,
+                                    "column": 2,
+                                    "concentration_percent": 17,
+                                    "zone": "cold",
+                                    "is_player_position": false,
+                                    "latitude": 5.967662,
+                                    "longitude": 12.119816
+                                },
+                                {
+                                    "row": 1,
+                                    "column": 3,
+                                    "concentration_percent": 43,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 5.967662,
+                                    "longitude": 12.120336
+                                },
+                                {
+                                    "row": 1,
+                                    "column": 4,
+                                    "concentration_percent": 81,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 5.967662,
+                                    "longitude": 12.120856
+                                },
+                                {
+                                    "row": 1,
+                                    "column": 5,
+                                    "concentration_percent": 100,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 5.967662,
+                                    "longitude": 12.121376
+                                },
+                                {
+                                    "row": 1,
+                                    "column": 6,
+                                    "concentration_percent": 64,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 5.967662,
+                                    "longitude": 12.121896
+                                },
+                                {
+                                    "row": 1,
+                                    "column": 7,
+                                    "concentration_percent": 100,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 5.967662,
+                                    "longitude": 12.122417
+                                },
+                                {
+                                    "row": 1,
+                                    "column": 8,
+                                    "concentration_percent": 96,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 5.967662,
+                                    "longitude": 12.122937
+                                },
+                                {
+                                    "row": 2,
+                                    "column": 0,
+                                    "concentration_percent": 0,
+                                    "zone": "cold",
+                                    "is_player_position": false,
+                                    "latitude": 5.967144,
+                                    "longitude": 12.118776
+                                },
+                                {
+                                    "row": 2,
+                                    "column": 1,
+                                    "concentration_percent": 52,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 5.967144,
+                                    "longitude": 12.119296
+                                },
+                                {
+                                    "row": 2,
+                                    "column": 2,
+                                    "concentration_percent": 93,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 5.967144,
+                                    "longitude": 12.119816
+                                },
+                                {
+                                    "row": 2,
+                                    "column": 3,
+                                    "concentration_percent": 66,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 5.967144,
+                                    "longitude": 12.120336
+                                },
+                                {
+                                    "row": 2,
+                                    "column": 4,
+                                    "concentration_percent": 28,
+                                    "zone": "cold",
+                                    "is_player_position": false,
+                                    "latitude": 5.967144,
+                                    "longitude": 12.120856
+                                },
+                                {
+                                    "row": 2,
+                                    "column": 5,
+                                    "concentration_percent": 32,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 5.967144,
+                                    "longitude": 12.121376
+                                },
+                                {
+                                    "row": 2,
+                                    "column": 6,
+                                    "concentration_percent": 21,
+                                    "zone": "cold",
+                                    "is_player_position": false,
+                                    "latitude": 5.967144,
+                                    "longitude": 12.121896
+                                },
+                                {
+                                    "row": 2,
+                                    "column": 7,
+                                    "concentration_percent": 62,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 5.967144,
+                                    "longitude": 12.122417
+                                },
+                                {
+                                    "row": 2,
+                                    "column": 8,
+                                    "concentration_percent": 89,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 5.967144,
+                                    "longitude": 12.122937
+                                },
+                                {
+                                    "row": 3,
+                                    "column": 0,
+                                    "concentration_percent": 25,
+                                    "zone": "cold",
+                                    "is_player_position": false,
+                                    "latitude": 5.966627,
+                                    "longitude": 12.118776
+                                },
+                                {
+                                    "row": 3,
+                                    "column": 1,
+                                    "concentration_percent": 92,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 5.966627,
+                                    "longitude": 12.119296
+                                },
+                                {
+                                    "row": 3,
+                                    "column": 2,
+                                    "concentration_percent": 83,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 5.966627,
+                                    "longitude": 12.119816
+                                },
+                                {
+                                    "row": 3,
+                                    "column": 3,
+                                    "concentration_percent": 55,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 5.966627,
+                                    "longitude": 12.120336
+                                },
+                                {
+                                    "row": 3,
+                                    "column": 4,
+                                    "concentration_percent": 29,
+                                    "zone": "cold",
+                                    "is_player_position": false,
+                                    "latitude": 5.966627,
+                                    "longitude": 12.120856
+                                },
+                                {
+                                    "row": 3,
+                                    "column": 5,
+                                    "concentration_percent": 9,
+                                    "zone": "cold",
+                                    "is_player_position": false,
+                                    "latitude": 5.966627,
+                                    "longitude": 12.121376
+                                },
+                                {
+                                    "row": 3,
+                                    "column": 6,
+                                    "concentration_percent": 51,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 5.966627,
+                                    "longitude": 12.121896
+                                },
+                                {
+                                    "row": 3,
+                                    "column": 7,
+                                    "concentration_percent": 16,
+                                    "zone": "cold",
+                                    "is_player_position": false,
+                                    "latitude": 5.966627,
+                                    "longitude": 12.122417
+                                },
+                                {
+                                    "row": 3,
+                                    "column": 8,
+                                    "concentration_percent": 53,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 5.966627,
+                                    "longitude": 12.122937
+                                },
+                                {
+                                    "row": 4,
+                                    "column": 0,
+                                    "concentration_percent": 92,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 5.96611,
+                                    "longitude": 12.118776
+                                },
+                                {
+                                    "row": 4,
+                                    "column": 1,
+                                    "concentration_percent": 40,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 5.96611,
+                                    "longitude": 12.119296
+                                },
+                                {
+                                    "row": 4,
+                                    "column": 2,
+                                    "concentration_percent": 26,
+                                    "zone": "cold",
+                                    "is_player_position": false,
+                                    "latitude": 5.96611,
+                                    "longitude": 12.119816
+                                },
+                                {
+                                    "row": 4,
+                                    "column": 3,
+                                    "concentration_percent": 52,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 5.96611,
+                                    "longitude": 12.120336
+                                },
+                                {
+                                    "row": 4,
+                                    "column": 4,
+                                    "concentration_percent": 84,
+                                    "zone": "hot",
+                                    "is_player_position": true,
+                                    "latitude": 5.96611,
+                                    "longitude": 12.120856
+                                },
+                                {
+                                    "row": 4,
+                                    "column": 5,
+                                    "concentration_percent": 75,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 5.96611,
+                                    "longitude": 12.121376
+                                },
+                                {
+                                    "row": 4,
+                                    "column": 6,
+                                    "concentration_percent": 90,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 5.96611,
+                                    "longitude": 12.121896
+                                },
+                                {
+                                    "row": 4,
+                                    "column": 7,
+                                    "concentration_percent": 74,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 5.96611,
+                                    "longitude": 12.122417
+                                },
+                                {
+                                    "row": 4,
+                                    "column": 8,
+                                    "concentration_percent": 32,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 5.96611,
+                                    "longitude": 12.122937
+                                },
+                                {
+                                    "row": 5,
+                                    "column": 0,
+                                    "concentration_percent": 69,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 5.965593,
+                                    "longitude": 12.118776
+                                },
+                                {
+                                    "row": 5,
+                                    "column": 1,
+                                    "concentration_percent": 77,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 5.965593,
+                                    "longitude": 12.119296
+                                },
+                                {
+                                    "row": 5,
+                                    "column": 2,
+                                    "concentration_percent": 71,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 5.965593,
+                                    "longitude": 12.119816
+                                },
+                                {
+                                    "row": 5,
+                                    "column": 3,
+                                    "concentration_percent": 52,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 5.965593,
+                                    "longitude": 12.120336
+                                },
+                                {
+                                    "row": 5,
+                                    "column": 4,
+                                    "concentration_percent": 40,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 5.965593,
+                                    "longitude": 12.120856
+                                },
+                                {
+                                    "row": 5,
+                                    "column": 5,
+                                    "concentration_percent": 39,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 5.965593,
+                                    "longitude": 12.121376
+                                },
+                                {
+                                    "row": 5,
+                                    "column": 6,
+                                    "concentration_percent": 32,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 5.965593,
+                                    "longitude": 12.121896
+                                },
+                                {
+                                    "row": 5,
+                                    "column": 7,
+                                    "concentration_percent": 30,
+                                    "zone": "cold",
+                                    "is_player_position": false,
+                                    "latitude": 5.965593,
+                                    "longitude": 12.122417
+                                },
+                                {
+                                    "row": 5,
+                                    "column": 8,
+                                    "concentration_percent": 52,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 5.965593,
+                                    "longitude": 12.122937
+                                },
+                                {
+                                    "row": 6,
+                                    "column": 0,
+                                    "concentration_percent": 79,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 5.965075,
+                                    "longitude": 12.118776
+                                },
+                                {
+                                    "row": 6,
+                                    "column": 1,
+                                    "concentration_percent": 70,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 5.965075,
+                                    "longitude": 12.119296
+                                },
+                                {
+                                    "row": 6,
+                                    "column": 2,
+                                    "concentration_percent": 74,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 5.965075,
+                                    "longitude": 12.119816
+                                },
+                                {
+                                    "row": 6,
+                                    "column": 3,
+                                    "concentration_percent": 64,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 5.965075,
+                                    "longitude": 12.120336
+                                },
+                                {
+                                    "row": 6,
+                                    "column": 4,
+                                    "concentration_percent": 46,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 5.965075,
+                                    "longitude": 12.120856
+                                },
+                                {
+                                    "row": 6,
+                                    "column": 5,
+                                    "concentration_percent": 41,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 5.965075,
+                                    "longitude": 12.121376
+                                },
+                                {
+                                    "row": 6,
+                                    "column": 6,
+                                    "concentration_percent": 24,
+                                    "zone": "cold",
+                                    "is_player_position": false,
+                                    "latitude": 5.965075,
+                                    "longitude": 12.121896
+                                },
+                                {
+                                    "row": 6,
+                                    "column": 7,
+                                    "concentration_percent": 36,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 5.965075,
+                                    "longitude": 12.122417
+                                },
+                                {
+                                    "row": 6,
+                                    "column": 8,
+                                    "concentration_percent": 53,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 5.965075,
+                                    "longitude": 12.122937
+                                },
+                                {
+                                    "row": 7,
+                                    "column": 0,
+                                    "concentration_percent": 89,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 5.964558,
+                                    "longitude": 12.118776
+                                },
+                                {
+                                    "row": 7,
+                                    "column": 1,
+                                    "concentration_percent": 44,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 5.964558,
+                                    "longitude": 12.119296
+                                },
+                                {
+                                    "row": 7,
+                                    "column": 2,
+                                    "concentration_percent": 43,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 5.964558,
+                                    "longitude": 12.119816
+                                },
+                                {
+                                    "row": 7,
+                                    "column": 3,
+                                    "concentration_percent": 84,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 5.964558,
+                                    "longitude": 12.120336
+                                },
+                                {
+                                    "row": 7,
+                                    "column": 4,
+                                    "concentration_percent": 92,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 5.964558,
+                                    "longitude": 12.120856
+                                },
+                                {
+                                    "row": 7,
+                                    "column": 5,
+                                    "concentration_percent": 80,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 5.964558,
+                                    "longitude": 12.121376
+                                },
+                                {
+                                    "row": 7,
+                                    "column": 6,
+                                    "concentration_percent": 66,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 5.964558,
+                                    "longitude": 12.121896
+                                },
+                                {
+                                    "row": 7,
+                                    "column": 7,
+                                    "concentration_percent": 83,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 5.964558,
+                                    "longitude": 12.122417
+                                },
+                                {
+                                    "row": 7,
+                                    "column": 8,
+                                    "concentration_percent": 24,
+                                    "zone": "cold",
+                                    "is_player_position": false,
+                                    "latitude": 5.964558,
+                                    "longitude": 12.122937
+                                },
+                                {
+                                    "row": 8,
+                                    "column": 0,
+                                    "concentration_percent": 95,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 5.964041,
+                                    "longitude": 12.118776
+                                },
+                                {
+                                    "row": 8,
+                                    "column": 1,
+                                    "concentration_percent": 69,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 5.964041,
+                                    "longitude": 12.119296
+                                },
+                                {
+                                    "row": 8,
+                                    "column": 2,
+                                    "concentration_percent": 57,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 5.964041,
+                                    "longitude": 12.119816
+                                },
+                                {
+                                    "row": 8,
+                                    "column": 3,
+                                    "concentration_percent": 78,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 5.964041,
+                                    "longitude": 12.120336
+                                },
+                                {
+                                    "row": 8,
+                                    "column": 4,
+                                    "concentration_percent": 89,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 5.964041,
+                                    "longitude": 12.120856
+                                },
+                                {
+                                    "row": 8,
+                                    "column": 5,
+                                    "concentration_percent": 79,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 5.964041,
+                                    "longitude": 12.121376
+                                },
+                                {
+                                    "row": 8,
+                                    "column": 6,
+                                    "concentration_percent": 68,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 5.964041,
+                                    "longitude": 12.121896
+                                },
+                                {
+                                    "row": 8,
+                                    "column": 7,
+                                    "concentration_percent": 70,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 5.964041,
+                                    "longitude": 12.122417
+                                },
+                                {
+                                    "row": 8,
+                                    "column": 8,
+                                    "concentration_percent": 13,
+                                    "zone": "cold",
+                                    "is_player_position": false,
+                                    "latitude": 5.964041,
+                                    "longitude": 12.122937
+                                }
+                            ],
+                            "generated_at": "2026-11-27T22:42:28+00:00",
+                            "survey_method": "mineral_scanner",
+                            "scanner_equipped": true,
+                            "surveyed_at": "2026-11-27T22:42:28+00:00"
+                        }
+                    },
+                    "iron_ore": {
+                        "scan_key": "scan_19217_38188_cycle_1484",
+                        "map": {
+                            "schema_version": 2,
+                            "generator": "CORE-RESOURCE-HEAT-FIELD-V2",
+                            "resource_id": "iron_ore",
+                            "resource_label": "Iron Ore",
+                            "spawn_active": true,
+                            "spawn_cycle_id": "cycle_1484",
+                            "cycle_ends_at": "2026-12-03T00:00:00+00:00",
+                            "grid_size": 9,
+                            "range_meters": 260,
+                            "surveying_level": 1,
+                            "center": {
+                                "latitude": 6.08904,
+                                "longitude": 12.026863
+                            },
+                            "cells": [
+                                {
+                                    "row": 0,
+                                    "column": 0,
+                                    "concentration_percent": 64,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 6.091109,
+                                    "longitude": 12.024782
+                                },
+                                {
+                                    "row": 0,
+                                    "column": 1,
+                                    "concentration_percent": 100,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 6.091109,
+                                    "longitude": 12.025303
+                                },
+                                {
+                                    "row": 0,
+                                    "column": 2,
+                                    "concentration_percent": 97,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 6.091109,
+                                    "longitude": 12.025823
+                                },
+                                {
+                                    "row": 0,
+                                    "column": 3,
+                                    "concentration_percent": 48,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 6.091109,
+                                    "longitude": 12.026343
+                                },
+                                {
+                                    "row": 0,
+                                    "column": 4,
+                                    "concentration_percent": 13,
+                                    "zone": "cold",
+                                    "is_player_position": false,
+                                    "latitude": 6.091109,
+                                    "longitude": 12.026863
+                                },
+                                {
+                                    "row": 0,
+                                    "column": 5,
+                                    "concentration_percent": 1,
+                                    "zone": "cold",
+                                    "is_player_position": false,
+                                    "latitude": 6.091109,
+                                    "longitude": 12.027383
+                                },
+                                {
+                                    "row": 0,
+                                    "column": 6,
+                                    "concentration_percent": 3,
+                                    "zone": "cold",
+                                    "is_player_position": false,
+                                    "latitude": 6.091109,
+                                    "longitude": 12.027903
+                                },
+                                {
+                                    "row": 0,
+                                    "column": 7,
+                                    "concentration_percent": 14,
+                                    "zone": "cold",
+                                    "is_player_position": false,
+                                    "latitude": 6.091109,
+                                    "longitude": 12.028424
+                                },
+                                {
+                                    "row": 0,
+                                    "column": 8,
+                                    "concentration_percent": 56,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 6.091109,
+                                    "longitude": 12.028944
+                                },
+                                {
+                                    "row": 1,
+                                    "column": 0,
+                                    "concentration_percent": 62,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 6.090592,
+                                    "longitude": 12.024782
+                                },
+                                {
+                                    "row": 1,
+                                    "column": 1,
+                                    "concentration_percent": 100,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 6.090592,
+                                    "longitude": 12.025303
+                                },
+                                {
+                                    "row": 1,
+                                    "column": 2,
+                                    "concentration_percent": 97,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 6.090592,
+                                    "longitude": 12.025823
+                                },
+                                {
+                                    "row": 1,
+                                    "column": 3,
+                                    "concentration_percent": 62,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 6.090592,
+                                    "longitude": 12.026343
+                                },
+                                {
+                                    "row": 1,
+                                    "column": 4,
+                                    "concentration_percent": 15,
+                                    "zone": "cold",
+                                    "is_player_position": false,
+                                    "latitude": 6.090592,
+                                    "longitude": 12.026863
+                                },
+                                {
+                                    "row": 1,
+                                    "column": 5,
+                                    "concentration_percent": 1,
+                                    "zone": "cold",
+                                    "is_player_position": false,
+                                    "latitude": 6.090592,
+                                    "longitude": 12.027383
+                                },
+                                {
+                                    "row": 1,
+                                    "column": 6,
+                                    "concentration_percent": 8,
+                                    "zone": "cold",
+                                    "is_player_position": false,
+                                    "latitude": 6.090592,
+                                    "longitude": 12.027903
+                                },
+                                {
+                                    "row": 1,
+                                    "column": 7,
+                                    "concentration_percent": 16,
+                                    "zone": "cold",
+                                    "is_player_position": false,
+                                    "latitude": 6.090592,
+                                    "longitude": 12.028424
+                                },
+                                {
+                                    "row": 1,
+                                    "column": 8,
+                                    "concentration_percent": 41,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 6.090592,
+                                    "longitude": 12.028944
+                                },
+                                {
+                                    "row": 2,
+                                    "column": 0,
+                                    "concentration_percent": 64,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 6.090075,
+                                    "longitude": 12.024782
+                                },
+                                {
+                                    "row": 2,
+                                    "column": 1,
+                                    "concentration_percent": 97,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 6.090075,
+                                    "longitude": 12.025303
+                                },
+                                {
+                                    "row": 2,
+                                    "column": 2,
+                                    "concentration_percent": 97,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 6.090075,
+                                    "longitude": 12.025823
+                                },
+                                {
+                                    "row": 2,
+                                    "column": 3,
+                                    "concentration_percent": 82,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 6.090075,
+                                    "longitude": 12.026343
+                                },
+                                {
+                                    "row": 2,
+                                    "column": 4,
+                                    "concentration_percent": 30,
+                                    "zone": "cold",
+                                    "is_player_position": false,
+                                    "latitude": 6.090075,
+                                    "longitude": 12.026863
+                                },
+                                {
+                                    "row": 2,
+                                    "column": 5,
+                                    "concentration_percent": 14,
+                                    "zone": "cold",
+                                    "is_player_position": false,
+                                    "latitude": 6.090075,
+                                    "longitude": 12.027383
+                                },
+                                {
+                                    "row": 2,
+                                    "column": 6,
+                                    "concentration_percent": 26,
+                                    "zone": "cold",
+                                    "is_player_position": false,
+                                    "latitude": 6.090075,
+                                    "longitude": 12.027903
+                                },
+                                {
+                                    "row": 2,
+                                    "column": 7,
+                                    "concentration_percent": 29,
+                                    "zone": "cold",
+                                    "is_player_position": false,
+                                    "latitude": 6.090075,
+                                    "longitude": 12.028424
+                                },
+                                {
+                                    "row": 2,
+                                    "column": 8,
+                                    "concentration_percent": 42,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 6.090075,
+                                    "longitude": 12.028944
+                                },
+                                {
+                                    "row": 3,
+                                    "column": 0,
+                                    "concentration_percent": 100,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 6.089558,
+                                    "longitude": 12.024782
+                                },
+                                {
+                                    "row": 3,
+                                    "column": 1,
+                                    "concentration_percent": 77,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 6.089558,
+                                    "longitude": 12.025303
+                                },
+                                {
+                                    "row": 3,
+                                    "column": 2,
+                                    "concentration_percent": 52,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 6.089558,
+                                    "longitude": 12.025823
+                                },
+                                {
+                                    "row": 3,
+                                    "column": 3,
+                                    "concentration_percent": 27,
+                                    "zone": "cold",
+                                    "is_player_position": false,
+                                    "latitude": 6.089558,
+                                    "longitude": 12.026343
+                                },
+                                {
+                                    "row": 3,
+                                    "column": 4,
+                                    "concentration_percent": 58,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 6.089558,
+                                    "longitude": 12.026863
+                                },
+                                {
+                                    "row": 3,
+                                    "column": 5,
+                                    "concentration_percent": 86,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 6.089558,
+                                    "longitude": 12.027383
+                                },
+                                {
+                                    "row": 3,
+                                    "column": 6,
+                                    "concentration_percent": 100,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 6.089558,
+                                    "longitude": 12.027903
+                                },
+                                {
+                                    "row": 3,
+                                    "column": 7,
+                                    "concentration_percent": 100,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 6.089558,
+                                    "longitude": 12.028424
+                                },
+                                {
+                                    "row": 3,
+                                    "column": 8,
+                                    "concentration_percent": 100,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 6.089558,
+                                    "longitude": 12.028944
+                                },
+                                {
+                                    "row": 4,
+                                    "column": 0,
+                                    "concentration_percent": 89,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 6.08904,
+                                    "longitude": 12.024782
+                                },
+                                {
+                                    "row": 4,
+                                    "column": 1,
+                                    "concentration_percent": 84,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 6.08904,
+                                    "longitude": 12.025303
+                                },
+                                {
+                                    "row": 4,
+                                    "column": 2,
+                                    "concentration_percent": 75,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 6.08904,
+                                    "longitude": 12.025823
+                                },
+                                {
+                                    "row": 4,
+                                    "column": 3,
+                                    "concentration_percent": 64,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 6.08904,
+                                    "longitude": 12.026343
+                                },
+                                {
+                                    "row": 4,
+                                    "column": 4,
+                                    "concentration_percent": 84,
+                                    "zone": "hot",
+                                    "is_player_position": true,
+                                    "latitude": 6.08904,
+                                    "longitude": 12.026863
+                                },
+                                {
+                                    "row": 4,
+                                    "column": 5,
+                                    "concentration_percent": 100,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 6.08904,
+                                    "longitude": 12.027383
+                                },
+                                {
+                                    "row": 4,
+                                    "column": 6,
+                                    "concentration_percent": 100,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 6.08904,
+                                    "longitude": 12.027903
+                                },
+                                {
+                                    "row": 4,
+                                    "column": 7,
+                                    "concentration_percent": 100,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 6.08904,
+                                    "longitude": 12.028424
+                                },
+                                {
+                                    "row": 4,
+                                    "column": 8,
+                                    "concentration_percent": 100,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 6.08904,
+                                    "longitude": 12.028944
+                                },
+                                {
+                                    "row": 5,
+                                    "column": 0,
+                                    "concentration_percent": 62,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 6.088523,
+                                    "longitude": 12.024782
+                                },
+                                {
+                                    "row": 5,
+                                    "column": 1,
+                                    "concentration_percent": 87,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 6.088523,
+                                    "longitude": 12.025303
+                                },
+                                {
+                                    "row": 5,
+                                    "column": 2,
+                                    "concentration_percent": 100,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 6.088523,
+                                    "longitude": 12.025823
+                                },
+                                {
+                                    "row": 5,
+                                    "column": 3,
+                                    "concentration_percent": 100,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 6.088523,
+                                    "longitude": 12.026343
+                                },
+                                {
+                                    "row": 5,
+                                    "column": 4,
+                                    "concentration_percent": 100,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 6.088523,
+                                    "longitude": 12.026863
+                                },
+                                {
+                                    "row": 5,
+                                    "column": 5,
+                                    "concentration_percent": 82,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 6.088523,
+                                    "longitude": 12.027383
+                                },
+                                {
+                                    "row": 5,
+                                    "column": 6,
+                                    "concentration_percent": 76,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 6.088523,
+                                    "longitude": 12.027903
+                                },
+                                {
+                                    "row": 5,
+                                    "column": 7,
+                                    "concentration_percent": 78,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 6.088523,
+                                    "longitude": 12.028424
+                                },
+                                {
+                                    "row": 5,
+                                    "column": 8,
+                                    "concentration_percent": 73,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 6.088523,
+                                    "longitude": 12.028944
+                                },
+                                {
+                                    "row": 6,
+                                    "column": 0,
+                                    "concentration_percent": 50,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 6.088006,
+                                    "longitude": 12.024782
+                                },
+                                {
+                                    "row": 6,
+                                    "column": 1,
+                                    "concentration_percent": 64,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 6.088006,
+                                    "longitude": 12.025303
+                                },
+                                {
+                                    "row": 6,
+                                    "column": 2,
+                                    "concentration_percent": 98,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 6.088006,
+                                    "longitude": 12.025823
+                                },
+                                {
+                                    "row": 6,
+                                    "column": 3,
+                                    "concentration_percent": 100,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 6.088006,
+                                    "longitude": 12.026343
+                                },
+                                {
+                                    "row": 6,
+                                    "column": 4,
+                                    "concentration_percent": 100,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 6.088006,
+                                    "longitude": 12.026863
+                                },
+                                {
+                                    "row": 6,
+                                    "column": 5,
+                                    "concentration_percent": 100,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 6.088006,
+                                    "longitude": 12.027383
+                                },
+                                {
+                                    "row": 6,
+                                    "column": 6,
+                                    "concentration_percent": 100,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 6.088006,
+                                    "longitude": 12.027903
+                                },
+                                {
+                                    "row": 6,
+                                    "column": 7,
+                                    "concentration_percent": 100,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 6.088006,
+                                    "longitude": 12.028424
+                                },
+                                {
+                                    "row": 6,
+                                    "column": 8,
+                                    "concentration_percent": 100,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 6.088006,
+                                    "longitude": 12.028944
+                                },
+                                {
+                                    "row": 7,
+                                    "column": 0,
+                                    "concentration_percent": 39,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 6.087489,
+                                    "longitude": 12.024782
+                                },
+                                {
+                                    "row": 7,
+                                    "column": 1,
+                                    "concentration_percent": 64,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 6.087489,
+                                    "longitude": 12.025303
+                                },
+                                {
+                                    "row": 7,
+                                    "column": 2,
+                                    "concentration_percent": 93,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 6.087489,
+                                    "longitude": 12.025823
+                                },
+                                {
+                                    "row": 7,
+                                    "column": 3,
+                                    "concentration_percent": 100,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 6.087489,
+                                    "longitude": 12.026343
+                                },
+                                {
+                                    "row": 7,
+                                    "column": 4,
+                                    "concentration_percent": 100,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 6.087489,
+                                    "longitude": 12.026863
+                                },
+                                {
+                                    "row": 7,
+                                    "column": 5,
+                                    "concentration_percent": 100,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 6.087489,
+                                    "longitude": 12.027383
+                                },
+                                {
+                                    "row": 7,
+                                    "column": 6,
+                                    "concentration_percent": 100,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 6.087489,
+                                    "longitude": 12.027903
+                                },
+                                {
+                                    "row": 7,
+                                    "column": 7,
+                                    "concentration_percent": 100,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 6.087489,
+                                    "longitude": 12.028424
+                                },
+                                {
+                                    "row": 7,
+                                    "column": 8,
+                                    "concentration_percent": 100,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 6.087489,
+                                    "longitude": 12.028944
+                                },
+                                {
+                                    "row": 8,
+                                    "column": 0,
+                                    "concentration_percent": 59,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": 6.086971,
+                                    "longitude": 12.024782
+                                },
+                                {
+                                    "row": 8,
+                                    "column": 1,
+                                    "concentration_percent": 89,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 6.086971,
+                                    "longitude": 12.025303
+                                },
+                                {
+                                    "row": 8,
+                                    "column": 2,
+                                    "concentration_percent": 100,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 6.086971,
+                                    "longitude": 12.025823
+                                },
+                                {
+                                    "row": 8,
+                                    "column": 3,
+                                    "concentration_percent": 100,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 6.086971,
+                                    "longitude": 12.026343
+                                },
+                                {
+                                    "row": 8,
+                                    "column": 4,
+                                    "concentration_percent": 100,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 6.086971,
+                                    "longitude": 12.026863
+                                },
+                                {
+                                    "row": 8,
+                                    "column": 5,
+                                    "concentration_percent": 100,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 6.086971,
+                                    "longitude": 12.027383
+                                },
+                                {
+                                    "row": 8,
+                                    "column": 6,
+                                    "concentration_percent": 100,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 6.086971,
+                                    "longitude": 12.027903
+                                },
+                                {
+                                    "row": 8,
+                                    "column": 7,
+                                    "concentration_percent": 100,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 6.086971,
+                                    "longitude": 12.028424
+                                },
+                                {
+                                    "row": 8,
+                                    "column": 8,
+                                    "concentration_percent": 100,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": 6.086971,
+                                    "longitude": 12.028944
+                                }
+                            ],
+                            "generated_at": "2026-11-27T01:35:16+00:00",
+                            "surveyed_at": "2026-11-27T01:35:16+00:00"
+                        }
+                    }
+                },
+                "surveyed_at": "2026-11-27T01:35:03+00:00",
+                "last_survey": {
+                    "schema_version": 2,
+                    "generator": "CORE-RESOURCE-HEAT-FIELD-V2",
+                    "resource_id": "copper_ore",
+                    "resource_label": "Copper Ore",
+                    "spawn_active": true,
+                    "spawn_cycle_id": "cycle_1484",
+                    "cycle_ends_at": "2026-12-03T00:00:00+00:00",
+                    "grid_size": 2,
+                    "range_meters": 60,
+                    "surveying_level": 1,
+                    "center": {
+                        "latitude": 5.96611,
+                        "longitude": 12.120856
+                    },
+                    "cells": [
+                        {
+                            "row": 0,
+                            "column": 0,
+                            "concentration_percent": 100,
+                            "zone": "hot",
+                            "is_player_position": false,
+                            "latitude": 5.966587,
+                            "longitude": 12.120376
+                        },
+                        {
+                            "row": 0,
+                            "column": 1,
+                            "concentration_percent": 97,
+                            "zone": "hot",
+                            "is_player_position": false,
+                            "latitude": 5.966587,
+                            "longitude": 12.120856
+                        },
+                        {
+                            "row": 1,
+                            "column": 0,
+                            "concentration_percent": 69,
+                            "zone": "warm",
+                            "is_player_position": false,
+                            "latitude": 5.96611,
+                            "longitude": 12.120376
+                        },
+                        {
+                            "row": 1,
+                            "column": 1,
+                            "concentration_percent": 71,
+                            "zone": "hot",
+                            "is_player_position": true,
+                            "latitude": 5.96611,
+                            "longitude": 12.120856
+                        }
+                    ],
+                    "generated_at": "2026-11-27T22:57:11+00:00",
+                    "survey_method": "hand_survey",
+                    "scanner_equipped": false,
+                    "surveyed_at": "2026-11-27T22:57:11+00:00"
+                },
+                "selected_resource_id": "copper_ore",
+                "last_survey_key": "scan_19193_38216_cycle_1484:hand"
+            }
+        }
+    },
+    "skills": {
+        "schema_version": 1,
+        "entries": {
+            "surveying": {
+                "level": 1,
+                "experience": 105,
+                "total_experience": 205,
+                "updated_at": "2026-11-27T22:42:28+00:00",
+                "last_source": "scanner_survey"
+            },
+            "geology": {
+                "level": 1,
+                "experience": 2,
+                "total_experience": 102,
+                "updated_at": "2026-11-27T22:42:28+00:00",
+                "last_source": "scanner_survey"
+            },
+            "mining": {
+                "level": 2,
+                "experience": 132,
+                "total_experience": 432,
+                "updated_at": "2026-11-27T22:57:28+00:00",
+                "last_source": "hand_sampling"
+            }
+        }
+    },
+    "inventory": {
+        "resources": {
+            "iron_ore": 40,
+            "aluminum_ore": 20,
+            "crystalline_gemstone": 16,
+            "copper_ore": 20
+        },
+        "ledger": [
+            {
+                "id": "mine_9d49205fabe84f734e2278",
+                "type": "mining_extraction",
+                "world_id": "wld_abe8ab9524af32656e1b",
+                "deposit_id": "dep_94e451c60c15ddc44ab1",
+                "resource": "raw_ore",
+                "label": "Raw ore",
+                "quantity": 10,
+                "recorded_at": "2026-11-27T00:19:08+00:00",
+                "historical_item_reference": true
+            },
+            {
+                "id": "mine_859edf7e30cd8353b5ce2e",
+                "type": "mining_extraction",
+                "world_id": "wld_abe8ab9524af32656e1b",
+                "deposit_id": "dep_94e451c60c15ddc44ab1",
+                "resource": "raw_ore",
+                "label": "Raw ore",
+                "quantity": 10,
+                "recorded_at": "2026-11-27T00:19:12+00:00",
+                "historical_item_reference": true
+            },
+            {
+                "id": "mine_7020f8f635e0fc506b50d5",
+                "type": "mining_extraction",
+                "world_id": "wld_abe8ab9524af32656e1b",
+                "deposit_id": "dep_94e451c60c15ddc44ab1",
+                "resource": "raw_ore",
+                "label": "Raw ore",
+                "quantity": 10,
+                "recorded_at": "2026-11-27T00:19:13+00:00",
+                "historical_item_reference": true
+            },
+            {
+                "id": "mine_a755dd718d45de1cfc7215",
+                "type": "mining_extraction",
+                "world_id": "wld_abe8ab9524af32656e1b",
+                "deposit_id": "dep_4992462a5f384181a0f2",
+                "resource": "raw_ore",
+                "label": "Raw ore",
+                "quantity": 10,
+                "recorded_at": "2026-11-27T00:19:15+00:00",
+                "historical_item_reference": true
+            },
+            {
+                "id": "mine_af8dca32105b2da31408ea",
+                "type": "mining_extraction",
+                "world_id": "wld_abe8ab9524af32656e1b",
+                "deposit_id": "dep_4992462a5f384181a0f2",
+                "resource": "raw_ore",
+                "label": "Raw ore",
+                "quantity": 10,
+                "recorded_at": "2026-11-27T00:19:16+00:00",
+                "historical_item_reference": true
+            },
+            {
+                "id": "mine_b62406bd5102deffc794ec",
+                "type": "mining_extraction",
+                "world_id": "wld_abe8ab9524af32656e1b",
+                "deposit_id": "dep_4992462a5f384181a0f2",
+                "resource": "raw_ore",
+                "label": "Raw ore",
+                "quantity": 10,
+                "recorded_at": "2026-11-27T00:19:16+00:00",
+                "historical_item_reference": true
+            },
+            {
+                "id": "mine_0ac304c61a1cf9386cab94",
+                "type": "mining_extraction",
+                "world_id": "wld_abe8ab9524af32656e1b",
+                "deposit_id": "dep_4992462a5f384181a0f2",
+                "resource": "raw_ore",
+                "label": "Raw ore",
+                "quantity": 10,
+                "recorded_at": "2026-11-27T00:19:17+00:00",
+                "historical_item_reference": true
+            },
+            {
+                "id": "mine_bbfe3b159b8487c32966f2",
+                "type": "mining_extraction",
+                "world_id": "wld_abe8ab9524af32656e1b",
+                "deposit_id": "dep_55c1d8f453e623e6285c",
+                "resource": "raw_ore",
+                "label": "Raw ore",
+                "quantity": 10,
+                "recorded_at": "2026-11-27T00:19:21+00:00",
+                "historical_item_reference": true
+            },
+            {
+                "id": "mine_efc4ed50c50b89c656103e",
+                "type": "mining_extraction",
+                "world_id": "wld_abe8ab9524af32656e1b",
+                "deposit_id": "dep_55c1d8f453e623e6285c",
+                "resource": "raw_ore",
+                "label": "Raw ore",
+                "quantity": 10,
+                "recorded_at": "2026-11-27T00:19:21+00:00",
+                "historical_item_reference": true
+            },
+            {
+                "id": "mine_ef5fbad25f67847a4ff417",
+                "type": "mining_extraction",
+                "world_id": "wld_abe8ab9524af32656e1b",
+                "deposit_id": "dep_55c1d8f453e623e6285c",
+                "resource": "raw_ore",
+                "label": "Raw ore",
+                "quantity": 11,
+                "recorded_at": "2026-11-27T00:19:22+00:00",
+                "historical_item_reference": true
+            },
+            {
+                "id": "mine_d80a89ed2246be2757dee2",
+                "type": "mining_extraction",
+                "world_id": "wld_abe8ab9524af32656e1b",
+                "deposit_id": "dep_55c1d8f453e623e6285c",
+                "resource": "raw_ore",
+                "label": "Raw ore",
+                "quantity": 11,
+                "recorded_at": "2026-11-27T00:19:22+00:00",
+                "historical_item_reference": true
+            },
+            {
+                "id": "mine_524150edad60d188545aee",
+                "type": "mining_extraction",
+                "world_id": "wld_abe8ab9524af32656e1b",
+                "deposit_id": "dep_55c1d8f453e623e6285c",
+                "resource": "raw_ore",
+                "label": "Raw ore",
+                "quantity": 11,
+                "recorded_at": "2026-11-27T00:19:22+00:00",
+                "historical_item_reference": true
+            },
+            {
+                "id": "mine_c44bbacb6ed041a6945014",
+                "type": "mining_extraction",
+                "world_id": "wld_abe8ab9524af32656e1b",
+                "deposit_id": "dep_55c1d8f453e623e6285c",
+                "resource": "raw_ore",
+                "label": "Raw ore",
+                "quantity": 11,
+                "recorded_at": "2026-11-27T00:19:23+00:00",
+                "historical_item_reference": true
+            },
+            {
+                "id": "mine_3ad28dd4af1c5a4580d9a4",
+                "type": "mining_extraction",
+                "world_id": "wld_abe8ab9524af32656e1b",
+                "deposit_id": "dep_55c1d8f453e623e6285c",
+                "resource": "raw_ore",
+                "label": "Raw ore",
+                "quantity": 11,
+                "recorded_at": "2026-11-27T00:19:23+00:00",
+                "historical_item_reference": true
+            },
+            {
+                "id": "mine_6f17f206bff6664447d281",
+                "type": "mining_extraction",
+                "world_id": "wld_abe8ab9524af32656e1b",
+                "deposit_id": "dep_55c1d8f453e623e6285c",
+                "resource": "raw_ore",
+                "label": "Raw ore",
+                "quantity": 9,
+                "recorded_at": "2026-11-27T00:19:23+00:00",
+                "historical_item_reference": true
+            },
+            {
+                "id": "mine_951c225e7ea3765ddeadd1",
+                "type": "mining_extraction",
+                "world_id": "wld_abe8ab9524af32656e1b",
+                "deposit_id": "dep_94e451c60c15ddc44ab1",
+                "resource": "raw_ore",
+                "label": "Raw ore",
+                "quantity": 11,
+                "recorded_at": "2026-11-27T00:34:19+00:00",
+                "historical_item_reference": true
+            },
+            {
+                "id": "mine_89655cc104dd6cb5e0553a",
+                "type": "mining_extraction",
+                "world_id": "wld_abe8ab9524af32656e1b",
+                "deposit_id": "dep_4992462a5f384181a0f2",
+                "resource": "raw_ore",
+                "label": "Raw ore",
+                "quantity": 11,
+                "recorded_at": "2026-11-27T00:34:22+00:00",
+                "historical_item_reference": true
+            },
+            {
+                "id": "mine_252326e5dbdc6006ccb6ef",
+                "type": "mining_extraction",
+                "world_id": "wld_abe8ab9524af32656e1b",
+                "deposit_id": "dep_94e451c60c15ddc44ab1",
+                "resource": "raw_ore",
+                "label": "Raw ore",
+                "quantity": 11,
+                "recorded_at": "2026-11-27T00:48:46+00:00",
+                "historical_item_reference": true
+            },
+            {
+                "id": "mine_0317aab576d66f0bfbf66b",
+                "type": "mining_extraction",
+                "world_id": "wld_abe8ab9524af32656e1b",
+                "deposit_id": "dep_94e451c60c15ddc44ab1",
+                "resource": "raw_ore",
+                "label": "Raw ore",
+                "quantity": 3,
+                "heat_percent": 74,
+                "survey_cell": {
+                    "row": 4,
+                    "column": 4
+                },
+                "recorded_at": "2026-11-27T00:54:11+00:00",
+                "historical_item_reference": true
+            },
+            {
+                "id": "mine_a67bf4d17bdf60a9b5ffae",
+                "type": "mining_extraction",
+                "world_id": "wld_abe8ab9524af32656e1b",
+                "deposit_id": "dep_4992462a5f384181a0f2",
+                "resource": "raw_ore",
+                "label": "Raw ore",
+                "quantity": 11,
+                "heat_percent": 100,
+                "survey_cell": {
+                    "row": 4,
+                    "column": 4
+                },
+                "recorded_at": "2026-11-27T00:54:41+00:00",
+                "historical_item_reference": true
+            },
+            {
+                "id": "mine_bf9b86a8c086ae6692361a",
+                "type": "hand_sampling",
+                "world_id": "wld_abe8ab9524af32656e1b",
+                "deposit_id": "dep_12d4181f19530327a092",
+                "resource": "iron_ore",
+                "resource_type": "iron_ore",
+                "label": "Iron Ore",
+                "quantity": 8,
+                "heat_percent": 84,
+                "survey_cell": {
+                    "row": 4,
+                    "column": 4
+                },
+                "resource_lot_id": "lot_e1d0a549ba1775e1f35ea9",
+                "spawn_cycle_id": "cycle_1484",
+                "recorded_at": "2026-11-27T01:35:22+00:00"
+            },
+            {
+                "id": "mine_15bb0de06591ec7c16931f",
+                "type": "hand_sampling",
+                "world_id": "wld_abe8ab9524af32656e1b",
+                "deposit_id": "dep_12d4181f19530327a092",
+                "resource": "iron_ore",
+                "resource_type": "iron_ore",
+                "label": "Iron Ore",
+                "quantity": 8,
+                "heat_percent": 84,
+                "survey_cell": {
+                    "row": 4,
+                    "column": 4
+                },
+                "resource_lot_id": "lot_83d386bd24664062941a80",
+                "spawn_cycle_id": "cycle_1484",
+                "recorded_at": "2026-11-27T01:35:24+00:00"
+            },
+            {
+                "id": "mine_eb496cc1ef25d8b32c72a2",
+                "type": "hand_sampling",
+                "world_id": "wld_abe8ab9524af32656e1b",
+                "deposit_id": "dep_12d4181f19530327a092",
+                "resource": "iron_ore",
+                "resource_type": "iron_ore",
+                "label": "Iron Ore",
+                "quantity": 8,
+                "heat_percent": 84,
+                "survey_cell": {
+                    "row": 4,
+                    "column": 4
+                },
+                "resource_lot_id": "lot_217e1e182a8ce966cb5d0b",
+                "spawn_cycle_id": "cycle_1484",
+                "recorded_at": "2026-11-27T01:35:26+00:00"
+            },
+            {
+                "id": "mine_dff6c39c6a947956aa2ccb",
+                "type": "hand_sampling",
+                "world_id": "wld_abe8ab9524af32656e1b",
+                "deposit_id": "dep_12d4181f19530327a092",
+                "resource": "iron_ore",
+                "resource_type": "iron_ore",
+                "label": "Iron Ore",
+                "quantity": 8,
+                "heat_percent": 84,
+                "survey_cell": {
+                    "row": 4,
+                    "column": 4
+                },
+                "resource_lot_id": "lot_e12ab9c47f22bf00480733",
+                "spawn_cycle_id": "cycle_1484",
+                "recorded_at": "2026-11-27T01:35:28+00:00"
+            },
+            {
+                "id": "mine_be49139d3992ea8e89b9f6",
+                "type": "hand_sampling",
+                "world_id": "wld_abe8ab9524af32656e1b",
+                "deposit_id": "dep_12d4181f19530327a092",
+                "resource": "iron_ore",
+                "resource_type": "iron_ore",
+                "label": "Iron Ore",
+                "quantity": 8,
+                "heat_percent": 84,
+                "survey_cell": {
+                    "row": 4,
+                    "column": 4
+                },
+                "resource_lot_id": "lot_2acc37a43d4e1c2377502b",
+                "spawn_cycle_id": "cycle_1484",
+                "recorded_at": "2026-11-27T01:35:29+00:00"
+            },
+            {
+                "id": "mine_91165d1808c5dae92af647",
+                "type": "hand_sampling",
+                "world_id": "wld_abe8ab9524af32656e1b",
+                "deposit_id": "dep_9d4704c29c8028b9de0c",
+                "resource": "aluminum_ore",
+                "resource_type": "aluminum_ore",
+                "label": "Aluminum Ore",
+                "quantity": 8,
+                "heat_percent": 66,
+                "survey_cell": {
+                    "row": 4,
+                    "column": 4
+                },
+                "resource_lot_id": "lot_f63b50ed0e24b367cf4b1a",
+                "spawn_cycle_id": "cycle_1484",
+                "recorded_at": "2026-11-27T03:42:28+00:00"
+            },
+            {
+                "id": "mine_c7d249594614d98b644db7",
+                "type": "hand_sampling",
+                "world_id": "wld_abe8ab9524af32656e1b",
+                "deposit_id": "dep_9d4704c29c8028b9de0c",
+                "resource": "aluminum_ore",
+                "resource_type": "aluminum_ore",
+                "label": "Aluminum Ore",
+                "quantity": 8,
+                "heat_percent": 66,
+                "survey_cell": {
+                    "row": 4,
+                    "column": 4
+                },
+                "resource_lot_id": "lot_9ce95a400a126cfff1dc19",
+                "spawn_cycle_id": "cycle_1484",
+                "recorded_at": "2026-11-27T03:42:30+00:00"
+            },
+            {
+                "id": "mine_12a31aa0aa3c1b87dc89f9",
+                "type": "hand_sampling",
+                "world_id": "wld_abe8ab9524af32656e1b",
+                "deposit_id": "dep_9d4704c29c8028b9de0c",
+                "resource": "aluminum_ore",
+                "resource_type": "aluminum_ore",
+                "label": "Aluminum Ore",
+                "quantity": 4,
+                "heat_percent": 36,
+                "survey_cell": {
+                    "row": 4,
+                    "column": 4
+                },
+                "resource_lot_id": "lot_06e0b5aff061a9850dea01",
+                "spawn_cycle_id": "cycle_1484",
+                "recorded_at": "2026-11-27T04:16:54+00:00"
+            },
+            {
+                "id": "mine_9e02a1eafd8be64ba30d5b",
+                "type": "hand_sampling",
+                "world_id": "wld_abe8ab9524af32656e1b",
+                "deposit_id": "dep_153646b81d63851747e3",
+                "resource": "crystalline_gemstone",
+                "resource_type": "crystalline_gemstone",
+                "label": "Crystalline Gemstone",
+                "quantity": 1,
+                "heat_percent": 84,
+                "survey_cell": {
+                    "row": 1,
+                    "column": 1
+                },
+                "resource_lot_id": "lot_c53a39536bd6fb07d948c8",
+                "spawn_cycle_id": "cycle_1484",
+                "recorded_at": "2026-11-27T22:42:15+00:00"
+            },
+            {
+                "id": "mine_498234848d5529b901b32f",
+                "type": "hand_sampling",
+                "world_id": "wld_abe8ab9524af32656e1b",
+                "deposit_id": "dep_153646b81d63851747e3",
+                "resource": "crystalline_gemstone",
+                "resource_type": "crystalline_gemstone",
+                "label": "Crystalline Gemstone",
+                "quantity": 1,
+                "heat_percent": 84,
+                "survey_cell": {
+                    "row": 1,
+                    "column": 1
+                },
+                "resource_lot_id": "lot_12b48c5b35f173286e69ba",
+                "spawn_cycle_id": "cycle_1484",
+                "recorded_at": "2026-11-27T22:42:20+00:00"
+            },
+            {
+                "id": "mine_06735674d6dc1236003189",
+                "type": "hand_sampling",
+                "world_id": "wld_abe8ab9524af32656e1b",
+                "deposit_id": "dep_153646b81d63851747e3",
+                "resource": "crystalline_gemstone",
+                "resource_type": "crystalline_gemstone",
+                "label": "Crystalline Gemstone",
+                "quantity": 10,
+                "heat_percent": 84,
+                "survey_cell": {
+                    "row": 4,
+                    "column": 4
+                },
+                "resource_lot_id": "lot_60b85af5068593b56e9302",
+                "spawn_cycle_id": "cycle_1484",
+                "recorded_at": "2026-11-27T22:42:33+00:00"
+            },
+            {
+                "id": "mine_d6c1d0d10cf18cbbb93823",
+                "type": "hand_sampling",
+                "world_id": "wld_abe8ab9524af32656e1b",
+                "deposit_id": "dep_153646b81d63851747e3",
+                "resource": "crystalline_gemstone",
+                "resource_type": "crystalline_gemstone",
+                "label": "Crystalline Gemstone",
+                "quantity": 4,
+                "heat_percent": 84,
+                "survey_cell": {
+                    "row": 4,
+                    "column": 4
+                },
+                "resource_lot_id": "lot_463055f085649d11f642f4",
+                "spawn_cycle_id": "cycle_1484",
+                "recorded_at": "2026-11-27T22:42:35+00:00"
+            },
+            {
+                "id": "mine_17be3659d9ac29111f797b",
+                "type": "hand_sampling",
+                "world_id": "wld_abe8ab9524af32656e1b",
+                "deposit_id": "dep_3be5577d628c12cfbc22",
+                "resource": "copper_ore",
+                "resource_type": "copper_ore",
+                "label": "Copper Ore",
+                "quantity": 9,
+                "heat_percent": 71,
+                "survey_cell": {
+                    "row": 4,
+                    "column": 4
+                },
+                "resource_lot_id": "lot_7111d242fadb95f8a11d9d",
+                "spawn_cycle_id": "cycle_1484",
+                "recorded_at": "2026-11-27T22:42:42+00:00"
+            },
+            {
+                "id": "mine_e0ebd1202a89e31c142bf8",
+                "type": "hand_sampling",
+                "world_id": "wld_abe8ab9524af32656e1b",
+                "deposit_id": "dep_3be5577d628c12cfbc22",
+                "resource": "copper_ore",
+                "resource_type": "copper_ore",
+                "label": "Copper Ore",
+                "quantity": 9,
+                "heat_percent": 71,
+                "survey_cell": {
+                    "row": 4,
+                    "column": 4
+                },
+                "resource_lot_id": "lot_88bd6aa57dda87dbbde7c8",
+                "spawn_cycle_id": "cycle_1484",
+                "recorded_at": "2026-11-27T22:56:51+00:00"
+            },
+            {
+                "id": "mine_21c01663933dcea1536721",
+                "type": "hand_sampling",
+                "world_id": "wld_abe8ab9524af32656e1b",
+                "deposit_id": "dep_3be5577d628c12cfbc22",
+                "resource": "copper_ore",
+                "resource_type": "copper_ore",
+                "label": "Copper Ore",
+                "quantity": 1,
+                "heat_percent": 71,
+                "survey_cell": {
+                    "row": 1,
+                    "column": 1
+                },
+                "resource_lot_id": "lot_6a47a010f59d89effd2825",
+                "spawn_cycle_id": "cycle_1484",
+                "recorded_at": "2026-11-27T22:57:26+00:00"
+            },
+            {
+                "id": "mine_9b5ff1dcbf134967e54197",
+                "type": "hand_sampling",
+                "world_id": "wld_abe8ab9524af32656e1b",
+                "deposit_id": "dep_3be5577d628c12cfbc22",
+                "resource": "copper_ore",
+                "resource_type": "copper_ore",
+                "label": "Copper Ore",
+                "quantity": 1,
+                "heat_percent": 71,
+                "survey_cell": {
+                    "row": 1,
+                    "column": 1
+                },
+                "resource_lot_id": "lot_6310e8c8556a47ba6c0f26",
+                "spawn_cycle_id": "cycle_1484",
+                "recorded_at": "2026-11-27T22:57:28+00:00"
+            }
+        ],
+        "resource_lots": [
+            {
+                "id": "lot_e1d0a549ba1775e1f35ea9",
+                "item_id": "iron_ore",
+                "resource_type": "iron_ore",
+                "quantity": 8,
+                "quality_level": 88,
+                "characteristics": {
+                    "overall_quality": 88,
+                    "conductivity": 44,
+                    "shock_resistance": 38,
+                    "unit_toughness": 88
+                },
+                "quality_discovered": true,
+                "world_id": "wld_abe8ab9524af32656e1b",
+                "spawn_cycle_id": "cycle_1484",
+                "spawn_id": "dep_12d4181f19530327a092",
+                "recorded_at": "2026-11-27T01:35:22+00:00",
+                "quality_discovered_at": "2026-11-27T03:42:41+00:00",
+                "analysis_method": "field_assay"
+            },
+            {
+                "id": "lot_83d386bd24664062941a80",
+                "item_id": "iron_ore",
+                "resource_type": "iron_ore",
+                "quantity": 8,
+                "quality_level": 88,
+                "characteristics": {
+                    "overall_quality": 88,
+                    "conductivity": 44,
+                    "shock_resistance": 38,
+                    "unit_toughness": 88
+                },
+                "quality_discovered": true,
+                "world_id": "wld_abe8ab9524af32656e1b",
+                "spawn_cycle_id": "cycle_1484",
+                "spawn_id": "dep_12d4181f19530327a092",
+                "recorded_at": "2026-11-27T01:35:24+00:00",
+                "quality_discovered_at": "2026-11-27T03:42:41+00:00",
+                "analysis_method": "field_assay"
+            },
+            {
+                "id": "lot_217e1e182a8ce966cb5d0b",
+                "item_id": "iron_ore",
+                "resource_type": "iron_ore",
+                "quantity": 8,
+                "quality_level": 88,
+                "characteristics": {
+                    "overall_quality": 88,
+                    "conductivity": 44,
+                    "shock_resistance": 38,
+                    "unit_toughness": 88
+                },
+                "quality_discovered": true,
+                "world_id": "wld_abe8ab9524af32656e1b",
+                "spawn_cycle_id": "cycle_1484",
+                "spawn_id": "dep_12d4181f19530327a092",
+                "recorded_at": "2026-11-27T01:35:26+00:00",
+                "quality_discovered_at": "2026-11-27T03:42:41+00:00",
+                "analysis_method": "field_assay"
+            },
+            {
+                "id": "lot_e12ab9c47f22bf00480733",
+                "item_id": "iron_ore",
+                "resource_type": "iron_ore",
+                "quantity": 8,
+                "quality_level": 88,
+                "characteristics": {
+                    "overall_quality": 88,
+                    "conductivity": 44,
+                    "shock_resistance": 38,
+                    "unit_toughness": 88
+                },
+                "quality_discovered": true,
+                "world_id": "wld_abe8ab9524af32656e1b",
+                "spawn_cycle_id": "cycle_1484",
+                "spawn_id": "dep_12d4181f19530327a092",
+                "recorded_at": "2026-11-27T01:35:28+00:00",
+                "quality_discovered_at": "2026-11-27T03:42:41+00:00",
+                "analysis_method": "field_assay"
+            },
+            {
+                "id": "lot_2acc37a43d4e1c2377502b",
+                "item_id": "iron_ore",
+                "resource_type": "iron_ore",
+                "quantity": 8,
+                "quality_level": 88,
+                "characteristics": {
+                    "overall_quality": 88,
+                    "conductivity": 44,
+                    "shock_resistance": 38,
+                    "unit_toughness": 88
+                },
+                "quality_discovered": true,
+                "world_id": "wld_abe8ab9524af32656e1b",
+                "spawn_cycle_id": "cycle_1484",
+                "spawn_id": "dep_12d4181f19530327a092",
+                "recorded_at": "2026-11-27T01:35:29+00:00",
+                "quality_discovered_at": "2026-11-27T03:42:41+00:00",
+                "analysis_method": "field_assay"
+            },
+            {
+                "id": "lot_f63b50ed0e24b367cf4b1a",
+                "item_id": "aluminum_ore",
+                "resource_type": "aluminum_ore",
+                "quantity": 8,
+                "quality_level": 3,
+                "characteristics": {
+                    "overall_quality": 3,
+                    "conductivity": 63,
+                    "shock_resistance": 36,
+                    "unit_toughness": 5
+                },
+                "quality_discovered": false,
+                "quality_discovered_at": "",
+                "analysis_method": "",
+                "world_id": "wld_abe8ab9524af32656e1b",
+                "spawn_cycle_id": "cycle_1484",
+                "spawn_id": "dep_9d4704c29c8028b9de0c",
+                "recorded_at": "2026-11-27T03:42:28+00:00"
+            },
+            {
+                "id": "lot_9ce95a400a126cfff1dc19",
+                "item_id": "aluminum_ore",
+                "resource_type": "aluminum_ore",
+                "quantity": 8,
+                "quality_level": 3,
+                "characteristics": {
+                    "overall_quality": 3,
+                    "conductivity": 63,
+                    "shock_resistance": 36,
+                    "unit_toughness": 5
+                },
+                "quality_discovered": false,
+                "quality_discovered_at": "",
+                "analysis_method": "",
+                "world_id": "wld_abe8ab9524af32656e1b",
+                "spawn_cycle_id": "cycle_1484",
+                "spawn_id": "dep_9d4704c29c8028b9de0c",
+                "recorded_at": "2026-11-27T03:42:30+00:00"
+            },
+            {
+                "id": "lot_06e0b5aff061a9850dea01",
+                "item_id": "aluminum_ore",
+                "resource_type": "aluminum_ore",
+                "quantity": 4,
+                "quality_level": 3,
+                "characteristics": {
+                    "overall_quality": 3,
+                    "conductivity": 63,
+                    "shock_resistance": 36,
+                    "unit_toughness": 5
+                },
+                "quality_discovered": false,
+                "quality_discovered_at": "",
+                "analysis_method": "",
+                "world_id": "wld_abe8ab9524af32656e1b",
+                "spawn_cycle_id": "cycle_1484",
+                "spawn_id": "dep_9d4704c29c8028b9de0c",
+                "recorded_at": "2026-11-27T04:16:54+00:00"
+            },
+            {
+                "id": "lot_c53a39536bd6fb07d948c8",
+                "item_id": "crystalline_gemstone",
+                "resource_type": "crystalline_gemstone",
+                "quantity": 1,
+                "quality_level": 45,
+                "characteristics": {
+                    "overall_quality": 45,
+                    "conductivity": 72,
+                    "shock_resistance": 73,
+                    "unit_toughness": 97
+                },
+                "quality_discovered": false,
+                "quality_discovered_at": "",
+                "analysis_method": "",
+                "world_id": "wld_abe8ab9524af32656e1b",
+                "spawn_cycle_id": "cycle_1484",
+                "spawn_id": "dep_153646b81d63851747e3",
+                "recorded_at": "2026-11-27T22:42:15+00:00"
+            },
+            {
+                "id": "lot_12b48c5b35f173286e69ba",
+                "item_id": "crystalline_gemstone",
+                "resource_type": "crystalline_gemstone",
+                "quantity": 1,
+                "quality_level": 45,
+                "characteristics": {
+                    "overall_quality": 45,
+                    "conductivity": 72,
+                    "shock_resistance": 73,
+                    "unit_toughness": 97
+                },
+                "quality_discovered": false,
+                "quality_discovered_at": "",
+                "analysis_method": "",
+                "world_id": "wld_abe8ab9524af32656e1b",
+                "spawn_cycle_id": "cycle_1484",
+                "spawn_id": "dep_153646b81d63851747e3",
+                "recorded_at": "2026-11-27T22:42:20+00:00"
+            },
+            {
+                "id": "lot_60b85af5068593b56e9302",
+                "item_id": "crystalline_gemstone",
+                "resource_type": "crystalline_gemstone",
+                "quantity": 10,
+                "quality_level": 45,
+                "characteristics": {
+                    "overall_quality": 45,
+                    "conductivity": 72,
+                    "shock_resistance": 73,
+                    "unit_toughness": 97
+                },
+                "quality_discovered": false,
+                "quality_discovered_at": "",
+                "analysis_method": "",
+                "world_id": "wld_abe8ab9524af32656e1b",
+                "spawn_cycle_id": "cycle_1484",
+                "spawn_id": "dep_153646b81d63851747e3",
+                "recorded_at": "2026-11-27T22:42:33+00:00"
+            },
+            {
+                "id": "lot_463055f085649d11f642f4",
+                "item_id": "crystalline_gemstone",
+                "resource_type": "crystalline_gemstone",
+                "quantity": 4,
+                "quality_level": 45,
+                "characteristics": {
+                    "overall_quality": 45,
+                    "conductivity": 72,
+                    "shock_resistance": 73,
+                    "unit_toughness": 97
+                },
+                "quality_discovered": false,
+                "quality_discovered_at": "",
+                "analysis_method": "",
+                "world_id": "wld_abe8ab9524af32656e1b",
+                "spawn_cycle_id": "cycle_1484",
+                "spawn_id": "dep_153646b81d63851747e3",
+                "recorded_at": "2026-11-27T22:42:35+00:00"
+            },
+            {
+                "id": "lot_7111d242fadb95f8a11d9d",
+                "item_id": "copper_ore",
+                "resource_type": "copper_ore",
+                "quantity": 9,
+                "quality_level": 55,
+                "characteristics": {
+                    "overall_quality": 55,
+                    "conductivity": 87,
+                    "shock_resistance": 6,
+                    "unit_toughness": 35
+                },
+                "quality_discovered": false,
+                "quality_discovered_at": "",
+                "analysis_method": "",
+                "world_id": "wld_abe8ab9524af32656e1b",
+                "spawn_cycle_id": "cycle_1484",
+                "spawn_id": "dep_3be5577d628c12cfbc22",
+                "recorded_at": "2026-11-27T22:42:42+00:00"
+            },
+            {
+                "id": "lot_88bd6aa57dda87dbbde7c8",
+                "item_id": "copper_ore",
+                "resource_type": "copper_ore",
+                "quantity": 9,
+                "quality_level": 55,
+                "characteristics": {
+                    "overall_quality": 55,
+                    "conductivity": 87,
+                    "shock_resistance": 6,
+                    "unit_toughness": 35
+                },
+                "quality_discovered": false,
+                "quality_discovered_at": "",
+                "analysis_method": "",
+                "world_id": "wld_abe8ab9524af32656e1b",
+                "spawn_cycle_id": "cycle_1484",
+                "spawn_id": "dep_3be5577d628c12cfbc22",
+                "recorded_at": "2026-11-27T22:56:51+00:00"
+            },
+            {
+                "id": "lot_6a47a010f59d89effd2825",
+                "item_id": "copper_ore",
+                "resource_type": "copper_ore",
+                "quantity": 1,
+                "quality_level": 55,
+                "characteristics": {
+                    "overall_quality": 55,
+                    "conductivity": 87,
+                    "shock_resistance": 6,
+                    "unit_toughness": 35
+                },
+                "quality_discovered": false,
+                "quality_discovered_at": "",
+                "analysis_method": "",
+                "world_id": "wld_abe8ab9524af32656e1b",
+                "spawn_cycle_id": "cycle_1484",
+                "spawn_id": "dep_3be5577d628c12cfbc22",
+                "recorded_at": "2026-11-27T22:57:26+00:00"
+            },
+            {
+                "id": "lot_6310e8c8556a47ba6c0f26",
+                "item_id": "copper_ore",
+                "resource_type": "copper_ore",
+                "quantity": 1,
+                "quality_level": 55,
+                "characteristics": {
+                    "overall_quality": 55,
+                    "conductivity": 87,
+                    "shock_resistance": 6,
+                    "unit_toughness": 35
+                },
+                "quality_discovered": false,
+                "quality_discovered_at": "",
+                "analysis_method": "",
+                "world_id": "wld_abe8ab9524af32656e1b",
+                "spawn_cycle_id": "cycle_1484",
+                "spawn_id": "dep_3be5577d628c12cfbc22",
+                "recorded_at": "2026-11-27T22:57:28+00:00"
+            }
+        ],
+        "tools": [
+            {
+                "instance_id": "tool_b5fcb84608e07426ed53",
+                "item_id": "mineral_scanner",
+                "label": "Mineral Scanner",
+                "category": "survey_tool",
+                "model": "assets/models/tools/mineral_scanner_tool.glb",
+                "acquired_at": "2026-11-27T22:41:11+00:00",
+                "source": "starter_equipment"
+            }
+        ],
+        "equipped_tools": []
+    },
+    "updated_at": "2026-11-28T23:00:57+00:00"
 }

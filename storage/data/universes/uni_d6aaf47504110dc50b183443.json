@@ -240,9 +240,9 @@
     },
     "lifecycle": {
         "enabled": false,
-        "locked": false,
-        "revision": 7,
-        "updated_at": "2026-10-24T18:11:52+00:00",
-        "last_action": "disable"
+        "locked": true,
+        "revision": 8,
+        "updated_at": "2026-11-30T03:59:26+00:00",
+        "last_action": "lock"
     }
 }

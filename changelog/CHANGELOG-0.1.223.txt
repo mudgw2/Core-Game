@@ -1,0 +1,9 @@
+CORE 0.1.223
+
+- Broadened the ordinary coastal elevation transition.
+- Added a same-field nearshore surf run-up band, draped to detailed terrain elevations, with crest-driven foam/wash and receding wet-sand presentation.
+- Preserved first-person camera pitch relative to planetary up while keeping avatar movement heading on the tangent plane.
+- Reduced above-water UWP fog attenuation for greater planetary visibility; underwater fog remains unchanged.
+- Updated QA assertions to match the current shared-field terrain and water implementation.
+
+No saved world, geography, or persistent terrain data was migrated or rewritten.

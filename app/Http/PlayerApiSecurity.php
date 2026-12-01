@@ -128,10 +128,11 @@ final class PlayerApiSecurity
         if ($method === 'GET' && $path === '/api/characters') return 'list';
 
         $characterRoutes = [
-            '/api/characters/record', '/api/characters/scan', '/api/characters/craft',
+            '/api/characters/record', '/api/characters/scan', '/api/characters/craft', '/api/characters/crafting-window', '/api/characters/crafting-window/status', '/api/characters/crafting-window/start', '/api/characters/crafting-window/collect',
             '/api/characters/fit', '/api/characters/discoveries/investigate',
             '/api/characters/location', '/api/characters/travel',
-            '/api/characters/lifecycle',
+            '/api/characters/lifecycle', '/api/characters/skills', '/api/characters/inventory/stack',
+            '/api/mining/deposits', '/api/mining/survey', '/api/mining/extract', '/api/mining/analyze', '/api/mining/equip-scanner',
         ];
         if (in_array($path, $characterRoutes, true)) return 'character';
 

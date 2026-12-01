@@ -1,0 +1,97 @@
+{
+    "schema_version": 1,
+    "content_version": "0.1.48",
+    "description": "Editable item and resource definitions used by exploration rewards, crafting, and ship fitting.",
+    "entries": {
+        "refined_alloy": {
+            "label": "Refined alloy",
+            "category": "material",
+            "description": "Refined metal alloy used in ship construction.",
+            "stackable": true,
+            "characteristics": {
+                "rarity": "common"
+            }
+        },
+        "iron_ore": {
+            "label": "Iron Ore",
+            "category": "resource",
+            "description": "Raw ferrous mineral material recovered through planetary hand sampling; used as feedstock for ferrous metals and alloys.",
+            "stackable": true,
+            "characteristics": {
+                "rarity": "common"
+            },
+            "icon": "assets/items/resources/metals/iron-ore.svg"
+        },
+        "copper_ore": {
+            "label": "Copper Ore",
+            "category": "resource",
+            "description": "Raw non-ferrous mineral material recovered through planetary hand sampling; used as feedstock for conductive metals and alloys.",
+            "stackable": true,
+            "characteristics": {
+                "rarity": "common"
+            },
+            "icon": "assets/items/resources/metals/copper-ore.svg"
+        },
+        "aluminum_ore": {
+            "label": "Aluminum Ore",
+            "category": "resource",
+            "description": "Raw lightweight non-ferrous mineral material recovered through planetary hand sampling; used as feedstock for structural alloys.",
+            "stackable": true,
+            "characteristics": {
+                "rarity": "common"
+            },
+            "icon": "assets/items/resources/metals/aluminum-ore.svg"
+        },
+        "silicate_ore": {
+            "label": "Silicate Ore",
+            "category": "resource",
+            "description": "Raw silicate-rich mineral material recovered through planetary hand sampling; used as a base mineral feedstock.",
+            "stackable": true,
+            "characteristics": {
+                "rarity": "common"
+            },
+            "icon": "assets/items/resources/minerals/silicate-ore.svg"
+        },
+        "crystalline_gemstone": {
+            "label": "Crystalline Gemstone",
+            "category": "resource",
+            "description": "Raw crystalline mineral material recovered through planetary hand sampling; used in specialist optical and high-value manufacturing.",
+            "stackable": true,
+            "characteristics": {
+                "rarity": "rare"
+            },
+            "icon": "assets/items/resources/gemstones/crystalline-gemstone.svg"
+        },
+        "radioactive_mineral": {
+            "label": "Radioactive Mineral",
+            "category": "resource",
+            "description": "Raw radioactive mineral feedstock recovered through planetary hand sampling for specialized industrial and energy applications.",
+            "stackable": true,
+            "characteristics": {
+                "rarity": "rare"
+            },
+            "icon": "assets/items/resources/radioactive/radioactive-mineral.svg"
+        },
+        "mineral_scanner": {
+            "label": "Mineral Scanner",
+            "category": "tool",
+            "description": "Portable geological scanning instrument. Reveals a broader, more detailed resource concentration field when equipped.",
+            "stackable": false,
+            "model": "assets/models/tools/mineral_scanner_tool.glb",
+            "characteristics": {
+                "tool_type": "survey"
+            }
+        },
+        "iron_ingot": {
+            "label": "Iron Ingot",
+            "category": "material",
+            "description": "An Iron Ingot",
+            "stackable": true,
+            "characteristics": {
+                "rarity": "common"
+            }
+        }
+    },
+    "revision": 10,
+    "updated_at": "2026-11-28T23:01:13+00:00"
+}

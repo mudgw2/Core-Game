@@ -1,0 +1,43 @@
+CORE 0.1.265 QA
+
+Canonical test command:
+  php tests/run.php
+
+Result:
+  254 PASS
+  0 FAIL
+
+Additional checks:
+  php -l app/Modules/Characters/CharacterCraftingWindowService.php — PASS
+  php -l app/Application.php — PASS
+  php -l app/Http/PlayerApiSecurity.php — PASS
+  php -l app/Modules/ContentDependencyService.php — PASS
+  php -l app/Modules/ContentDeletionService.php — PASS
+  php -l app/Modules/ContentIntegrityRepairService.php — PASS
+  php -l app/Modules/DataIntegrityService.php — PASS
+  php -l tests/run.php — PASS
+  php -l config/version.php — PASS
+  node --check player/world.js — PASS
+
+Crafting transaction coverage:
+  - Default recipe catalogue excludes recipes above saved skill levels.
+  - Show All Skills includes unqualified recipes and identifies missing skill levels.
+  - Category-based input accepts multiple inventory stacks.
+  - Resource-lot consumption decrements both the lot and aggregate resource count.
+  - Untracked resource-total consumption uses only the quantity not represented by resource lots.
+  - Server rejects missing skill requirements.
+  - Server checks reusable required tools.
+  - Timed jobs persist and transition to completed after their deadline, including after a reload/status request.
+  - Crafted output is held outside inventory until collection.
+  - Tool output becomes a tool instance; non-tool output becomes a generic item instance.
+  - Collection increments the character revision and cannot be repeated.
+  - Uncollected job outputs block deletion of their item definition.
+  - Integrity sanitation removes generic item references and marks affected pending jobs failed.
+
+Data safety:
+  - Update ZIP contains no mutable JSON catalogues or storage/player data.
+  - No full items.json or recipes.json replacement is shipped.
+
+Browser QA status:
+  NOT YET VERIFIED LIVE.
+  Verify R opens/closes Crafting while K continues to open Skills; drag/drop inventory ingredients; the circular progress ring; persistent job completion after closing/reopening the window; output drag/drop to Inventory; right-click Move to Inventory; and the Stone Mortar & Pestle recipe's five-minute timer.

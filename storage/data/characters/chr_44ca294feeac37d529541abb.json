@@ -30,7 +30,7 @@
     },
     "current_system_id": "sys_7c6a9d2f7d9b50a9",
     "created_at": "2026-10-27T06:18:08+00:00",
-    "revision": 3,
+    "revision": 37,
     "exploration": {
         "explored_systems": [
             {
@@ -48,5 +48,1448 @@
         ]
     },
     "route_progress": null,
-    "current_constellation_id": "con_a6a6cc5189b909c6"
+    "current_constellation_id": "con_a6a6cc5189b909c6",
+    "inventory": {
+        "tools": [
+            {
+                "instance_id": "tool_72b24b52b01f855de87a",
+                "item_id": "mineral_scanner",
+                "label": "Mineral Scanner",
+                "category": "survey_tool",
+                "model": "assets/models/tools/mineral_scanner_tool.glb",
+                "acquired_at": "2026-11-30T04:14:34+00:00",
+                "source": "starter_equipment"
+            },
+            {
+                "instance_id": "crafted_tool_12b33ee61e8a85426861",
+                "item_id": "mortar_pestle",
+                "label": "Stone Mortar & Pestle",
+                "category": "tool",
+                "acquired_at": "2026-11-30T05:18:51+00:00",
+                "created_at": "2026-11-30T05:18:51+00:00",
+                "source": "crafting",
+                "recipe_id": "stone_mortar_pestle",
+                "crafted_job_id": "craft_db9a4822b9851c1426f0",
+                "tl": 1,
+                "ql": 0,
+                "cost": 0,
+                "weight": null,
+                "durability": null,
+                "creator": "test",
+                "owner": "test"
+            },
+            {
+                "instance_id": "crafted_tool_fad65176e2b26143f566",
+                "item_id": "reduction_furnace",
+                "label": "Primitive Reduction Furnace",
+                "category": "tool",
+                "acquired_at": "2026-11-30T14:59:05+00:00",
+                "created_at": "2026-11-30T14:59:05+00:00",
+                "source": "crafting",
+                "recipe_id": "reduction_furnace",
+                "crafted_job_id": "craft_0189df9248f00e5bd7ba",
+                "tl": 1,
+                "ql": 0,
+                "cost": 0,
+                "weight": null,
+                "durability": null,
+                "creator": "test",
+                "owner": "test"
+            }
+        ],
+        "equipped_tools": [],
+        "resources": {
+            "slate": 6,
+            "iron_ore": 2
+        },
+        "resource_lots": [
+            {
+                "id": "lot_d135d1947815d19be9243f",
+                "item_id": "slate",
+                "resource_type": "slate",
+                "quantity": 6,
+                "quality_level": 8,
+                "characteristics": {
+                    "overall_quality": 8,
+                    "conductivity": 30,
+                    "shock_resistance": 29,
+                    "unit_toughness": 37
+                },
+                "quality_discovered": false,
+                "quality_discovered_at": "",
+                "analysis_method": "",
+                "world_id": "wld_40f16e1bfbd913fca806",
+                "spawn_cycle_id": "cycle_1484",
+                "spawn_id": "dep_2b5703ea498ccf5ed836",
+                "recorded_at": "2026-11-30T04:55:08+00:00",
+                "source_lots": [
+                    {
+                        "id": "lot_d135d1947815d19be9243f",
+                        "item_id": "slate",
+                        "resource_type": "slate",
+                        "quantity": 1,
+                        "quality_level": 8,
+                        "characteristics": {
+                            "overall_quality": 8,
+                            "conductivity": 30,
+                            "shock_resistance": 29,
+                            "unit_toughness": 37
+                        },
+                        "quality_discovered": false,
+                        "quality_discovered_at": "",
+                        "analysis_method": "",
+                        "world_id": "wld_40f16e1bfbd913fca806",
+                        "spawn_cycle_id": "cycle_1484",
+                        "spawn_id": "dep_2b5703ea498ccf5ed836",
+                        "recorded_at": "2026-11-30T04:55:08+00:00"
+                    },
+                    {
+                        "id": "lot_dbef1a5f29f015f06cfbf1",
+                        "item_id": "slate",
+                        "resource_type": "slate",
+                        "quantity": 1,
+                        "quality_level": 8,
+                        "characteristics": {
+                            "overall_quality": 8,
+                            "conductivity": 30,
+                            "shock_resistance": 29,
+                            "unit_toughness": 37
+                        },
+                        "quality_discovered": false,
+                        "quality_discovered_at": "",
+                        "analysis_method": "",
+                        "world_id": "wld_40f16e1bfbd913fca806",
+                        "spawn_cycle_id": "cycle_1484",
+                        "spawn_id": "dep_2b5703ea498ccf5ed836",
+                        "recorded_at": "2026-11-30T04:55:10+00:00"
+                    },
+                    {
+                        "id": "lot_dba8a009da904a94bc6813",
+                        "item_id": "slate",
+                        "resource_type": "slate",
+                        "quantity": 1,
+                        "quality_level": 8,
+                        "characteristics": {
+                            "overall_quality": 8,
+                            "conductivity": 30,
+                            "shock_resistance": 29,
+                            "unit_toughness": 37
+                        },
+                        "quality_discovered": false,
+                        "quality_discovered_at": "",
+                        "analysis_method": "",
+                        "world_id": "wld_40f16e1bfbd913fca806",
+                        "spawn_cycle_id": "cycle_1484",
+                        "spawn_id": "dep_2b5703ea498ccf5ed836",
+                        "recorded_at": "2026-11-30T04:55:13+00:00"
+                    },
+                    {
+                        "id": "lot_052547b331d093d8b91c6f",
+                        "item_id": "slate",
+                        "resource_type": "slate",
+                        "quantity": 1,
+                        "quality_level": 8,
+                        "characteristics": {
+                            "overall_quality": 8,
+                            "conductivity": 30,
+                            "shock_resistance": 29,
+                            "unit_toughness": 37
+                        },
+                        "quality_discovered": false,
+                        "quality_discovered_at": "",
+                        "analysis_method": "",
+                        "world_id": "wld_40f16e1bfbd913fca806",
+                        "spawn_cycle_id": "cycle_1484",
+                        "spawn_id": "dep_2b5703ea498ccf5ed836",
+                        "recorded_at": "2026-11-30T04:55:29+00:00"
+                    },
+                    {
+                        "id": "lot_ac09a589646ee119e585d5",
+                        "item_id": "slate",
+                        "resource_type": "slate",
+                        "quantity": 1,
+                        "quality_level": 8,
+                        "characteristics": {
+                            "overall_quality": 8,
+                            "conductivity": 30,
+                            "shock_resistance": 29,
+                            "unit_toughness": 37
+                        },
+                        "quality_discovered": false,
+                        "quality_discovered_at": "",
+                        "analysis_method": "",
+                        "world_id": "wld_40f16e1bfbd913fca806",
+                        "spawn_cycle_id": "cycle_1484",
+                        "spawn_id": "dep_2b5703ea498ccf5ed836",
+                        "recorded_at": "2026-11-30T05:12:54+00:00"
+                    },
+                    {
+                        "id": "lot_3082d87fc9c3a818c99a53",
+                        "item_id": "slate",
+                        "resource_type": "slate",
+                        "quantity": 1,
+                        "quality_level": 8,
+                        "characteristics": {
+                            "overall_quality": 8,
+                            "conductivity": 30,
+                            "shock_resistance": 29,
+                            "unit_toughness": 37
+                        },
+                        "quality_discovered": false,
+                        "quality_discovered_at": "",
+                        "analysis_method": "",
+                        "world_id": "wld_40f16e1bfbd913fca806",
+                        "spawn_cycle_id": "cycle_1484",
+                        "spawn_id": "dep_2b5703ea498ccf5ed836",
+                        "recorded_at": "2026-11-30T05:12:55+00:00"
+                    }
+                ]
+            },
+            {
+                "id": "lot_29056185d6b3dee550131a",
+                "item_id": "iron_ore",
+                "resource_type": "iron_ore",
+                "quantity": 2,
+                "quality_level": 29,
+                "characteristics": {
+                    "overall_quality": 29,
+                    "conductivity": 17,
+                    "shock_resistance": 25,
+                    "unit_toughness": 66
+                },
+                "quality_discovered": false,
+                "quality_discovered_at": "",
+                "analysis_method": "",
+                "world_id": "wld_40f16e1bfbd913fca806",
+                "spawn_cycle_id": "cycle_1484",
+                "spawn_id": "dep_82c144c2d0a6e19b0284",
+                "recorded_at": "2026-11-30T16:57:51+00:00",
+                "source_lots": [
+                    {
+                        "id": "lot_29056185d6b3dee550131a",
+                        "item_id": "iron_ore",
+                        "resource_type": "iron_ore",
+                        "quantity": 1,
+                        "quality_level": 29,
+                        "characteristics": {
+                            "overall_quality": 29,
+                            "conductivity": 17,
+                            "shock_resistance": 25,
+                            "unit_toughness": 66
+                        },
+                        "quality_discovered": false,
+                        "quality_discovered_at": "",
+                        "analysis_method": "",
+                        "world_id": "wld_40f16e1bfbd913fca806",
+                        "spawn_cycle_id": "cycle_1484",
+                        "spawn_id": "dep_82c144c2d0a6e19b0284",
+                        "recorded_at": "2026-11-30T16:57:51+00:00"
+                    },
+                    {
+                        "id": "lot_41ff5f7dfc0d0fb9bafbe9",
+                        "item_id": "iron_ore",
+                        "resource_type": "iron_ore",
+                        "quantity": 1,
+                        "quality_level": 29,
+                        "characteristics": {
+                            "overall_quality": 29,
+                            "conductivity": 17,
+                            "shock_resistance": 25,
+                            "unit_toughness": 66
+                        },
+                        "quality_discovered": false,
+                        "quality_discovered_at": "",
+                        "analysis_method": "",
+                        "world_id": "wld_40f16e1bfbd913fca806",
+                        "spawn_cycle_id": "cycle_1484",
+                        "spawn_id": "dep_82c144c2d0a6e19b0284",
+                        "recorded_at": "2026-11-30T20:50:58+00:00"
+                    }
+                ]
+            }
+        ],
+        "ledger": [
+            {
+                "id": "mine_ed6bf62c93d053b8d9e7f2",
+                "type": "hand_sampling",
+                "world_id": "wld_40f16e1bfbd913fca806",
+                "deposit_id": "dep_2b5703ea498ccf5ed836",
+                "resource": "slate",
+                "resource_type": "slate",
+                "label": "Slate",
+                "quantity": 1,
+                "heat_percent": 100,
+                "survey_cell": {
+                    "row": 1,
+                    "column": 1
+                },
+                "resource_lot_id": "lot_d135d1947815d19be9243f",
+                "spawn_cycle_id": "cycle_1484",
+                "recorded_at": "2026-11-30T04:55:08+00:00"
+            },
+            {
+                "id": "mine_4d4668a047c39cdee42d3a",
+                "type": "hand_sampling",
+                "world_id": "wld_40f16e1bfbd913fca806",
+                "deposit_id": "dep_2b5703ea498ccf5ed836",
+                "resource": "slate",
+                "resource_type": "slate",
+                "label": "Slate",
+                "quantity": 1,
+                "heat_percent": 100,
+                "survey_cell": {
+                    "row": 1,
+                    "column": 1
+                },
+                "resource_lot_id": "lot_dbef1a5f29f015f06cfbf1",
+                "spawn_cycle_id": "cycle_1484",
+                "recorded_at": "2026-11-30T04:55:10+00:00"
+            },
+            {
+                "id": "mine_34f6a1dd8896b655a24ce1",
+                "type": "hand_sampling",
+                "world_id": "wld_40f16e1bfbd913fca806",
+                "deposit_id": "dep_2b5703ea498ccf5ed836",
+                "resource": "slate",
+                "resource_type": "slate",
+                "label": "Slate",
+                "quantity": 1,
+                "heat_percent": 100,
+                "survey_cell": {
+                    "row": 1,
+                    "column": 1
+                },
+                "resource_lot_id": "lot_dba8a009da904a94bc6813",
+                "spawn_cycle_id": "cycle_1484",
+                "recorded_at": "2026-11-30T04:55:13+00:00"
+            },
+            {
+                "id": "mine_edc47ff7fc711ad1805ddd",
+                "type": "hand_sampling",
+                "world_id": "wld_40f16e1bfbd913fca806",
+                "deposit_id": "dep_2b5703ea498ccf5ed836",
+                "resource": "slate",
+                "resource_type": "slate",
+                "label": "Slate",
+                "quantity": 1,
+                "heat_percent": 100,
+                "survey_cell": {
+                    "row": 1,
+                    "column": 1
+                },
+                "resource_lot_id": "lot_dbe322057562d49e88181b",
+                "spawn_cycle_id": "cycle_1484",
+                "recorded_at": "2026-11-30T04:55:15+00:00"
+            },
+            {
+                "id": "mine_4d247e9a8189cce2daa57c",
+                "type": "hand_sampling",
+                "world_id": "wld_40f16e1bfbd913fca806",
+                "deposit_id": "dep_2b5703ea498ccf5ed836",
+                "resource": "slate",
+                "resource_type": "slate",
+                "label": "Slate",
+                "quantity": 1,
+                "heat_percent": 100,
+                "survey_cell": {
+                    "row": 1,
+                    "column": 1
+                },
+                "resource_lot_id": "lot_e3815a353c69ab5b06b9cd",
+                "spawn_cycle_id": "cycle_1484",
+                "recorded_at": "2026-11-30T04:55:20+00:00"
+            },
+            {
+                "id": "mine_bfd7bac489f78ea8ee9e31",
+                "type": "hand_sampling",
+                "world_id": "wld_40f16e1bfbd913fca806",
+                "deposit_id": "dep_2b5703ea498ccf5ed836",
+                "resource": "slate",
+                "resource_type": "slate",
+                "label": "Slate",
+                "quantity": 1,
+                "heat_percent": 100,
+                "survey_cell": {
+                    "row": 1,
+                    "column": 1
+                },
+                "resource_lot_id": "lot_7ff0668d11ac383ba38ad5",
+                "spawn_cycle_id": "cycle_1484",
+                "recorded_at": "2026-11-30T04:55:22+00:00"
+            },
+            {
+                "id": "mine_0efe6f1db36fc9785ed33d",
+                "type": "hand_sampling",
+                "world_id": "wld_40f16e1bfbd913fca806",
+                "deposit_id": "dep_2b5703ea498ccf5ed836",
+                "resource": "slate",
+                "resource_type": "slate",
+                "label": "Slate",
+                "quantity": 1,
+                "heat_percent": 100,
+                "survey_cell": {
+                    "row": 1,
+                    "column": 1
+                },
+                "resource_lot_id": "lot_052547b331d093d8b91c6f",
+                "spawn_cycle_id": "cycle_1484",
+                "recorded_at": "2026-11-30T04:55:29+00:00"
+            },
+            {
+                "id": "mine_191d1ce28e3deec0cbec06",
+                "type": "hand_sampling",
+                "world_id": "wld_40f16e1bfbd913fca806",
+                "deposit_id": "dep_2b5703ea498ccf5ed836",
+                "resource": "slate",
+                "resource_type": "slate",
+                "label": "Slate",
+                "quantity": 1,
+                "heat_percent": 100,
+                "survey_cell": {
+                    "row": 1,
+                    "column": 1
+                },
+                "resource_lot_id": "lot_d52b7c8cd7d9067ca5c99a",
+                "spawn_cycle_id": "cycle_1484",
+                "recorded_at": "2026-11-30T05:12:52+00:00"
+            },
+            {
+                "id": "mine_cb7c8cd2af297efd0c4d86",
+                "type": "hand_sampling",
+                "world_id": "wld_40f16e1bfbd913fca806",
+                "deposit_id": "dep_2b5703ea498ccf5ed836",
+                "resource": "slate",
+                "resource_type": "slate",
+                "label": "Slate",
+                "quantity": 1,
+                "heat_percent": 100,
+                "survey_cell": {
+                    "row": 1,
+                    "column": 1
+                },
+                "resource_lot_id": "lot_ac09a589646ee119e585d5",
+                "spawn_cycle_id": "cycle_1484",
+                "recorded_at": "2026-11-30T05:12:54+00:00"
+            },
+            {
+                "id": "mine_40261170ae156fd427e451",
+                "type": "hand_sampling",
+                "world_id": "wld_40f16e1bfbd913fca806",
+                "deposit_id": "dep_2b5703ea498ccf5ed836",
+                "resource": "slate",
+                "resource_type": "slate",
+                "label": "Slate",
+                "quantity": 1,
+                "heat_percent": 100,
+                "survey_cell": {
+                    "row": 1,
+                    "column": 1
+                },
+                "resource_lot_id": "lot_3082d87fc9c3a818c99a53",
+                "spawn_cycle_id": "cycle_1484",
+                "recorded_at": "2026-11-30T05:12:55+00:00"
+            },
+            {
+                "id": "craft_in_309a7b13d7f68875e239",
+                "type": "craft_input",
+                "job_id": "craft_db9a4822b9851c1426f0",
+                "recipe_id": "stone_mortar_pestle",
+                "item_id": "slate",
+                "label": "Slate",
+                "quantity": -1,
+                "recorded_at": "2026-11-30T05:13:19+00:00"
+            },
+            {
+                "id": "craft_in_309a7b13d7f68875e239",
+                "type": "craft_input",
+                "job_id": "craft_db9a4822b9851c1426f0",
+                "recipe_id": "stone_mortar_pestle",
+                "item_id": "slate",
+                "label": "Slate",
+                "quantity": -1,
+                "recorded_at": "2026-11-30T05:13:19+00:00"
+            },
+            {
+                "id": "craft_out_0cb24147270df7ebfcd1",
+                "type": "craft_output_collected",
+                "job_id": "craft_db9a4822b9851c1426f0",
+                "recipe_id": "stone_mortar_pestle",
+                "item_id": "mortar_pestle",
+                "label": "Stone Mortar & Pestle",
+                "quantity": 1,
+                "recorded_at": "2026-11-30T05:18:51+00:00"
+            },
+            {
+                "id": "craft_in_5eadf5920e8d6d19d662",
+                "type": "craft_input",
+                "job_id": "craft_0189df9248f00e5bd7ba",
+                "recipe_id": "reduction_furnace",
+                "item_id": "slate",
+                "label": "Slate",
+                "quantity": -1,
+                "recorded_at": "2026-11-30T14:55:41+00:00"
+            },
+            {
+                "id": "craft_in_5eadf5920e8d6d19d662",
+                "type": "craft_input",
+                "job_id": "craft_0189df9248f00e5bd7ba",
+                "recipe_id": "reduction_furnace",
+                "item_id": "slate",
+                "label": "Slate",
+                "quantity": -1,
+                "recorded_at": "2026-11-30T14:55:41+00:00"
+            },
+            {
+                "id": "craft_out_f7b644d4b67f8d298e07",
+                "type": "craft_output_collected",
+                "job_id": "craft_0189df9248f00e5bd7ba",
+                "recipe_id": "reduction_furnace",
+                "item_id": "reduction_furnace",
+                "label": "Primitive Reduction Furnace",
+                "quantity": 1,
+                "recorded_at": "2026-11-30T14:59:05+00:00"
+            },
+            {
+                "id": "mine_e38e20a01831e2dded5090",
+                "type": "hand_sampling",
+                "world_id": "wld_40f16e1bfbd913fca806",
+                "deposit_id": "dep_82c144c2d0a6e19b0284",
+                "resource": "iron_ore",
+                "resource_type": "iron_ore",
+                "label": "Iron Ore",
+                "quantity": 1,
+                "heat_percent": 15,
+                "survey_cell": {
+                    "row": 1,
+                    "column": 1
+                },
+                "resource_lot_id": "lot_5db0d538e935db25a01684",
+                "spawn_cycle_id": "cycle_1484",
+                "recorded_at": "2026-11-30T15:50:51+00:00"
+            },
+            {
+                "id": "mine_0354bee4b80bf7274fdfd1",
+                "type": "hand_sampling",
+                "world_id": "wld_40f16e1bfbd913fca806",
+                "deposit_id": "dep_82c144c2d0a6e19b0284",
+                "resource": "iron_ore",
+                "resource_type": "iron_ore",
+                "label": "Iron Ore",
+                "quantity": 1,
+                "heat_percent": 15,
+                "survey_cell": {
+                    "row": 1,
+                    "column": 1
+                },
+                "resource_lot_id": "lot_62850eca68c7557a3d2f8c",
+                "spawn_cycle_id": "cycle_1484",
+                "recorded_at": "2026-11-30T15:50:53+00:00"
+            },
+            {
+                "id": "mine_02578842e2363b5112dcf8",
+                "type": "hand_sampling",
+                "world_id": "wld_40f16e1bfbd913fca806",
+                "deposit_id": "dep_82c144c2d0a6e19b0284",
+                "resource": "iron_ore",
+                "resource_type": "iron_ore",
+                "label": "Iron Ore",
+                "quantity": 1,
+                "heat_percent": 15,
+                "survey_cell": {
+                    "row": 1,
+                    "column": 1
+                },
+                "resource_lot_id": "lot_3694de02dca6f6bf99410f",
+                "spawn_cycle_id": "cycle_1484",
+                "recorded_at": "2026-11-30T15:51:09+00:00"
+            },
+            {
+                "id": "craft_in_5da9804d2f962d92cf76",
+                "type": "craft_input",
+                "job_id": "craft_684a83e8d5d0123b6d5a",
+                "recipe_id": "iron_ingot",
+                "item_id": "iron_ore",
+                "label": "Iron Ore",
+                "quantity": -1,
+                "recorded_at": "2026-11-30T15:51:21+00:00"
+            },
+            {
+                "id": "craft_in_5da9804d2f962d92cf76",
+                "type": "craft_input",
+                "job_id": "craft_684a83e8d5d0123b6d5a",
+                "recipe_id": "iron_ingot",
+                "item_id": "iron_ore",
+                "label": "Iron Ore",
+                "quantity": -1,
+                "recorded_at": "2026-11-30T15:51:21+00:00"
+            },
+            {
+                "id": "craft_out_df9887cf19d77c865038",
+                "type": "craft_output_collected",
+                "job_id": "craft_684a83e8d5d0123b6d5a",
+                "recipe_id": "iron_ingot",
+                "item_id": "iron_ingot",
+                "label": "Iron Ingot",
+                "quantity": 1,
+                "recorded_at": "2026-11-30T15:52:22+00:00"
+            },
+            {
+                "id": "mine_756b30815b58b1efb4ee43",
+                "type": "hand_sampling",
+                "world_id": "wld_40f16e1bfbd913fca806",
+                "deposit_id": "dep_82c144c2d0a6e19b0284",
+                "resource": "iron_ore",
+                "resource_type": "iron_ore",
+                "label": "Iron Ore",
+                "quantity": 1,
+                "heat_percent": 15,
+                "survey_cell": {
+                    "row": 1,
+                    "column": 1
+                },
+                "resource_lot_id": "lot_29056185d6b3dee550131a",
+                "spawn_cycle_id": "cycle_1484",
+                "recorded_at": "2026-11-30T16:57:51+00:00"
+            },
+            {
+                "id": "mine_c3de6156c124e517459a83",
+                "type": "hand_sampling",
+                "world_id": "wld_40f16e1bfbd913fca806",
+                "deposit_id": "dep_82c144c2d0a6e19b0284",
+                "resource": "iron_ore",
+                "resource_type": "iron_ore",
+                "label": "Iron Ore",
+                "quantity": 1,
+                "heat_percent": 15,
+                "survey_cell": {
+                    "row": 1,
+                    "column": 1
+                },
+                "resource_lot_id": "lot_2a520485f6fb15c14c233b",
+                "spawn_cycle_id": "cycle_1484",
+                "recorded_at": "2026-11-30T16:57:52+00:00"
+            },
+            {
+                "id": "craft_in_9c6407b86c7d97f2ffed",
+                "type": "craft_input",
+                "job_id": "craft_0e47aeb659d392f9c685",
+                "recipe_id": "iron_ingot",
+                "item_id": "iron_ore",
+                "label": "Iron Ore",
+                "quantity": -1,
+                "recorded_at": "2026-11-30T16:58:15+00:00"
+            },
+            {
+                "id": "craft_in_9c6407b86c7d97f2ffed",
+                "type": "craft_input",
+                "job_id": "craft_0e47aeb659d392f9c685",
+                "recipe_id": "iron_ingot",
+                "item_id": "iron_ore",
+                "label": "Iron Ore",
+                "quantity": -1,
+                "recorded_at": "2026-11-30T16:58:15+00:00"
+            },
+            {
+                "id": "craft_out_2a387312b31c5b67b418",
+                "type": "craft_output_collected",
+                "job_id": "craft_0e47aeb659d392f9c685",
+                "recipe_id": "iron_ingot",
+                "item_id": "iron_ingot",
+                "label": "Iron Ingot",
+                "quantity": 1,
+                "recorded_at": "2026-11-30T16:59:22+00:00"
+            },
+            {
+                "id": "mine_b2e5e2351cb45e0cb329a8",
+                "type": "hand_sampling",
+                "world_id": "wld_40f16e1bfbd913fca806",
+                "deposit_id": "dep_82c144c2d0a6e19b0284",
+                "resource": "iron_ore",
+                "resource_type": "iron_ore",
+                "label": "Iron Ore",
+                "quantity": 1,
+                "heat_percent": 81,
+                "survey_cell": {
+                    "row": 1,
+                    "column": 1
+                },
+                "resource_lot_id": "lot_41ff5f7dfc0d0fb9bafbe9",
+                "spawn_cycle_id": "cycle_1484",
+                "recorded_at": "2026-11-30T20:50:58+00:00"
+            }
+        ],
+        "crafting_jobs": [
+            {
+                "id": "craft_db9a4822b9851c1426f0",
+                "recipe_id": "stone_mortar_pestle",
+                "recipe_label": "Make a Stone Mortar & Pestle",
+                "status": "completed",
+                "started_at": "2026-11-30T05:13:19+00:00",
+                "started_at_epoch": 1796015599,
+                "duration_seconds": 300,
+                "completes_at_epoch": 1796015899,
+                "completed_at": "2026-11-30T05:18:19+00:00",
+                "inputs": [
+                    {
+                        "input_index": 0,
+                        "item_id": "slate",
+                        "label": "Slate",
+                        "quantity": 1,
+                        "source_id": "resource-lot:lot_7ff0668d11ac383ba38ad5"
+                    },
+                    {
+                        "input_index": 0,
+                        "item_id": "slate",
+                        "label": "Slate",
+                        "quantity": 1,
+                        "source_id": "resource-lot:lot_dbe322057562d49e88181b"
+                    }
+                ],
+                "outputs": [
+                    {
+                        "item_id": "mortar_pestle",
+                        "label": "Stone Mortar & Pestle",
+                        "quantity": 1,
+                        "category": "tool",
+                        "item_metadata": {
+                            "tl": 1,
+                            "ql": 0,
+                            "cost": 0,
+                            "weight": null,
+                            "durability": null,
+                            "creator": "",
+                            "owner": "",
+                            "created_at": "2026-11-28T23:07:23+00:00"
+                        }
+                    }
+                ],
+                "collected_at": "2026-11-30T05:18:51+00:00"
+            },
+            {
+                "id": "craft_0189df9248f00e5bd7ba",
+                "recipe_id": "reduction_furnace",
+                "recipe_label": "Reduction Furnace",
+                "status": "completed",
+                "started_at": "2026-11-30T14:55:41+00:00",
+                "started_at_epoch": 1796050541,
+                "duration_seconds": 180,
+                "completes_at_epoch": 1796050721,
+                "completed_at": "2026-11-30T14:58:41+00:00",
+                "inputs": [
+                    {
+                        "input_index": 0,
+                        "item_id": "slate",
+                        "label": "Slate",
+                        "quantity": 1,
+                        "source_id": "resource-lot:lot_d52b7c8cd7d9067ca5c99a"
+                    },
+                    {
+                        "input_index": 0,
+                        "item_id": "slate",
+                        "label": "Slate",
+                        "quantity": 1,
+                        "source_id": "resource-lot:lot_e3815a353c69ab5b06b9cd"
+                    }
+                ],
+                "outputs": [
+                    {
+                        "item_id": "reduction_furnace",
+                        "label": "Primitive Reduction Furnace",
+                        "quantity": 1,
+                        "category": "tool",
+                        "item_metadata": {
+                            "tl": 1,
+                            "ql": 0,
+                            "cost": 0,
+                            "weight": null,
+                            "durability": null,
+                            "creator": "",
+                            "owner": "",
+                            "created_at": "2026-11-28T00:00:00+00:00"
+                        }
+                    }
+                ],
+                "collected_at": "2026-11-30T14:59:05+00:00"
+            },
+            {
+                "id": "craft_684a83e8d5d0123b6d5a",
+                "recipe_id": "iron_ingot",
+                "recipe_label": "Iron Ingot",
+                "status": "completed",
+                "started_at": "2026-11-30T15:51:21+00:00",
+                "started_at_epoch": 1796053881,
+                "duration_seconds": 60,
+                "completes_at_epoch": 1796053941,
+                "completed_at": "2026-11-30T15:52:21+00:00",
+                "inputs": [
+                    {
+                        "input_index": 0,
+                        "item_id": "iron_ore",
+                        "label": "Iron Ore",
+                        "quantity": 1,
+                        "source_id": "resource-lot:lot_3694de02dca6f6bf99410f"
+                    },
+                    {
+                        "input_index": 0,
+                        "item_id": "iron_ore",
+                        "label": "Iron Ore",
+                        "quantity": 1,
+                        "source_id": "resource-lot:lot_62850eca68c7557a3d2f8c"
+                    }
+                ],
+                "outputs": [
+                    {
+                        "item_id": "iron_ingot",
+                        "label": "Iron Ingot",
+                        "quantity": 1,
+                        "category": "material",
+                        "item_metadata": {
+                            "tl": 0,
+                            "ql": 0,
+                            "cost": 0,
+                            "weight": null,
+                            "durability": null,
+                            "creator": "",
+                            "owner": "",
+                            "created_at": "2026-11-28T23:07:23+00:00"
+                        }
+                    }
+                ],
+                "collected_at": "2026-11-30T15:52:22+00:00"
+            },
+            {
+                "id": "craft_0e47aeb659d392f9c685",
+                "recipe_id": "iron_ingot",
+                "recipe_label": "Iron Ingot",
+                "status": "completed",
+                "started_at": "2026-11-30T16:58:15+00:00",
+                "started_at_epoch": 1796057895,
+                "duration_seconds": 60,
+                "completes_at_epoch": 1796057955,
+                "completed_at": "2026-11-30T16:59:15+00:00",
+                "inputs": [
+                    {
+                        "input_index": 0,
+                        "item_id": "iron_ore",
+                        "label": "Iron Ore",
+                        "quantity": 1,
+                        "source_id": "resource-lot:lot_2a520485f6fb15c14c233b"
+                    },
+                    {
+                        "input_index": 0,
+                        "item_id": "iron_ore",
+                        "label": "Iron Ore",
+                        "quantity": 1,
+                        "source_id": "resource-lot:lot_5db0d538e935db25a01684"
+                    }
+                ],
+                "outputs": [
+                    {
+                        "item_id": "iron_ingot",
+                        "label": "Iron Ingot",
+                        "quantity": 1,
+                        "category": "material",
+                        "item_metadata": {
+                            "tl": 0,
+                            "ql": 0,
+                            "cost": 0,
+                            "weight": null,
+                            "durability": null,
+                            "creator": "",
+                            "owner": "",
+                            "created_at": "2026-11-28T23:07:23+00:00"
+                        }
+                    }
+                ],
+                "collected_at": "2026-11-30T16:59:22+00:00"
+            }
+        ],
+        "items": [
+            {
+                "id": "crafted_item_df9887cf19d77c865038",
+                "instance_id": "crafted_item_df9887cf19d77c865038",
+                "item_id": "iron_ingot",
+                "label": "Iron Ingot",
+                "quantity": 1,
+                "category": "material",
+                "created_at": "2026-11-30T15:52:22+00:00",
+                "source": "crafting",
+                "recipe_id": "iron_ingot",
+                "crafted_job_id": "craft_684a83e8d5d0123b6d5a",
+                "tl": 0,
+                "ql": 0,
+                "cost": 0,
+                "weight": null,
+                "durability": null,
+                "creator": "test",
+                "owner": "test"
+            },
+            {
+                "id": "crafted_item_2a387312b31c5b67b418",
+                "instance_id": "crafted_item_2a387312b31c5b67b418",
+                "item_id": "iron_ingot",
+                "label": "Iron Ingot",
+                "quantity": 1,
+                "category": "material",
+                "created_at": "2026-11-30T16:59:22+00:00",
+                "source": "crafting",
+                "recipe_id": "iron_ingot",
+                "crafted_job_id": "craft_0e47aeb659d392f9c685",
+                "tl": 0,
+                "ql": 0,
+                "cost": 0,
+                "weight": null,
+                "durability": null,
+                "creator": "test",
+                "owner": "test"
+            }
+        ]
+    },
+    "mining": {
+        "schema_version": 3,
+        "worlds": {
+            "wld_40f16e1bfbd913fca806": {
+                "world_id": "wld_40f16e1bfbd913fca806",
+                "system_id": "sys_7c6a9d2f7d9b50a9",
+                "world_name": "World 01-1",
+                "spawn_cycle_id": "cycle_1484",
+                "spawn_cycle_starts_at": "2026-11-19T00:00:00+00:00",
+                "spawn_cycle_ends_at": "2026-12-03T00:00:00+00:00",
+                "deposits": {
+                    "dep_82c144c2d0a6e19b0284": {
+                        "id": "dep_82c144c2d0a6e19b0284",
+                        "type": "iron_ore",
+                        "resource_type": "iron_ore",
+                        "label": "Iron Ore field sample",
+                        "description": "Raw ferrous mineral material recovered through planetary hand sampling; used as feedstock for ferrous metals and alloys.",
+                        "resource": "iron_ore",
+                        "resource_label": "Iron Ore",
+                        "category": "ferrous_metal",
+                        "acquisition_method": "hand_sampling",
+                        "difficulty": 1,
+                        "spawn_active": true,
+                        "spawn_cycle_id": "cycle_1484",
+                        "cycle_ends_at": "2026-12-03T00:00:00+00:00",
+                        "initial_units": 155,
+                        "remaining_units": 149,
+                        "extracted_units": 6,
+                        "quality_level": 29,
+                        "characteristics": {
+                            "overall_quality": 29,
+                            "conductivity": 17,
+                            "shock_resistance": 25,
+                            "unit_toughness": 66
+                        },
+                        "quality_discovered": false,
+                        "spawn_fingerprint": "9f4bb86f638ec2fc5d2577907d157760c4f595e0eb1a81911033e47712913df5",
+                        "last_extraction_heat_percent": 81,
+                        "last_extraction_survey_cell": {
+                            "row": 1,
+                            "column": 1
+                        }
+                    },
+                    "dep_50a078c1e90329816c9f": {
+                        "id": "dep_50a078c1e90329816c9f",
+                        "type": "copper_ore",
+                        "resource_type": "copper_ore",
+                        "label": "Copper Ore field sample",
+                        "description": "Raw non-ferrous mineral material recovered through planetary hand sampling; used as feedstock for conductive metals and alloys.",
+                        "resource": "copper_ore",
+                        "resource_label": "Copper Ore",
+                        "category": "non_ferrous_metal",
+                        "acquisition_method": "hand_sampling",
+                        "difficulty": 1,
+                        "spawn_active": false,
+                        "spawn_cycle_id": "cycle_1484",
+                        "cycle_ends_at": "2026-12-03T00:00:00+00:00",
+                        "initial_units": 0,
+                        "remaining_units": 0,
+                        "extracted_units": 0,
+                        "quality_level": 12,
+                        "characteristics": {
+                            "overall_quality": 12,
+                            "conductivity": 10,
+                            "shock_resistance": 26,
+                            "unit_toughness": 20
+                        },
+                        "quality_discovered": false,
+                        "spawn_fingerprint": "9e84d35788f3b834a3769a1f95da82615792356d9f024527885d72a718514feb"
+                    },
+                    "dep_e7ad5a9a1ff8f16723bc": {
+                        "id": "dep_e7ad5a9a1ff8f16723bc",
+                        "type": "aluminum_ore",
+                        "resource_type": "aluminum_ore",
+                        "label": "Aluminum Ore field sample",
+                        "description": "Raw lightweight non-ferrous mineral material recovered through planetary hand sampling; used as feedstock for structural alloys.",
+                        "resource": "aluminum_ore",
+                        "resource_label": "Aluminum Ore",
+                        "category": "non_ferrous_metal",
+                        "acquisition_method": "hand_sampling",
+                        "difficulty": 1,
+                        "spawn_active": true,
+                        "spawn_cycle_id": "cycle_1484",
+                        "cycle_ends_at": "2026-12-03T00:00:00+00:00",
+                        "initial_units": 75,
+                        "remaining_units": 75,
+                        "extracted_units": 0,
+                        "quality_level": 36,
+                        "characteristics": {
+                            "overall_quality": 36,
+                            "conductivity": 7,
+                            "shock_resistance": 67,
+                            "unit_toughness": 36
+                        },
+                        "quality_discovered": false,
+                        "spawn_fingerprint": "6b48f6f8ec56410f3ae7e92b9161dfce9297fbee178046279f3d694415aface6"
+                    },
+                    "dep_d37497d738e176660d61": {
+                        "id": "dep_d37497d738e176660d61",
+                        "type": "silicate_ore",
+                        "resource_type": "silicate_ore",
+                        "label": "Silicate Ore field sample",
+                        "description": "Raw silicate-rich mineral material recovered through planetary hand sampling; used as a base mineral feedstock.",
+                        "resource": "silicate_ore",
+                        "resource_label": "Silicate Ore",
+                        "category": "silicate_ore",
+                        "acquisition_method": "hand_sampling",
+                        "difficulty": 1,
+                        "spawn_active": true,
+                        "spawn_cycle_id": "cycle_1484",
+                        "cycle_ends_at": "2026-12-03T00:00:00+00:00",
+                        "initial_units": 94,
+                        "remaining_units": 94,
+                        "extracted_units": 0,
+                        "quality_level": 30,
+                        "characteristics": {
+                            "overall_quality": 30,
+                            "conductivity": 71,
+                            "shock_resistance": 46,
+                            "unit_toughness": 81
+                        },
+                        "quality_discovered": false,
+                        "spawn_fingerprint": "2181f34050faf677e462df4132d0d7f21673ae6dec01d078f0e761f98d5235b2"
+                    },
+                    "dep_6e6fb9589fe6e8958db4": {
+                        "id": "dep_6e6fb9589fe6e8958db4",
+                        "type": "crystalline_gemstone",
+                        "resource_type": "crystalline_gemstone",
+                        "label": "Crystalline Gemstone field sample",
+                        "description": "Raw crystalline mineral material recovered through planetary hand sampling; used in specialist optical and high-value manufacturing.",
+                        "resource": "crystalline_gemstone",
+                        "resource_label": "Crystalline Gemstone",
+                        "category": "crystalline_gemstone",
+                        "acquisition_method": "hand_sampling",
+                        "difficulty": 1,
+                        "spawn_active": true,
+                        "spawn_cycle_id": "cycle_1484",
+                        "cycle_ends_at": "2026-12-03T00:00:00+00:00",
+                        "initial_units": 23,
+                        "remaining_units": 23,
+                        "extracted_units": 0,
+                        "quality_level": 1,
+                        "characteristics": {
+                            "overall_quality": 1,
+                            "conductivity": 92,
+                            "shock_resistance": 50,
+                            "unit_toughness": 20
+                        },
+                        "quality_discovered": false,
+                        "spawn_fingerprint": "4adea43f3dee35e623a1b7c4829ee68f7164f709caeafe8b247942f9d300bd21"
+                    },
+                    "dep_cfc4c4eda58376e44260": {
+                        "id": "dep_cfc4c4eda58376e44260",
+                        "type": "radioactive_mineral",
+                        "resource_type": "radioactive_mineral",
+                        "label": "Radioactive Mineral field sample",
+                        "description": "Raw radioactive mineral feedstock recovered through planetary hand sampling for specialized industrial and energy applications.",
+                        "resource": "radioactive_mineral",
+                        "resource_label": "Radioactive Mineral",
+                        "category": "radioactive",
+                        "acquisition_method": "hand_sampling",
+                        "difficulty": 1,
+                        "spawn_active": false,
+                        "spawn_cycle_id": "cycle_1484",
+                        "cycle_ends_at": "2026-12-03T00:00:00+00:00",
+                        "initial_units": 0,
+                        "remaining_units": 0,
+                        "extracted_units": 0,
+                        "quality_level": 85,
+                        "characteristics": {
+                            "overall_quality": 85,
+                            "conductivity": 99,
+                            "shock_resistance": 11,
+                            "unit_toughness": 80
+                        },
+                        "quality_discovered": false,
+                        "spawn_fingerprint": "88382828ecf1c937aad3d1a49013cbf266b06042fd13d2571860eeda481432c4"
+                    },
+                    "dep_755a5b62c9f8a8e44f75": {
+                        "id": "dep_755a5b62c9f8a8e44f75",
+                        "type": "granite",
+                        "resource_type": "granite",
+                        "label": "Granite field sample",
+                        "description": "Hard, durable igneous stone suitable for durable tools and construction.",
+                        "resource": "granite",
+                        "resource_label": "Granite",
+                        "category": "stone",
+                        "acquisition_method": "hand_sampling",
+                        "difficulty": 1,
+                        "spawn_active": true,
+                        "spawn_cycle_id": "cycle_1484",
+                        "cycle_ends_at": "2026-12-03T00:00:00+00:00",
+                        "initial_units": 79,
+                        "remaining_units": 79,
+                        "extracted_units": 0,
+                        "quality_level": 93,
+                        "characteristics": {
+                            "overall_quality": 93,
+                            "conductivity": 61,
+                            "shock_resistance": 99,
+                            "unit_toughness": 91
+                        },
+                        "quality_discovered": false,
+                        "spawn_fingerprint": "881d1ca6b61578bebf225ca05093e608fa07a31221c829a6eaaa73e7e3e7886a"
+                    },
+                    "dep_efed23dd93c9f7be996c": {
+                        "id": "dep_efed23dd93c9f7be996c",
+                        "type": "limestone",
+                        "resource_type": "limestone",
+                        "label": "Limestone field sample",
+                        "description": "Sedimentary stone used for construction and basic crafting.",
+                        "resource": "limestone",
+                        "resource_label": "Limestone",
+                        "category": "stone",
+                        "acquisition_method": "hand_sampling",
+                        "difficulty": 1,
+                        "spawn_active": false,
+                        "spawn_cycle_id": "cycle_1484",
+                        "cycle_ends_at": "2026-12-03T00:00:00+00:00",
+                        "initial_units": 0,
+                        "remaining_units": 0,
+                        "extracted_units": 0,
+                        "quality_level": 57,
+                        "characteristics": {
+                            "overall_quality": 57,
+                            "conductivity": 25,
+                            "shock_resistance": 1,
+                            "unit_toughness": 100
+                        },
+                        "quality_discovered": false,
+                        "spawn_fingerprint": "7c2a38a0d7dda38c65800a48a7d5c3a4de9f2ef852cc373fbeb0c24927c19693"
+                    },
+                    "dep_9666d6d7e2fe0a50e850": {
+                        "id": "dep_9666d6d7e2fe0a50e850",
+                        "type": "marble",
+                        "resource_type": "marble",
+                        "label": "Marble field sample",
+                        "description": "Metamorphic stone that is relatively workable and suitable for shaping.",
+                        "resource": "marble",
+                        "resource_label": "Marble",
+                        "category": "stone",
+                        "acquisition_method": "hand_sampling",
+                        "difficulty": 1,
+                        "spawn_active": true,
+                        "spawn_cycle_id": "cycle_1484",
+                        "cycle_ends_at": "2026-12-03T00:00:00+00:00",
+                        "initial_units": 50,
+                        "remaining_units": 50,
+                        "extracted_units": 0,
+                        "quality_level": 77,
+                        "characteristics": {
+                            "overall_quality": 77,
+                            "conductivity": 76,
+                            "shock_resistance": 60,
+                            "unit_toughness": 64
+                        },
+                        "quality_discovered": false,
+                        "spawn_fingerprint": "156ec183df6718d658b5c3e85ef0993f2491f6bbedf7c7eb62d5b00b560bda27"
+                    },
+                    "dep_fdf0a7a7ae46da0dbc2d": {
+                        "id": "dep_fdf0a7a7ae46da0dbc2d",
+                        "type": "sandstone",
+                        "resource_type": "sandstone",
+                        "label": "Sandstone field sample",
+                        "description": "Relatively soft stone suitable for basic shaping and grinding.",
+                        "resource": "sandstone",
+                        "resource_label": "Sandstone",
+                        "category": "stone",
+                        "acquisition_method": "hand_sampling",
+                        "difficulty": 1,
+                        "spawn_active": true,
+                        "spawn_cycle_id": "cycle_1484",
+                        "cycle_ends_at": "2026-12-03T00:00:00+00:00",
+                        "initial_units": 29,
+                        "remaining_units": 29,
+                        "extracted_units": 0,
+                        "quality_level": 34,
+                        "characteristics": {
+                            "overall_quality": 34,
+                            "conductivity": 94,
+                            "shock_resistance": 94,
+                            "unit_toughness": 42
+                        },
+                        "quality_discovered": false,
+                        "spawn_fingerprint": "1e7f393a5ecafda50c9432d5660d771d70cb7fb5d80b68a537753220d19a966a"
+                    },
+                    "dep_2b5703ea498ccf5ed836": {
+                        "id": "dep_2b5703ea498ccf5ed836",
+                        "type": "slate",
+                        "resource_type": "slate",
+                        "label": "Slate field sample",
+                        "description": "Fine-grained stone that splits into workable sheets and fragments.",
+                        "resource": "slate",
+                        "resource_label": "Slate",
+                        "category": "stone",
+                        "acquisition_method": "hand_sampling",
+                        "difficulty": 1,
+                        "spawn_active": true,
+                        "spawn_cycle_id": "cycle_1484",
+                        "cycle_ends_at": "2026-12-03T00:00:00+00:00",
+                        "initial_units": 49,
+                        "remaining_units": 39,
+                        "extracted_units": 10,
+                        "quality_level": 8,
+                        "characteristics": {
+                            "overall_quality": 8,
+                            "conductivity": 30,
+                            "shock_resistance": 29,
+                            "unit_toughness": 37
+                        },
+                        "quality_discovered": false,
+                        "spawn_fingerprint": "0002dee95c7da9f3e00cf22736c23891c3f7ff246bf6469483ad0307acf551ef",
+                        "last_extraction_heat_percent": 100,
+                        "last_extraction_survey_cell": {
+                            "row": 1,
+                            "column": 1
+                        }
+                    }
+                },
+                "surveyed_cells": {
+                    "scan_14182_61557_cycle_1484:hand": {
+                        "latitude": -19.0887,
+                        "longitude": 145.6947,
+                        "surveyed_at": "2026-11-30T15:50:46+00:00",
+                        "surveying_level": 0
+                    },
+                    "scan_14182_61614_cycle_1484:hand": {
+                        "latitude": -19.088455,
+                        "longitude": 145.996279,
+                        "surveyed_at": "2026-11-30T20:50:50+00:00",
+                        "surveying_level": 0
+                    }
+                },
+                "surveys": {
+                    "slate": {
+                        "scan_key": "scan_14182_61557_cycle_1484:hand",
+                        "map": {
+                            "schema_version": 2,
+                            "generator": "CORE-RESOURCE-HEAT-FIELD-V2",
+                            "resource_id": "slate",
+                            "resource_label": "Slate",
+                            "spawn_active": true,
+                            "spawn_cycle_id": "cycle_1484",
+                            "cycle_ends_at": "2026-12-03T00:00:00+00:00",
+                            "grid_size": 2,
+                            "range_meters": 60,
+                            "surveying_level": 0,
+                            "center": {
+                                "latitude": -19.0887,
+                                "longitude": 145.6947
+                            },
+                            "cells": [
+                                {
+                                    "row": 0,
+                                    "column": 0,
+                                    "concentration_percent": 100,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": -19.088163,
+                                    "longitude": 145.694132
+                                },
+                                {
+                                    "row": 0,
+                                    "column": 1,
+                                    "concentration_percent": 99,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": -19.088163,
+                                    "longitude": 145.6947
+                                },
+                                {
+                                    "row": 1,
+                                    "column": 0,
+                                    "concentration_percent": 100,
+                                    "zone": "hot",
+                                    "is_player_position": false,
+                                    "latitude": -19.0887,
+                                    "longitude": 145.694132
+                                },
+                                {
+                                    "row": 1,
+                                    "column": 1,
+                                    "concentration_percent": 100,
+                                    "zone": "hot",
+                                    "is_player_position": true,
+                                    "latitude": -19.0887,
+                                    "longitude": 145.6947
+                                }
+                            ],
+                            "generated_at": "2026-11-30T04:54:46+00:00",
+                            "survey_method": "hand_survey",
+                            "scanner_equipped": false,
+                            "surveyed_at": "2026-11-30T04:54:46+00:00"
+                        }
+                    },
+                    "iron_ore": {
+                        "scan_key": "scan_14182_61614_cycle_1484:hand",
+                        "map": {
+                            "schema_version": 2,
+                            "generator": "CORE-RESOURCE-HEAT-FIELD-V2",
+                            "resource_id": "iron_ore",
+                            "resource_label": "Iron Ore",
+                            "spawn_active": true,
+                            "spawn_cycle_id": "cycle_1484",
+                            "cycle_ends_at": "2026-12-03T00:00:00+00:00",
+                            "grid_size": 2,
+                            "range_meters": 60,
+                            "surveying_level": 0,
+                            "center": {
+                                "latitude": -19.088455,
+                                "longitude": 145.996279
+                            },
+                            "cells": [
+                                {
+                                    "row": 0,
+                                    "column": 0,
+                                    "concentration_percent": 51,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": -19.087918,
+                                    "longitude": 145.99571
+                                },
+                                {
+                                    "row": 0,
+                                    "column": 1,
+                                    "concentration_percent": 56,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": -19.087918,
+                                    "longitude": 145.996279
+                                },
+                                {
+                                    "row": 1,
+                                    "column": 0,
+                                    "concentration_percent": 51,
+                                    "zone": "warm",
+                                    "is_player_position": false,
+                                    "latitude": -19.088455,
+                                    "longitude": 145.99571
+                                },
+                                {
+                                    "row": 1,
+                                    "column": 1,
+                                    "concentration_percent": 81,
+                                    "zone": "hot",
+                                    "is_player_position": true,
+                                    "latitude": -19.088455,
+                                    "longitude": 145.996279
+                                }
+                            ],
+                            "generated_at": "2026-11-30T20:50:50+00:00",
+                            "survey_method": "hand_survey",
+                            "scanner_equipped": false,
+                            "surveyed_at": "2026-11-30T20:50:50+00:00"
+                        }
+                    }
+                },
+                "surveyed_at": "2026-11-30T04:54:46+00:00",
+                "last_survey": {
+                    "schema_version": 2,
+                    "generator": "CORE-RESOURCE-HEAT-FIELD-V2",
+                    "resource_id": "iron_ore",
+                    "resource_label": "Iron Ore",
+                    "spawn_active": true,
+                    "spawn_cycle_id": "cycle_1484",
+                    "cycle_ends_at": "2026-12-03T00:00:00+00:00",
+                    "grid_size": 2,
+                    "range_meters": 60,
+                    "surveying_level": 0,
+                    "center": {
+                        "latitude": -19.088455,
+                        "longitude": 145.996279
+                    },
+                    "cells": [
+                        {
+                            "row": 0,
+                            "column": 0,
+                            "concentration_percent": 51,
+                            "zone": "warm",
+                            "is_player_position": false,
+                            "latitude": -19.087918,
+                            "longitude": 145.99571
+                        },
+                        {
+                            "row": 0,
+                            "column": 1,
+                            "concentration_percent": 56,
+                            "zone": "warm",
+                            "is_player_position": false,
+                            "latitude": -19.087918,
+                            "longitude": 145.996279
+                        },
+                        {
+                            "row": 1,
+                            "column": 0,
+                            "concentration_percent": 51,
+                            "zone": "warm",
+                            "is_player_position": false,
+                            "latitude": -19.088455,
+                            "longitude": 145.99571
+                        },
+                        {
+                            "row": 1,
+                            "column": 1,
+                            "concentration_percent": 81,
+                            "zone": "hot",
+                            "is_player_position": true,
+                            "latitude": -19.088455,
+                            "longitude": 145.996279
+                        }
+                    ],
+                    "generated_at": "2026-11-30T20:50:50+00:00",
+                    "survey_method": "hand_survey",
+                    "scanner_equipped": false,
+                    "surveyed_at": "2026-11-30T20:50:50+00:00"
+                },
+                "selected_resource_id": "iron_ore",
+                "last_survey_key": "scan_14182_61614_cycle_1484:hand"
+            }
+        }
+    },
+    "skills": {
+        "schema_version": 1,
+        "entries": {
+            "surveying": {
+                "level": 0,
+                "experience": 10,
+                "total_experience": 10,
+                "updated_at": "2026-11-30T20:50:50+00:00",
+                "last_source": "hand_survey"
+            },
+            "geology": {
+                "level": 0,
+                "experience": 4,
+                "total_experience": 4,
+                "updated_at": "2026-11-30T20:50:50+00:00",
+                "last_source": "hand_survey"
+            },
+            "mining": {
+                "level": 1,
+                "experience": 92,
+                "total_experience": 192,
+                "updated_at": "2026-11-30T20:50:58+00:00",
+                "last_source": "hand_sampling"
+            }
+        }
+    }
 }

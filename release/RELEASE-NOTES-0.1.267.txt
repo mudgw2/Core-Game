@@ -1,0 +1,7 @@
+CORE 0.1.267 — World Generation Maintenance API routing fix
+
+- Fixed Apache rewrite routing for /api/admin/world-generation so GET and POST requests reach the application router instead of Apache returning an HTML 404 page.
+- Added explicit non-JSON response handling in the Workbench client, including HTTP status and a short response preview.
+- No world, universe, character, inventory, or other runtime data is included or modified by this patch.
+
+Installation: extract updated files into the CORE web root, preserving paths. If Apache has AllowOverride disabled, place the rewrite rule in the active virtual-host configuration and reload Apache.

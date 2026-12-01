@@ -1,0 +1,7 @@
+CORE 0.1.232
+
+Added a dedicated movable/resizable resource icon viewer. Double-clicking a resource icon in Inventory opens the SVG in its own window; the image scales proportionally to the window dimensions. Double-clicking the rest of an item cell continues to open Item Details.
+
+Converted Character Information (C) to an independent movable/resizable gameplay window. World Environment (V) now uses the same floating-window framework.
+
+C, I, K and V now toggle only their respective windows. M continues to toggle the planetary map. ESC remains topmost and preserves/restores all visible gameplay windows, Item Details, the icon viewer, and map state.

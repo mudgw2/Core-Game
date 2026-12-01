@@ -1,0 +1,15 @@
+{
+    "id": "wld_63d7723ff698c68ec7af_r1_20261130034057_080053",
+    "world_id": "wld_63d7723ff698c68ec7af",
+    "universe_id": "uni_61825461bd7155d0c191d01e",
+    "system_id": "sys_b95f18bc4b3babc5",
+    "source_revision": 1,
+    "created_at": "2026-11-30T03:40:57+00:00",
+    "mode": "repair_missing",
+    "generated_records": {
+        "world_geography": null,
+        "world_terrain": null,
+        "world_climate": null
+    },
+    "persistent_player_data_modified": false
+}

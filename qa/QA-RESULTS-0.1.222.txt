@@ -1,0 +1,25 @@
+CORE 0.1.222 verification
+
+Automated CORE test suite: 190 PASS, 0 FAIL
+JavaScript syntax: PASS
+  - player/world.js
+  - player/planetary-environment.js
+  - player/astronomical-environment.js
+PHP syntax: PASS
+  - config/version.php
+  - tests/run.php
+
+Static checks cover the scroll camera transition handler, primary-star corona,
+solar-altitude starfield fade, enlarged traveling swell, displaced-surface
+normal calculation, and avatar-driven water displacement/ripple effects.
+
+NOT TESTED in this environment:
+- Babylon.js runtime shader compilation/linking.
+- Actual first-person scroll and mouse-look behaviour in the installed browser.
+- Primary star appearance and daytime starfield visibility in the rendered scene.
+- Perceived wave height/shape and wave-dependent reflection quality.
+- Avatar ripple visibility and underwater avatar visibility.
+- Frame-rate impact of finite-difference wave normals and local disturbances.
+
+The historic QA-RESULTS-0.1.218.txt file remains in the root of the supplied
+baseline archive; it was not deleted by this updated-files-only patch.

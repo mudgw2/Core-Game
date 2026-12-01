@@ -1,0 +1,12 @@
+{
+    "id": "uni_c7854c301113d781c6f3cc76",
+    "universe_id": "uni_c7854c301113d781c6f3cc76",
+    "schema_version": 1,
+    "revision": 0,
+    "enabled_modules": [
+        "core.skills",
+        "core.mining"
+    ],
+    "created_at": "2026-11-29T02:23:13+00:00",
+    "updated_at": null
+}

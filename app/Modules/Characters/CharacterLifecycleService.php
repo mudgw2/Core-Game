@@ -32,6 +32,9 @@ final class CharacterLifecycleService
             $lifecycle['locked'] = ($lifecycle['locked'] ?? false) === true;
             $before = $lifecycle;
             if ($action === 'disable') $lifecycle['enabled'] = false;
+            if ($action === 'enable' && ($lifecycle['admin_deleted'] ?? false) === true) {
+                throw new RuntimeException('Character is archived by an administrator. Restore it before enabling gameplay.');
+            }
             if ($action === 'enable') $lifecycle['enabled'] = true;
             if ($action === 'lock') $lifecycle['locked'] = true;
             if ($action === 'unlock') $lifecycle['locked'] = false;

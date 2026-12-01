@@ -1,0 +1,21 @@
+CORE 0.1.266 — World Generation Maintenance
+
+Adds Workbench > Universe Management > World Generation Maintenance.
+
+- Select a system and generated world in the currently managed universe.
+- Inspect current geography, terrain, climate asset presence/validity and generation revision.
+- Repair Missing Generation creates missing/invalid geography, terrain, and climate assets while retaining valid records.
+- Regenerate World creates a new procedural baseline from the existing world seed.
+- A snapshot of the previous generated records is written before any generated asset is replaced.
+- Generation history records revision, seed, generator versions, actor, mode, snapshot reference, and reconciliation status.
+- Existing authored terrain/geography/climate modifications are carried forward where present.
+- Character and player records are not modified.
+- World identity, seed, and universe/system hierarchy remain unchanged.
+
+Important scope limitation:
+CORE currently has no general persistent placed-world-object registry in the supplied source. This release therefore does not claim to reconcile player buildings, containers, vehicles, or other placed objects. The history explicitly reports that object reconciliation is not yet required/available. Implementing object manifests, spatial conflict detection, relocation proposals, and conflict/suspended states remains a follow-up milestone before world regeneration is used on worlds with placed player structures.
+
+Access:
+World maintenance endpoints are restricted to the local/private development Workbench using CORE's existing developmentRequestAllowed gate.
+
+No live universe, character, item catalog, recipe catalog, or player storage data is included in this patch.

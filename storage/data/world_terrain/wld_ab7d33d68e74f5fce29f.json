@@ -1,0 +1,62 @@
+{
+    "id": "wld_ab7d33d68e74f5fce29f",
+    "universe_id": "uni_61825461bd7155d0c191d01e",
+    "system_id": "sys_7c6a9d2f7d9b50a9",
+    "world_id": "wld_ab7d33d68e74f5fce29f",
+    "created_at": "2026-11-30T03:56:45+00:00",
+    "terrain": {
+        "schema_version": 1,
+        "world": {
+            "id": "wld_ab7d33d68e74f5fce29f",
+            "seed": "WLD-E19827749D3DB41E7A087073",
+            "terrain_seed": "092eb62d196c88f12d498cc8cdeec297d3061c3a221c196c9764991346d5cb01",
+            "radius_km": 6400
+        },
+        "generator": {
+            "name": "CORE Spherical Fractal Terrain",
+            "version": 2,
+            "model": "spherical_domain_warped_fractal_noise",
+            "parameters": {
+                "hydrographics_fraction": 1,
+                "elevation_scale_km": 48,
+                "relief_exaggeration": 2.5,
+                "ocean_depth_scale_km": 17.919999999999998,
+                "continental_frequency": 1.6,
+                "regional_frequency": 3,
+                "mountain_frequency": 11,
+                "detail_frequency": 24,
+                "domain_warp_strength": 0.22,
+                "mountain_threshold": 0.82,
+                "hill_threshold": 0.58,
+                "spawn_land": {
+                    "model": "generated_starter_island",
+                    "latitude": 6.2291,
+                    "longitude": 58.8519,
+                    "radius_km": 768
+                }
+            }
+        },
+        "modifications": [],
+        "feature_schema": {
+            "supported_types": [
+                "mountain",
+                "volcano",
+                "meteor_crater",
+                "elevation_stamp"
+            ],
+            "coordinates": "latitude_longitude_degrees",
+            "distance_unit": "kilometers",
+            "height_unit": "kilometers",
+            "fields": {
+                "id": "stable developer-assigned identifier",
+                "type": "one of supported_types",
+                "latitude": "center latitude from -90 to 90",
+                "longitude": "center longitude from -180 to 180",
+                "radius_km": "feature influence radius",
+                "height_km": "positive relief or crater rim height",
+                "depth_km": "optional crater depression depth"
+            }
+        }
+    },
+    "generation_revision": 2
+}

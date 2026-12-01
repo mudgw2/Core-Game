@@ -1,0 +1,23 @@
+{
+    "service": "CORE Daily Maintenance",
+    "manual": true,
+    "started_at": "2026-11-29T02:21:48+00:00",
+    "completed_at": "2026-11-29T02:21:48+00:00",
+    "duration_seconds": 0.003,
+    "overall_status": "passed",
+    "qa": {
+        "status": "passed",
+        "checked_files": 35,
+        "checks": 35,
+        "finding_count": 0,
+        "counts": {
+            "error": 0,
+            "warning": 0,
+            "info": 0
+        },
+        "findings": [],
+        "generated_at": "2026-11-29T02:21:48+00:00"
+    },
+    "repairs_performed": 0,
+    "repair_policy": "read_only"
+}

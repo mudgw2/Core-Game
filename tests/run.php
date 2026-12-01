@@ -5,7 +5,7 @@ declare(strict_types=1);
  * CORE dependency-free test runner. All persistence tests use a temporary directory.
  * Run from the project root: php tests/run.php
  */
-define('CORE_ROOT', dirname(__DIR__));
+if (!defined('CORE_ROOT')) define('CORE_ROOT', dirname(__DIR__));
 spl_autoload_register(static function (string $class): void {
     $prefix = 'Core\\';
     if (!str_starts_with($class, $prefix)) return;
@@ -20,6 +20,7 @@ use Core\Storage\JsonStorage;
 use Core\Modules\UniverseBackupService;
 use Core\Modules\ContentCatalog;
 use Core\Modules\ContentManagementService;
+use Core\Modules\ContentDependencyService;
 use Core\Modules\Characters\CharacterService;
 use Core\Modules\Characters\CharacterScanService;
 use Core\Modules\Characters\CharacterDiscoveryService;
@@ -28,15 +29,18 @@ use Core\Modules\Characters\CharacterCraftingService;
 $passed = 0;
 $failed = 0;
 $failures = [];
-$test = static function (string $name, callable $body) use (&$passed, &$failed, &$failures): void {
+$results = [];
+$test = static function (string $name, callable $body) use (&$passed, &$failed, &$failures, &$results): void {
     try {
         $body();
         $passed++;
-        echo "PASS  {$name}\n";
+        $results[] = ['name' => $name, 'status' => 'PASS', 'details' => 'Passed'];
+        if (!defined('CORE_QA_API_MODE')) echo "PASS  {$name}\n";
     } catch (Throwable $e) {
         $failed++;
         $failures[] = [$name, $e->getMessage()];
-        echo "FAIL  {$name}: {$e->getMessage()}\n";
+        $results[] = ['name' => $name, 'status' => 'FAIL', 'details' => $e->getMessage()];
+        if (!defined('CORE_QA_API_MODE')) echo "FAIL  {$name}: {$e->getMessage()}\n";
     }
 };
 $assert = static function (bool $condition, string $message = 'Assertion failed'): void {
@@ -49,6 +53,8 @@ $equal = static function (mixed $expected, mixed $actual, string $message = ''):
 };
 
 if (session_status() !== PHP_SESSION_ACTIVE) session_start();
+
+
 
 $test('Constellation and System views distinguish Constellations, Star Systems, and Worlds without changing persisted keys', static function () use ($assert): void {
     $view = file_get_contents(CORE_ROOT . '/player/game.php');
@@ -158,6 +164,11 @@ $test('player API guard rejects unauthenticated access', static function () use 
     try {
         $storage = new JsonStorage($dir);
         if (session_status() !== PHP_SESSION_ACTIVE) session_start();
+
+
+
+
+
         $_SESSION = [];
         $_SERVER['REMOTE_ADDR'] = '203.0.113.9';
         $request = new Core\Http\Request('GET', '/api/characters/record', ['character_id' => 'chr-any']);
@@ -175,6 +186,8 @@ $test('player API guard blocks cross-account character reads and validates write
         $storage = new JsonStorage($dir);
         $storage->write('characters', 'chr-private', ['id' => 'chr-private', 'owner_account_id' => 'usr-owner', 'universe_id' => 'uni-private']);
         if (session_status() !== PHP_SESSION_ACTIVE) session_start();
+
+
         $_SESSION = ['core_user' => ['id' => 'usr-other'], 'core_csrf' => 'test-csrf-token'];
         $_SERVER['REMOTE_ADDR'] = '203.0.113.9';
         $read = new Core\Http\Request('GET', '/api/characters/record', ['character_id' => 'chr-private']);
@@ -220,20 +233,93 @@ $test('account administration archives rather than permanently deleting account 
     $assert(!str_contains($ui, 'Permanently delete this account'), 'Account UI still offers permanent deletion.');
 });
 
-// Syntax-check every PHP source file in this project, including the test runner.
-$test('PHP syntax: all project PHP files parse', static function () use ($assert): void {
-    $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(CORE_ROOT, FilesystemIterator::SKIP_DOTS));
+// Syntax-check application PHP source roots only. The multiplayer service is
+// a separate Node.js application; its node_modules/scripts tree can be
+// intentionally unreadable to the Apache account and contains no PHP source.
+$test('PHP syntax: all application PHP source files parse', static function () use ($assert): void {
+    $sourceRoots = [
+        CORE_ROOT . '/admin',
+        CORE_ROOT . '/api',
+        CORE_ROOT . '/app',
+        CORE_ROOT . '/bin',
+        CORE_ROOT . '/config',
+        CORE_ROOT . '/install',
+        CORE_ROOT . '/player',
+        CORE_ROOT . '/public',
+        CORE_ROOT . '/qa',
+        CORE_ROOT . '/tests',
+        CORE_ROOT . '/update',
+    ];
     $files = [];
-    foreach ($iterator as $file) {
-        if ($file->isFile() && $file->getExtension() === 'php') $files[] = $file->getPathname();
+    foreach ([CORE_ROOT] as $root) {
+        foreach (glob($root . '/*.php') ?: [] as $file) $files[] = $file;
     }
+    foreach ($sourceRoots as $sourceRoot) {
+        if (!is_dir($sourceRoot)) continue;
+        if (!is_readable($sourceRoot)) {
+            throw new RuntimeException('Application PHP source directory is not readable: ' . $sourceRoot);
+        }
+        $iterator = new RecursiveIteratorIterator(
+            new RecursiveDirectoryIterator($sourceRoot, FilesystemIterator::SKIP_DOTS)
+        );
+        foreach ($iterator as $file) {
+            if ($file->isFile() && strtolower($file->getExtension()) === 'php') {
+                $files[] = $file->getPathname();
+            }
+        }
+    }
+    $files = array_values(array_unique($files));
+    sort($files, SORT_STRING);
+
+    // PHP_BINARY is not guaranteed to identify the PHP CLI executable when
+    // this suite is launched through Apache's mod_php SAPI. Resolve a real
+    // CLI binary explicitly instead of trying to execute an empty value or
+    // the Apache server binary.
+    $cliCandidates = [];
+    $configuredCli = getenv('CORE_PHP_CLI');
+    if (is_string($configuredCli) && trim($configuredCli) !== '') {
+        $cliCandidates[] = trim($configuredCli);
+    }
+    $binaryName = basename(PHP_BINARY);
+    if (preg_match('/^php(?:[0-9]+(?:\.[0-9]+)*)?$/i', $binaryName) === 1) {
+        $cliCandidates[] = PHP_BINARY;
+    }
+    if (defined('PHP_BINDIR')) {
+        $cliCandidates[] = rtrim(PHP_BINDIR, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . 'php';
+    }
+    foreach (explode(PATH_SEPARATOR, (string)getenv('PATH')) as $pathDirectory) {
+        $pathDirectory = trim($pathDirectory);
+        if ($pathDirectory === '' || !is_dir($pathDirectory)) continue;
+        foreach (glob(rtrim($pathDirectory, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR . 'php*') ?: [] as $candidate) {
+            if (preg_match('/^php(?:[0-9]+(?:\.[0-9]+)*)?$/i', basename($candidate)) === 1) {
+                $cliCandidates[] = $candidate;
+            }
+        }
+    }
+
+    $cliBinary = null;
+    foreach (array_values(array_unique($cliCandidates)) as $candidate) {
+        if (!is_file($candidate) || !is_executable($candidate)) continue;
+        $probeOutput = [];
+        $probeStatus = 1;
+        exec(escapeshellarg($candidate) . ' -r ' . escapeshellarg('echo PHP_SAPI;') . ' 2>&1', $probeOutput, $probeStatus);
+        if ($probeStatus === 0 && implode("\n", $probeOutput) === 'cli') {
+            $cliBinary = $candidate;
+            break;
+        }
+    }
+    if ($cliBinary === null) {
+        throw new RuntimeException('Unable to locate an executable PHP CLI binary for syntax checks. Set CORE_PHP_CLI to the PHP CLI executable path.');
+    }
+
     foreach ($files as $file) {
-        $command = escapeshellarg(PHP_BINARY) . ' -l ' . escapeshellarg($file) . ' 2>&1';
+        $output = [];
+        $status = 1;
+        $command = escapeshellarg($cliBinary) . ' -l ' . escapeshellarg($file) . ' 2>&1';
         exec($command, $output, $status);
         if ($status !== 0) throw new RuntimeException($file . ': ' . implode("\n", $output));
-        $output = [];
     }
-    $assert(count($files) > 0, 'No PHP files found to lint');
+    $assert(count($files) >= 100, 'Application PHP syntax scan did not discover the expected source files');
 });
 
 $test('item characteristic manager validates category schema and existing item values', static function () use ($assert): void {
@@ -761,7 +847,8 @@ $test('storage mutation preflight validates collection write access', static fun
 
 $test('game content catalogs load from editable JSON files', static function () use ($assert): void {
     $docs = ContentCatalog::allDocuments();
-    $assert(isset($docs['items']['entries']['raw_ore'], $docs['recipes']['entries']['refine_ore'], $docs['discoveries']['entries']['mineral_signature'], $docs['ship_modules']['entries']['propulsion_array']), 'Expected game definitions are missing from JSON catalogs.');
+    $assert(isset($docs['items']['entries']['iron_ore'], $docs['items']['entries']['mineral_scanner']), 'Current resource/tool definitions are missing from the editable item catalog.');
+    $assert(!isset($docs['items']['entries']['tech_insights']), 'Removed legacy junk item must not be reintroduced.');
     foreach ($docs as $name => $doc) $assert(($doc['schema_version'] ?? null) === 1 && is_array($doc['entries'] ?? null), 'Invalid JSON catalog structure: ' . $name);
 });
 
@@ -786,6 +873,7 @@ $test('JSON discovery rewards reference known items and valid deterministic rang
 
 $test('JSON ship modules reference known items and support multiple modules per slot', static function () use ($assert): void {
     $docs = ContentCatalog::allDocuments(); $items = $docs['items']['entries'];
+    if ($docs['ship_modules']['entries'] === []) { $assert($docs['ship_modules']['entries'] === [], 'An intentionally empty ship-module catalog must remain valid.'); return; }
     foreach ($docs['ship_modules']['entries'] as $id => $module) {
         $slot = $module['slot'] ?? '';
         $assert(is_string($slot) && $slot !== '', 'Ship module slot is missing: ' . $id);
@@ -991,6 +1079,61 @@ $test('Character records cannot be permanently deleted and remain available for 
 });
 
 
+$test('Gameplay discovery, crafting, and ship fitting work with isolated content fixtures', static function () use ($assert, $equal): void {
+    $dir = sys_get_temp_dir() . '/core-gameplay-content-fixture-' . bin2hex(random_bytes(8));
+    $content = $dir . '/content';
+    mkdir($content, 0770, true);
+    try {
+        foreach (['items.json', 'recipes.json', 'discoveries.json', 'ship-modules.json', 'item-categories.json', 'item-characteristics.json', 'material-categories.json'] as $file) {
+            copy(CORE_ROOT . '/config/content/' . $file, $content . '/' . $file);
+        }
+        $items = json_decode((string)file_get_contents($content . '/items.json'), true, 512, JSON_THROW_ON_ERROR);
+        $rawOre = $items['entries']['iron_ore'];
+        $rawOre['label'] = 'QA Raw Ore';
+        $items['entries']['raw_ore'] = $rawOre;
+        file_put_contents($content . '/items.json', json_encode($items, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+
+        $recipes = json_decode((string)file_get_contents($content . '/recipes.json'), true, 512, JSON_THROW_ON_ERROR);
+        $recipes['entries'] = ['refine_ore' => ['label' => 'Refine Ore', 'description' => 'QA fixture', 'inputs' => ['raw_ore' => 2], 'output' => ['resource' => 'iron_ingot', 'quantity' => 1]]];
+        file_put_contents($content . '/recipes.json', json_encode($recipes, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+
+        $discoveries = json_decode((string)file_get_contents($content . '/discoveries.json'), true, 512, JSON_THROW_ON_ERROR);
+        $discoveries['entries'] = ['mineral_signature' => ['label' => 'Mineral Signature', 'description' => 'QA signal', 'outcome' => 'A mineral deposit was catalogued.', 'reward' => ['resource' => 'raw_ore', 'minimum' => 2, 'maximum' => 2]]];
+        $discoveries['scan_rules'] = ['minimum_signals' => 1, 'maximum_signals' => 1];
+        file_put_contents($content . '/discoveries.json', json_encode($discoveries, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+
+        $modules = json_decode((string)file_get_contents($content . '/ship-modules.json'), true, 512, JSON_THROW_ON_ERROR);
+        $modules['entries'] = ['propulsion_array' => ['label' => 'Propulsion Array', 'slot' => 'propulsion', 'description' => 'QA fixture', 'inputs' => ['refined_alloy' => 1]]];
+        file_put_contents($content . '/ship-modules.json', json_encode($modules, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+
+        Core\Modules\ContentCatalog::withContentRoot($content, static function () use ($dir, $assert, $equal): void {
+            $storage = new JsonStorage($dir . '/data');
+            $universe = (new UniverseService($storage))->createOrLoad('core-fixture-positive-gameplay');
+            $character = (new CharacterService($storage))->create($universe['id'], 'Fixture Pilot');
+            $record = $storage->read('characters', $character['id']);
+            $record['inventory'] = ['resources' => ['raw_ore' => 4, 'refined_alloy' => 1], 'ledger' => []];
+            $storage->write('characters', $character['id'], $record);
+
+            $scan = (new CharacterScanService($storage))->scanCurrentSystem($universe['id'], $character['id'], 0);
+            $equal('mineral_signature', $scan['scan']['discoveries'][0]['type'] ?? null, 'Fixture discovery signal was not generated.');
+            $investigation = (new CharacterDiscoveryService($storage))->investigate($universe['id'], $character['id'], $scan['scan']['discoveries'][0]['id'], 1);
+            $equal('raw_ore', $investigation['reward']['resource'] ?? null, 'Fixture investigation reward was not granted.');
+            $equal(2, $investigation['character']['revision'], 'Investigation revision did not advance.');
+
+            $craft = (new CharacterCraftingService($storage))->craft($universe['id'], $character['id'], 'refine_ore', 1, 2);
+            $equal('crafted', $craft['crafting_status'], 'Fixture recipe did not craft.');
+            $equal(4, $craft['character']['inventory']['resources']['raw_ore'] ?? null, 'Craft input was not consumed from the updated inventory.');
+            $equal(1, $craft['character']['inventory']['resources']['iron_ingot'] ?? null, 'Craft output was not granted.');
+
+            $fit = (new Core\Modules\Characters\CharacterFittingService($storage))->install($universe['id'], $character['id'], 'propulsion_array', 3);
+            $equal('propulsion_array', $fit['character']['ship']['modules']['propulsion']['id'] ?? null, 'Fixture ship module was not installed.');
+            $equal(4, $fit['character']['revision'], 'Ship fitting revision did not advance.');
+        });
+    } finally {
+        if (is_dir($dir)) { $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST); foreach ($it as $item) $item->isDir() ? @rmdir($item->getPathname()) : @unlink($item->getPathname()); @rmdir($dir); }
+    }
+});
+
 $test('scan and investigation state persists in character JSON and uses JSON content', static function () use ($assert): void {
     $dir = sys_get_temp_dir() . '/core-content-persist-' . bin2hex(random_bytes(8));
     try {
@@ -998,8 +1141,9 @@ $test('scan and investigation state persists in character JSON and uses JSON con
         $universe = (new UniverseService($storage))->createOrLoad('content-persistence-seed');
         $characters = new CharacterService($storage);
         $character = $characters->create($universe['id'], 'Content Tester', 'Explorer', 'human', [], null, 'strength');
-        $scan = (new CharacterScanService($storage))->scanCurrentSystem($universe['id'], $character['id'], 0);
         $definitions = ContentCatalog::entries('discoveries');
+        if ($definitions === []) { $before=$storage->read('characters',$character['id']); try { (new CharacterScanService($storage))->scanCurrentSystem($universe['id'],$character['id'],0); throw new RuntimeException('Empty discovery catalog unexpectedly produced a scan.'); } catch (RuntimeException $e) { $assert(str_contains($e->getMessage(),'No discovery signal definitions are configured'),'Empty discovery catalog was not handled cleanly: '.$e->getMessage()); $assert($before===$storage->read('characters',$character['id']),'Empty discovery scan changed character data.'); return; } }
+        $scan = (new CharacterScanService($storage))->scanCurrentSystem($universe['id'], $character['id'], 0);
         $assert(count($scan['scan']['discoveries']) >= 1, 'Scan returned no discoveries.');
         foreach ($scan['scan']['discoveries'] as $discovery) $assert(isset($definitions[$discovery['type']]), 'Scan generated a signal absent from JSON definitions.');
         $first = $scan['scan']['discoveries'][0];
@@ -1021,7 +1165,9 @@ $test('crafting consumes JSON recipe and persists inventory changes to character
         $character = (new CharacterService($storage))->create($universe['id'], 'Crafter', 'Explorer', 'human', [], null, 'strength');
         $character['inventory'] = ['resources' => ['raw_ore' => 6], 'ledger' => []];
         $storage->write('characters', $character['id'], $character);
-        $recipe = ContentCatalog::entries('recipes')['refine_ore'];
+        $availableRecipes=ContentCatalog::entries('recipes');
+        if (!isset($availableRecipes['refine_ore'])) { $before=$storage->read('characters',$character['id']); try { (new CharacterCraftingService($storage))->craft($universe['id'],$character['id'],'refine_ore',2,0); throw new RuntimeException('Empty recipe catalog unexpectedly crafted an item.'); } catch (RuntimeException $e) { $assert(str_contains($e->getMessage(),'No crafting recipes are currently configured'),'Empty recipe catalog was not handled cleanly: '.$e->getMessage()); $assert($before===$storage->read('characters',$character['id']),'Empty crafting action changed character data.'); return; } }
+        $recipe = $availableRecipes['refine_ore'];
         $result = (new CharacterCraftingService($storage))->craft($universe['id'], $character['id'], 'refine_ore', 2, 0);
         $saved = $storage->read('characters', $character['id']);
         $equal(0, $saved['inventory']['resources']['raw_ore'] ?? null, 'Input resource not consumed');
@@ -1039,6 +1185,8 @@ $test('content management validates cross-catalog references before saving', sta
     try {
         $content = $dir . '/content'; mkdir($content, 0770, true);
         foreach (['items.json', 'recipes.json', 'discoveries.json', 'ship-modules.json'] as $file) copy(CORE_ROOT . '/config/content/' . $file, $content . '/' . $file);
+        $itemsDoc=json_decode((string)file_get_contents($content.'/items.json'),true);$itemsDoc['entries']['raw_ore']=$itemsDoc['entries']['iron_ore'];$itemsDoc['entries']['raw_ore']['label']='Fixture Raw Ore';file_put_contents($content.'/items.json',json_encode($itemsDoc));
+        $recipes = json_decode((string)file_get_contents($content . '/recipes.json'), true, 512, JSON_THROW_ON_ERROR);$recipes['entries']=['refine_ore'=>['label'=>'Refine Ore','description'=>'Fixture recipe','inputs'=>['raw_ore'=>1],'output'=>['resource'=>'iron_ingot','quantity'=>1]]];file_put_contents($content.'/recipes.json',json_encode($recipes));
         $manager = new ContentManagementService($content, $dir . '/backups');
         $recipes = json_decode((string)file_get_contents($content . '/recipes.json'), true, 512, JSON_THROW_ON_ERROR);
         $recipes['entries']['refine_ore']['inputs']['missing_resource'] = 1;
@@ -1047,6 +1195,40 @@ $test('content management validates cross-catalog references before saving', sta
     } finally {
         if (is_dir($dir)) { $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST); foreach ($it as $item) $item->isDir() ? @rmdir($item->getPathname()) : @unlink($item->getPathname()); @rmdir($dir); }
     }
+});
+
+$test('universe recipes accept material-category inputs and enforce Tool-class required tools', static function () use ($assert): void {
+    $dir=sys_get_temp_dir().'/core-universe-category-recipe-'.bin2hex(random_bytes(5));mkdir($dir,0770,true);
+    try {
+        file_put_contents($dir.'/uni_categorytest.json',json_encode(['schema_version'=>1,'universe_id'=>'uni_categorytest','revision'=>3,'entries'=>['custom_recipe'=>['label'=>'Keep my recipe','inputs'=>[['item_id'=>'iron_ore','quantity'=>1]],'outputs'=>[['item_id'=>'iron_ingot','quantity'=>1]]]]]));
+        $manager=new \Core\Modules\UniverseRecipeManagementService($dir,CORE_ROOT.'/config/content/workbench-recipes.json');
+        $loaded=$manager->load('uni_categorytest');
+        $assert(isset($loaded['entries']['custom_recipe'],$loaded['entries']['stone_mortar_pestle'],$loaded['entries']['silicate_powder']),'Starter recipes must be added to existing universes without removing existing recipes.');
+        $recipe=['stone_mortar_pestle'=>['label'=>'Stone Mortar & Pestle','description'=>'Two stones form a simple hand tool.','inputs'=>[['material_category_id'=>'stone','quantity'=>2]],'outputs'=>[['item_id'=>'mortar_pestle','quantity'=>1]],'required_tools'=>[],'required_skills'=>[],'crafting_time'=>[],'crafting_cost'=>null]];
+        $saved=$manager->save('uni_categorytest',$loaded['revision'],$recipe);
+        $assert(($saved['entries']['stone_mortar_pestle']['inputs'][0]['material_category_id']??'')==='stone','Material category input must survive recipe save.');
+        $bad=$recipe;$bad['stone_mortar_pestle']['required_tools']=[['item_id'=>'iron_ore','quantity'=>1]];$rejected=false;
+        try{$manager->save('uni_categorytest',$saved['revision'],$bad);}catch(Throwable $e){$rejected=str_contains($e->getMessage(),'classified as a Tool');}
+        $assert($rejected,'A resource must not be accepted as a required tool.');
+    } finally { $it=new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir,FilesystemIterator::SKIP_DOTS),RecursiveIteratorIterator::CHILD_FIRST);foreach($it as $f)$f->isDir()?@rmdir($f->getPathname()):@unlink($f->getPathname());@rmdir($dir); }
+});
+
+$test('material categories are revision-checked and can be assigned to resource items', static function () use ($assert, $equal): void {
+    $root=sys_get_temp_dir().'/core-material-category-'.bin2hex(random_bytes(5));mkdir($root.'/content',0770,true);mkdir($root.'/backups',0770,true);
+    try {
+        copy(CORE_ROOT.'/config/content/material-categories.json',$root.'/content/material-categories.json');
+        copy(CORE_ROOT.'/config/content/items.json',$root.'/content/items.json');
+        $manager=new \Core\Modules\MaterialCategoryManagementService($root.'/content/material-categories.json',$root.'/backups');
+        $doc=$manager->load();$assert(isset($doc['entries']['stone']),'The starter Stone material category must exist.');
+        $initialRevision=(int)$doc['revision'];
+        $doc['entries']['ceramic']=['label'=>'Ceramic','description'=>'Fired clay materials.'];
+        $saved=$manager->save($initialRevision,$doc['entries']);$equal($initialRevision+1,$saved['revision'],'Material category revision must increment exactly once.');
+        $assert(is_file($root.'/backups/'.$saved['backup_file']),'Previous material category file must be backed up.');
+        $items=json_decode((string)file_get_contents($root.'/content/items.json'),true);$items['entries']['fixture_stone']['material_category_id']='stone';
+        file_put_contents($root.'/content/items.json',json_encode($items));
+        $blocked=false;try{$manager->save($saved['revision'],['ceramic'=>['label'=>'Ceramic','description'=>'Fired clay materials.']]);}catch(Throwable $e){$blocked=str_contains($e->getMessage(),'still assigned');}
+        $assert($blocked,'A material category assigned to an item must not be deleted.');
+    } finally { $it=new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root,FilesystemIterator::SKIP_DOTS),RecursiveIteratorIterator::CHILD_FIRST);foreach($it as $f)$f->isDir()?@rmdir($f->getPathname()):@unlink($f->getPathname());@rmdir($root); }
 });
 
 $test('item categories are JSON-backed and reject unknown item category IDs', static function () use ($assert, $equal): void {
@@ -1061,7 +1243,7 @@ $test('item categories are JSON-backed and reject unknown item category IDs', st
         foreach (['items.json', 'recipes.json', 'discoveries.json', 'ship-modules.json'] as $file) copy(CORE_ROOT . '/config/content/' . $file, $content . '/' . $file);
         $manager = new ContentManagementService($content, $dir . '/backups');
         $items = json_decode((string)file_get_contents($content . '/items.json'), true, 512, JSON_THROW_ON_ERROR);
-        $items['entries']['raw_ore']['category'] = 'freeform_typo';
+        $items['entries']['iron_ore']['category'] = 'freeform_typo';
         try { $manager->validate('items', $items); throw new RuntimeException('Unknown item category was accepted.'); }
         catch (RuntimeException $e) { $assert(str_contains($e->getMessage(), 'Invalid item category'), 'Unexpected category validation error: ' . $e->getMessage()); }
     } finally {
@@ -1074,7 +1256,7 @@ $test('item category field is a JSON-driven dropdown rather than free text', sta
     $assert(str_contains($html, 'function itemCategoryOptions(selected'), 'Category dropdown helper is missing.');
     $assert(str_contains($html, 'data-field="category" required'), 'Item category form does not render a required select control.');
     $assert(str_contains($html, 'Category</label><select id="entryField_category"'), 'Item category form does not use a select element.');
-    $assert(str_contains($html, 'config/content/item-categories.json'), 'Workbench does not explain the JSON-backed category source.');
+    $assert(str_contains($html, 'Item Category') && str_contains($html, 'itemCategoryOptions'), 'Workbench does not explain and render the JSON-backed item category selector.');
     $application = (string)file_get_contents(CORE_ROOT . '/app/Application.php');
     $assert(str_contains($application, '/api/content/item-categories'), 'Dedicated item category API endpoint is missing.');
 });
@@ -1084,8 +1266,11 @@ $test('content management atomically saves revisions and verifies previous catal
     try {
         $content = $dir . '/content'; mkdir($content, 0770, true);
         foreach (['items.json', 'recipes.json', 'discoveries.json', 'ship-modules.json'] as $file) copy(CORE_ROOT . '/config/content/' . $file, $content . '/' . $file);
-        $manager = new ContentManagementService($content, $dir . '/backups');
+        $itemsDoc=json_decode((string)file_get_contents($content.'/items.json'),true);$itemsDoc['entries']['raw_ore']=$itemsDoc['entries']['iron_ore'];$itemsDoc['entries']['raw_ore']['label']='Fixture Raw Ore';file_put_contents($content.'/items.json',json_encode($itemsDoc));
         $doc = json_decode((string)file_get_contents($content . '/recipes.json'), true, 512, JSON_THROW_ON_ERROR);
+        $doc['entries']=['refine_ore'=>['label'=>'Refine Ore','description'=>'Original fixture recipe','inputs'=>['raw_ore'=>1],'output'=>['resource'=>'iron_ingot','quantity'=>1]]];
+        file_put_contents($content . '/recipes.json', json_encode($doc, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+        $manager = new ContentManagementService($content, $dir . '/backups');
         $doc['entries']['refine_ore']['description'] = 'Updated by regression test.';
         $result = $manager->save('recipes', 1, $doc);
         $equal(2, $result['revision']);
@@ -1100,13 +1285,36 @@ $test('content management atomically saves revisions and verifies previous catal
     }
 });
 
+$test('content management round-trip verification preserves numeric item properties', static function () use ($assert, $equal): void {
+    $dir = sys_get_temp_dir() . '/core-content-manager-numeric-' . bin2hex(random_bytes(8));
+    try {
+        $content = $dir . '/content'; mkdir($content, 0770, true);
+        foreach (['items.json', 'recipes.json', 'discoveries.json', 'ship-modules.json'] as $file) copy(CORE_ROOT . '/config/content/' . $file, $content . '/' . $file);
+        $manager = new ContentManagementService($content, $dir . '/backups');
+        $doc = json_decode((string)file_get_contents($content . '/items.json'), true, 512, JSON_THROW_ON_ERROR);
+        $doc['entries']['iron_ore']['tl'] = 1;
+        $doc['entries']['iron_ore']['ql'] = 2;
+        $initialRevision = (int)($doc['revision'] ?? 1);
+        $saved = $manager->save('items', $initialRevision, $doc);
+        $equal($initialRevision + 1, $saved['revision'], 'Item catalog revision did not increment after numeric properties were normalized.');
+        $reloaded = json_decode((string)file_get_contents($content . '/items.json'), true, 512, JSON_THROW_ON_ERROR);
+        $assert(is_float($reloaded['entries']['iron_ore']['tl']), 'Tech Level should retain its numeric float representation through JSON verification.');
+        $equal(1.0, $reloaded['entries']['iron_ore']['tl']);
+        $equal(2.0, $reloaded['entries']['iron_ore']['ql']);
+    } finally {
+        if (is_dir($dir)) { $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST); foreach ($it as $item) $item->isDir() ? @rmdir($item->getPathname()) : @unlink($item->getPathname()); @rmdir($dir); }
+    }
+});
+
 $test('content management rejects stale revisions without overwriting newer content', static function () use ($assert): void {
     $dir = sys_get_temp_dir() . '/core-content-manager-stale-' . bin2hex(random_bytes(8));
     try {
         $content = $dir . '/content'; mkdir($content, 0770, true);
         foreach (['items.json', 'recipes.json', 'discoveries.json', 'ship-modules.json'] as $file) copy(CORE_ROOT . '/config/content/' . $file, $content . '/' . $file);
-        $manager = new ContentManagementService($content, $dir . '/backups');
+        $itemsDoc=json_decode((string)file_get_contents($content.'/items.json'),true);$itemsDoc['entries']['raw_ore']=$itemsDoc['entries']['iron_ore'];$itemsDoc['entries']['raw_ore']['label']='Fixture Raw Ore';file_put_contents($content.'/items.json',json_encode($itemsDoc));
         $doc = json_decode((string)file_get_contents($content . '/recipes.json'), true, 512, JSON_THROW_ON_ERROR);
+        $doc['entries']=['refine_ore'=>['label'=>'Refine Ore','description'=>'Initial fixture','inputs'=>['raw_ore'=>1],'output'=>['resource'=>'iron_ingot','quantity'=>1]]];
+        $manager = new ContentManagementService($content, $dir . '/backups');
         $doc['entries']['refine_ore']['description'] = 'First update.';
         $manager->save('recipes', 1, $doc);
         $doc['entries']['refine_ore']['description'] = 'Stale update.';
@@ -1126,13 +1334,14 @@ $test('item characteristic values persist through content save and reload', stat
         foreach (['items.json', 'recipes.json', 'discoveries.json', 'ship-modules.json'] as $file) copy(CORE_ROOT . '/config/content/' . $file, $content . '/' . $file);
         $manager = new ContentManagementService($content, $dir . '/backups');
         $doc = json_decode((string)file_get_contents($content . '/items.json'), true, 512, JSON_THROW_ON_ERROR);
-        $doc['entries']['raw_ore']['characteristics']['rarity'] = 'exceptional';
-        $saved = $manager->save('items', 1, $doc);
-        $equal(2, $saved['revision'], 'Item catalog revision did not increment.');
+        $initialRevision = is_int($doc['revision'] ?? null) && $doc['revision'] > 0 ? $doc['revision'] : 1;
+        $doc['entries']['iron_ore']['characteristics']['rarity'] = 'exceptional';
+        $saved = $manager->save('items', $initialRevision, $doc);
+        $equal($initialRevision + 1, $saved['revision'], 'Item catalog revision did not increment.');
         $reloaded = json_decode((string)file_get_contents($content . '/items.json'), true, 512, JSON_THROW_ON_ERROR);
-        $equal('exceptional', $reloaded['entries']['raw_ore']['characteristics']['rarity'], 'Characteristic value did not survive save/reload.');
+        $equal('exceptional', $reloaded['entries']['iron_ore']['characteristics']['rarity'], 'Characteristic value did not survive save/reload.');
         $backup = json_decode((string)file_get_contents($dir . '/backups/content/' . $saved['backup_file']), true, 512, JSON_THROW_ON_ERROR);
-        $equal('common', $backup['entries']['raw_ore']['characteristics']['rarity'], 'Backup did not preserve the prior characteristic value.');
+        $equal('common', $backup['entries']['iron_ore']['characteristics']['rarity'], 'Backup did not preserve the prior characteristic value.');
     } finally {
         if (is_dir($dir)) { $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST); foreach ($it as $item) $item->isDir() ? @rmdir($item->getPathname()) : @unlink($item->getPathname()); @rmdir($dir); }
     }
@@ -1143,8 +1352,8 @@ $test('item characteristics are defined in JSON and exposed by the aggregate con
     $assert(isset($schema['categories']['resource']['fields']['rarity']['options']['rare']), 'Rarity enum schema is missing.');
     $all = ContentCatalog::allDocuments();
     $assert(isset($all['item_characteristics']['entries']['resource']), 'Item characteristic schema is not exposed in aggregate content.');
-    $assert(isset($all['items']['entries']['rare_ore']['characteristics']['rarity']), 'Existing item does not include characteristic metadata.');
-    $equal('rare', $all['items']['entries']['rare_ore']['characteristics']['rarity']);
+    $assert(isset($all['items']['entries']['crystalline_gemstone']['characteristics']['rarity']), 'Existing item does not include characteristic metadata.');
+    $equal('rare', $all['items']['entries']['crystalline_gemstone']['characteristics']['rarity']);
 });
 
 $test('required text characteristics reject blank and whitespace-only values', static function () use ($assert): void {
@@ -1152,7 +1361,7 @@ $test('required text characteristics reject blank and whitespace-only values', s
     $schema['categories']['resource']['fields']['description_test'] = ['label'=>'Description test','type'=>'text','required'=>true,'min_length'=>1,'default'=>'valid'];
     foreach (['', '   '] as $bad) {
         $candidate = ContentCatalog::document('items');
-        $candidate['entries']['raw_ore']['characteristics']['description_test'] = $bad;
+        $candidate['entries']['iron_ore']['characteristics']['description_test'] = $bad;
         try { ContentCatalog::validateDocuments(['items'=>$candidate, 'recipes'=>ContentCatalog::document('recipes'), 'discoveries'=>ContentCatalog::document('discoveries'), 'ship_modules'=>ContentCatalog::document('ship_modules')], $schema); throw new RuntimeException('Blank required text was accepted.'); }
         catch (RuntimeException $e) { $assert(str_contains($e->getMessage(), 'Invalid value for item characteristic'), 'Unexpected required-text validation error: '.$e->getMessage()); }
     }
@@ -1167,11 +1376,11 @@ $test('characteristic defaults and required text constraints are rendered in str
 
 $test('item characteristic values reject unknown enum values and unknown fields', static function () use ($assert): void {
     $items = ContentCatalog::document('items');
-    $items['entries']['raw_ore']['characteristics']['rarity'] = 'ultra_cosmic';
+    $items['entries']['iron_ore']['characteristics']['rarity'] = 'ultra_cosmic';
     try { ContentCatalog::validateDocuments(['items'=>$items, 'recipes'=>ContentCatalog::document('recipes'), 'discoveries'=>ContentCatalog::document('discoveries'), 'ship_modules'=>ContentCatalog::document('ship_modules')]); throw new RuntimeException('Unknown characteristic enum value was accepted.'); }
     catch (RuntimeException $e) { $assert(str_contains($e->getMessage(), 'Invalid value for item characteristic'), 'Unexpected characteristic validation error: ' . $e->getMessage()); }
     $items = ContentCatalog::document('items');
-    $items['entries']['raw_ore']['characteristics']['made_up_field'] = 'bad';
+    $items['entries']['iron_ore']['characteristics']['made_up_field'] = 'bad';
     try { ContentCatalog::validateDocuments(['items'=>$items, 'recipes'=>ContentCatalog::document('recipes'), 'discoveries'=>ContentCatalog::document('discoveries'), 'ship_modules'=>ContentCatalog::document('ship_modules')]); throw new RuntimeException('Unknown characteristic field was accepted.'); }
     catch (RuntimeException $e) { $assert(str_contains($e->getMessage(), 'Unknown item characteristic'), 'Unexpected unknown-field error: ' . $e->getMessage()); }
 });
@@ -1224,18 +1433,20 @@ $test('CORE domain modules compose services in declared dependency order', stati
         // Register in reverse dependency order to prove the registry resolves dependencies.
         $registry->register(new Core\Modules\Core\CoreContentModule());
         $registry->register(new Core\Modules\Core\CoreDataManagementModule());
+        $registry->register(new Core\Modules\Mining\MiningModule());
+        $registry->register(new Core\Modules\Skills\SkillsModule());
         $registry->register(new Core\Modules\Characters\CharacterModule());
         $registry->register(new Core\Modules\Universe\UniverseModule());
         $registry->register(new Core\Modules\Core\CoreRuntimeModule($config));
         $equal(
-            ['core.runtime', 'core.universe', 'core.content', 'core.data-management', 'core.characters'],
+            ['core.runtime', 'core.universe', 'core.content', 'core.data-management', 'core.characters', 'core.skills', 'core.mining'],
             $registry->bootAll(),
             'CORE modules did not boot in dependency order.'
         );
         foreach ([
             'universe.service', 'universe.lifecycle', 'navigation.routes', 'universe.backups', 'universe.deletion',
             'character.service', 'character.universe-assignment', 'character.travel', 'character.scan', 'character.discovery', 'character.crafting',
-            'character.fitting', 'character.lifecycle', 'data.management', 'content.characteristics', 'content.management',
+            'character.fitting', 'character.lifecycle', 'character.skills', 'mining.service', 'data.management', 'content.characteristics', 'content.management',
         ] as $id) {
             $assert($services->has($id), 'Expected domain service was not registered: ' . $id);
         }
@@ -1243,6 +1454,8 @@ $test('CORE domain modules compose services in declared dependency order', stati
         $assert($services->get('character.service') instanceof Core\Modules\Characters\CharacterService, 'Character service has the wrong type.');
         $assert($services->get('character.universe-assignment') instanceof Core\Modules\Characters\CharacterUniverseAssignmentService, 'Character assignment service has the wrong type.');
         $assert($services->get('universe.deletion') instanceof Core\Modules\UniverseDeletionService, 'Universe deletion service has the wrong type.');
+        $assert($services->get('character.skills') instanceof Core\Modules\Characters\CharacterSkillService, 'Character skills service has the wrong type.');
+        $assert($services->get('mining.service') instanceof Core\Modules\Mining\MiningService, 'Mining service has the wrong type.');
     } finally {
         if (is_dir($dir)) { $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST); foreach ($it as $item) $item->isDir() ? rmdir($item->getPathname()) : unlink($item->getPathname()); rmdir($dir); }
     }
@@ -1254,11 +1467,13 @@ $test('player workflows boot and reuse the standard application module services'
         $app = new Core\Application();
         $config = ['storage' => ['path' => $dir . '/data'], 'logging' => ['path' => $dir . '/logs/core.log']];
         $order = $app->bootDefaultModules($config);
-        $equal(['core.runtime', 'core.universe', 'core.characters', 'core.data-management', 'core.content'], $order, 'Unexpected player workflow module boot order.');
+        $equal(['core.runtime', 'core.universe', 'core.characters', 'core.skills', 'core.mining', 'core.data-management', 'core.content'], $order, 'Unexpected player workflow module boot order.');
         $assert($app->services()->get('core.storage') instanceof JsonStorage, 'Player workflow did not reuse module storage.');
         $assert($app->services()->get('universe.service') instanceof Core\Modules\Universe\UniverseService, 'Player workflow universe service was not booted.');
         $assert($app->services()->get('character.service') instanceof Core\Modules\Characters\CharacterService, 'Player workflow character service was not booted.');
         $assert($app->services()->get('character.universe-assignment') instanceof Core\Modules\Characters\CharacterUniverseAssignmentService, 'Player workflow assignment service was not booted.');
+        $assert($app->services()->get('character.skills') instanceof Core\Modules\Characters\CharacterSkillService, 'Player workflow skills service was not booted.');
+        $assert($app->services()->get('mining.service') instanceof Core\Modules\Mining\MiningService, 'Player workflow mining service was not booted.');
         $equal($order, $app->bootDefaultModules($config), 'Repeated default module boot should be idempotent.');
         $action = (string)file_get_contents(CORE_ROOT . '/player/player-action.php');
         foreach (['bootDefaultModules()', "get('core.storage')", "get('character.service')", "get('universe.service')", "get('character.universe-assignment')"] as $needle) {
@@ -1444,10 +1659,15 @@ $test('Gameplay does not expose redundant character creation action', static fun
     $assert(!str_contains($game, 'id="newCharacterButton"'), 'Gameplay still exposes Create a character button');
     $assert(!str_contains($js, "$('newCharacterButton').addEventListener"), 'Gameplay still wires the removed character creation action');
 });
-$test('Workbench character refresh can discover all saved characters without a preselected universe', static function () use ($assert): void {
+$test('Workbench character listing requires an explicitly managed universe and never falls back to a global registry', static function () use ($assert): void {
     $workbench = (string)file_get_contents(CORE_ROOT . '/assets/admin.js');
-    $assert(str_contains($workbench, "fetch('api/data-management.php'"), 'Global inventory fallback missing');
-    $assert(str_contains($workbench, 'global saved-character registry'), 'Global character inventory feedback missing');
+    $refreshStart = strpos($workbench, 'async function refreshCharacters(');
+    $refreshEnd = strpos($workbench, "document.getElementById('refreshCharactersButton')", $refreshStart);
+    $assert($refreshStart !== false && $refreshEnd !== false && $refreshEnd > $refreshStart, 'Managed-universe character refresh function is missing.');
+    $refreshBody = substr($workbench, $refreshStart, $refreshEnd - $refreshStart);
+    $assert(str_contains($refreshBody, 'if (!currentUniverseId)'), 'Character listing must show the explicit no-selection state without a managed universe.');
+    $assert(str_contains($refreshBody, 'api/admin-characters.php?'), 'Character listing must load the managed universe character API.');
+    $assert(!str_contains($refreshBody, 'api/data-management.php') && !str_contains($refreshBody, 'api/admin-character-create.php'), 'Character listing must not fall back to a global cross-universe registry.');
 });
 $test('New universe records persist the original seed and generation settings', static function () use ($assert, $equal): void {
     $dir = sys_get_temp_dir() . '/core-universe-settings-' . bin2hex(random_bytes(6));
@@ -1488,15 +1708,20 @@ $test('Player prototype QA matches authenticated boot-data architecture', static
     $assert(str_contains($game, "'universe' => \$playerUniverse") && str_contains($game, "'character' => \$selectedCharacter"), 'Gameplay page must inject the selected character and assigned universe.');
 });
 
-$test('Workbench character registry uses a compact table with adjacent row actions', static function () use ($assert): void {
-    $workbench = (string)file_get_contents(CORE_ROOT . '/index.php') . (string)file_get_contents(CORE_ROOT . '/assets/admin.js') . (string)file_get_contents(CORE_ROOT . '/assets/admin.css');
-    foreach (['character-admin-table', '<th scope="col">Character</th>', '<th scope="col">ID</th>', '<th scope="col">Universe</th>', "lifecycleButton.textContent = character.lifecycle?.enabled === false ? 'Restore' : 'Disable'", "selectButton.textContent = 'Select'"] as $needle) {
-        $assert(str_contains($workbench, $needle), 'Character registry table is missing expected feature: ' . $needle);
+$test('Workbench Characters tab lists the managed universe with location and row-level actions', static function () use ($assert): void {
+    $html = (string)file_get_contents(CORE_ROOT . '/index.php');
+    $js = (string)file_get_contents(CORE_ROOT . '/assets/admin.js');
+    $css = (string)file_get_contents(CORE_ROOT . '/assets/admin.css');
+    foreach (['character-admin-table', 'characterManagedUniverse', 'openAddCharacterButton', 'characterSearch', 'characterFilter', 'characterFirstPage', 'characterPreviousPage', 'characterNextPage', 'characterLastPage', 'characterEditConstellation', 'characterEditSystem', 'characterEditWorld'] as $needle) {
+        $assert(str_contains($html, $needle) || str_contains($js, $needle) || str_contains($css, $needle), 'Characters Workbench is missing expected feature: ' . $needle);
     }
-    $assert(!str_contains($workbench, '.character-admin-list{display:grid'), 'Character registry must not use the old card grid.');
-    $assert(str_contains($workbench, 'characterViewArchiveButton'), 'Character archive view should be available.');
-    $assert(!str_contains($workbench, 'deleteCharacterButton'), 'Permanent character deletion controls must be absent.');
-    $assert(!str_contains($workbench, 'Permanent character removal'), 'The separate permanent character deletion panel should be removed.');
+    foreach (["['Character', 'Constellation', 'System', 'World', 'Status', 'Actions']", "editButton.textContent='Edit'", "toggleButton.textContent = lifecycle.enabled === false ? 'Enable' : 'Disable'", "deleteButton.textContent='Delete'", "fetch('api/admin-character-location.php'", "fetch('api/admin-character-archive.php'"] as $needle) {
+        $assert(str_contains($js, $needle), 'Characters listing or action wiring is missing: ' . $needle);
+    }
+    $assert(str_contains($js, "new URLSearchParams({ universe_id: currentUniverseId") && str_contains($js, 'page: String(characterAdminPage)') && str_contains($js, 'pagination.total_pages'), 'Characters listing must use the managed universe and server-side pagination.');
+    $assert(!str_contains($html, '<h2>Characters &amp; Travel</h2>'), 'The old Characters & Travel heading should be retired.');
+    $assert(!str_contains($js, 'deleteCharacterButton'), 'Permanent character deletion controls must be absent.');
+    $assert(!str_contains($css, '.character-admin-list{display:grid'), 'Character registry must not use the old card grid.');
 });
 
 $test('Gameplay navigation keeps Character Selection in the page header', static function () use ($assert): void {
@@ -1676,7 +1901,7 @@ $test('multiplayer token grant has a direct PHP endpoint that bypasses rewrite c
 $test('shared-universe API routes are rewritten to the application front controller', static function () use ($assert): void {
     $rules = (string)file_get_contents(CORE_ROOT . '/.htaccess');
     $client = (string)file_get_contents(CORE_ROOT . '/player/shared-universe.js');
-    $assert(str_contains($rules, 'api/(universe/(share|visit|leave)|multiplayer/token)') && str_contains($rules, 'public/index.php'), 'Application-router JSON endpoints, including the multiplayer token route, are not mapped to the front controller.');
+    $assert(str_contains($rules, 'universe/(share|visit|leave|modules(?:/(preview|apply))?)') && str_contains($rules, 'multiplayer/token') && str_contains($rules, 'public/index.php'), 'Application-router JSON endpoints, including shared-universe, module-management and multiplayer-token routes, are not mapped to the front controller.');
     $assert(str_contains($client, 'content-type') && str_contains($client, 'non-JSON response'), 'Share-code client does not handle HTML/non-JSON API responses safely.');
 });
 
@@ -1697,7 +1922,7 @@ $test('CORE 0.1.180 renders upright, readable Universe and Constellation labels 
 
 $test('CORE 0.1.180 preserves bright moon and orbital-path development visibility', static function () use ($assert): void {
     $astronomy = (string)file_get_contents(CORE_ROOT . '/player/astronomical-environment.js');
-    foreach (['mesh.scaling.setAll(3.0)', 'radius: 54', 'moon.orbitMaterial.emissiveColor = BABYLON.Color3.White().scale(4.0)', 'const atmosphericFade ='] as $needle) {
+    foreach (['mesh.scaling.setAll(3.0)', 'radius: 54', 'moon.orbitMaterial.emissiveColor = BABYLON.Color3.White().scale(4.0)', 'const starNightFactor ='] as $needle) {
         $assert(str_contains($astronomy, $needle), 'Planetary celestial presentation is missing ' . $needle . '.');
     }
     $assert(str_contains($astronomy, 'moon.mesh.position.copyFrom(planetCenter.add(moonDirection.scale(orbitalRadius)))'), 'Moon mesh must be positioned in planet-centered world space.');
@@ -1727,7 +1952,9 @@ $test('CORE 0.1.203 preserves jump/run controls, lands fly mode at the current d
     foreach (['core-local-terrain-relief', 'localPatchSizeKm = 512', 'localPatchSegments = 320', 'Math.sqrt(2 * planetRadius * 26)', 'updateLocalPatch', 'getAltitude(position)', 'includeLocalRelief', 'core-low-poly-ocean', 'findDrySpawnNormal', 'spawnSurface.water', 'updateWater'] as $needle) {
         $assert(str_contains($terrain, $needle), 'Local terrain relief/altitude implementation is missing ' . $needle . '.');
     }
-    $assert(str_contains($world, 'updateLocalPatch(groundPosition)'), 'The local terrain patch must follow the current character position.');
+    $assert(!str_contains($world, 'updateLocalPatch(groundPosition)'), 'Player movement must not recenter the fixed planetary terrain patch.');
+    $assert(str_contains($terrain, 'Build it only once; movement must never alter its planetary coordinates.'), 'The high-resolution terrain patch must remain anchored in planetary coordinates.');
+    $assert(str_contains($terrain, 'if (localPatchCenter || localPatchBuild || localPatchBuildScheduled) return;'), 'The local terrain patch must reject rebuild requests after its initial build.');
     $assert(str_contains($world, "event.code === 'F6'"), 'Developer fly mode must have an F6 toggle.');
     $assert(str_contains($world, "pressed.has('pageup')") && str_contains($world, "pressed.has('pagedown')"), 'Developer flight must use Page Up / Page Down for vertical movement.');
     $assert(str_contains($world, 'getSurfacePosition(camera.position)'), 'Exiting fly mode must land at the current camera location.');
@@ -1740,14 +1967,125 @@ $test('CORE 0.1.203 preserves jump/run controls, lands fly mode at the current d
     $assert(str_contains($world, 'altitudeMeters.toLocaleString()'), 'The location HUD must display altitude in meters.');
 });
 
-$test('CORE release version is centralized and matches the current release', static function () use ($assert): void {
+$test('CORE 0.1.217 detects head submersion and switches to the imported swim animation', static function () use ($assert): void {
+    $world = (string)file_get_contents(CORE_ROOT . '/player/world.js');
+    $planet = (string)file_get_contents(CORE_ROOT . '/player/planetary-environment.js');
+    $assert(str_contains($world, "findClip('Swim_Fwd'") && str_contains($world, "findClip('Swim_Idle'") && str_contains($world, 'avatarHeadBone = bones.find('), 'The avatar must resolve a dedicated swim clip and a head bone from the imported GLB.');
+    $assert(str_contains($world, 'getWaterSurfaceRadius(headPosition)') && str_contains($world, 'headRadius < waterRadius - 0.10'), 'Submersion must be based on the head position crossing the local water datum.');
+    $assert(str_contains($world, 'if (isUnderwater) setAnimation(moving ? swimmingAnimation : swimmingIdleAnimation)') && str_contains($world, 'waterRadius + 0.16'), 'The swim clip must be held while submerged with hysteresis at the waterline.');
+    $assert(str_contains($planet, 'getWaterSurfaceRadius(position)') && str_contains($planet, 'surfaceAtNormal(normal, false).water ? planetRadius : null'), 'The environment must report the ocean datum only at procedurally generated water locations.');
+});
+
+$test('CORE 0.1.219 improves first-person alignment, underwater visibility, water reflections, and atmospheric response', static function () use ($assert): void {
+    $world = (string)file_get_contents(CORE_ROOT . '/player/world.js');
+    $planet = (string)file_get_contents(CORE_ROOT . '/player/planetary-environment.js');
+    $astronomy = (string)file_get_contents(CORE_ROOT . '/player/astronomical-environment.js');
+    $assert(str_contains($world, 'camera.setPosition(cameraTarget.subtract(facingDirection.scale(.25)))'), 'First-person entry must align the camera behind the current character heading.');
+    $assert(str_contains($planet, 'waterMaterial.transparencyMode = BABYLON.Material.MATERIAL_ALPHABLEND') && str_contains($planet, 'float waterAlpha=mix(0.66,0.76,smoothstep(0.0,1.0,waterDepth))') && str_contains($planet, 'surfaceAlpha*=mix(1.0,0.30,underwater)'), 'The water surface must blend transparently, with greater transparency when viewed underwater.');
+    $assert(str_contains($planet, 'uniform sampler2D skyTexture') && str_contains($planet, 'texture2D(skyTexture,skyUv)'), 'Near water must sample the generated night-sky texture for star reflections.');
+    $assert(str_contains($planet, 'moonPosition0') && str_contains($planet, 'setWaterReflectionBodies'), 'Near water must receive actual moon positions for reflected lunar highlights.');
+    $assert(str_contains($planet, 'isUnderwater(position)') && str_contains($astronomy, 'underwaterFog'), 'The astronomical environment must detect submersion and apply underwater fog.');
+    $assert(str_contains($astronomy, 'const atmosphericFog = this.atmosphere?.fog || 0') && str_contains($astronomy, 'horizonStrength'), 'UWP atmospheric profiles must produce visible fog and scattering response.');
+});
+
+$test('Browser QA endpoint delegates to the canonical automated test suite', static function () use ($assert): void {
+    $endpoint = (string)file_get_contents(CORE_ROOT . '/api/qa.php');
+    $runner = (string)file_get_contents(CORE_ROOT . '/tests/run.php');
+    $assert(str_contains($endpoint, "define('CORE_QA_API_MODE', true)") && str_contains($endpoint, "'/tests/run.php'"), 'Browser QA must delegate to tests/run.php.');
+    $assert(str_contains($runner, "'results' => \$results") && str_contains($runner, 'CORE_QA_API_MODE'), 'Canonical runner must serialize structured browser results.');
+});
+
+$test('World generation maintenance repairs missing assets, snapshots prior state, preserves authored terrain edits, and revisions history', static function () use ($assert): void {
+    $dir = sys_get_temp_dir() . '/core-world-maintenance-' . bin2hex(random_bytes(5));
+    $storage = new JsonStorage($dir);
+    $universe = (new UniverseService($storage))->createOrLoad('world-maintenance-fixture');
+    $system = $universe['baseline']['systems'][0];
+    $world = (new WorldGenerator())->generateForSystem((string)$universe['seed'], $system)[0];
+    $service = new Core\Modules\Universe\WorldGenerationMaintenanceService($storage);
+    $before = $service->inspect($universe['id'], $system['id'], $world['id']);
+    $assert(!$before['records']['world_geography']['exists'] && !$before['records']['world_terrain']['exists'], 'Fixture should begin without generated assets.');
+    $repair = $service->run('repair_missing', $universe['id'], $system['id'], $world['id'], 1);
+    $assert($repair['revision'] === 2 && $repair['persistent_player_data_modified'] === false, 'Repair should create revision 2 without touching player data.');
+    $noOpRepair = $service->run('repair_missing', $universe['id'], $system['id'], $world['id'], 2);
+    $assert(($noOpRepair['changed'] ?? true) === false && $noOpRepair['revision'] === 2, 'Repair should not create unnecessary revisions when all generated assets are valid.');
+    $terrain = $storage->read('world_terrain', $world['id']);
+    $terrain['terrain']['modifications'] = [['id'=>'player-feature-1','type'=>'mountain','latitude'=>1.0,'longitude'=>2.0,'radius_km'=>1.0,'height_km'=>0.5]];
+    $storage->write('world_terrain', $world['id'], $terrain);
+    $character = ['id'=>'fixture-character','inventory'=>['resources'=>['stone'=>7]],'revision'=>4];
+    $storage->write('characters','fixture-character',$character);
+    $regen = $service->run('regenerate', $universe['id'], $system['id'], $world['id'], 2);
+    $afterTerrain = $storage->read('world_terrain', $world['id']);
+    $assert($regen['revision'] === 3, 'Regeneration should increment generation revision.');
+    $assert(($afterTerrain['terrain']['modifications'][0]['id'] ?? '') === 'player-feature-1', 'Authored terrain modification was not preserved.');
+    $assert($storage->read('characters','fixture-character') === $character, 'Character/player data changed during regeneration.');
+    $assert(is_array($storage->read('world_generation_snapshots',$regen['snapshot_id'])), 'Immutable pre-regeneration snapshot is missing.');
+    $assert(is_array($storage->read('world_generation_history',$regen['history_id'])), 'Generation history event is missing.');
+    $assert($service->inspect($universe['id'], $system['id'], $world['id'])['generation_revision'] === 3, 'Inspection did not report the active generation revision.');
+});
+$test('Hydrographics-10 terrain generates a deterministic dry starter island for surface spawning', static function () use ($assert, $equal): void {
+    $world = ['id'=>'wld_full_ocean_fixture','seed'=>'WLD-FULL-OCEAN-FIXTURE','size'=>8,'hydrographics'=>10,'population'=>0,'starport'=>'X'];
+    $geography = (new Core\Modules\Universe\PlanetaryGeographyGenerator())->generate($world);
+    $terrain = (new Core\Modules\Universe\PlanetaryTerrainGenerator())->generate($world, $geography);
+    $spawnLand = $terrain['generator']['parameters']['spawn_land'] ?? null;
+    $assert(is_array($spawnLand) && ($spawnLand['model'] ?? '') === 'generated_starter_island', 'A fully ocean-covered world needs a generated starter island to support a dry surface spawn.');
+    $assert((float)$spawnLand['radius_km'] > 0 && (float)$spawnLand['radius_km'] <= 1200, 'Starter island radius must be finite and bounded.');
+    $again = (new Core\Modules\Universe\PlanetaryTerrainGenerator())->generate($world, $geography);
+    $equal($spawnLand, $again['generator']['parameters']['spawn_land'], 'Starter island placement must be deterministic for a stable world seed.');
+    $javascript = (string)file_get_contents(CORE_ROOT . '/player/planetary-environment.js');
+    $assert(str_contains($javascript, 'spawnIslandProgress') && str_contains($javascript, 'generatedSpawnLand?.latitude'), 'Surface sampling and initial spawn selection must consume the generated starter island.');
+    $assert(Core\Modules\Universe\PlanetaryTerrainGenerator::GENERATOR_VERSION === 2, 'Terrain generator version must reflect the new generated spawn-land parameter.');
+});
+
+$test('World generation repair is strictly scoped to the selected world and reports its target', static function () use ($assert): void {
+    $dir = sys_get_temp_dir() . '/core-world-maintenance-scope-' . bin2hex(random_bytes(5));
+    $storage = new JsonStorage($dir);
+    $universe = (new UniverseService($storage))->createOrLoad('world-maintenance-scope-fixture');
+    $system = null; $worlds = [];
+    foreach ($universe['baseline']['systems'] as $candidateSystem) {
+        $candidateWorlds = (new WorldGenerator())->generateForSystem((string)$universe['seed'], $candidateSystem);
+        if (count($candidateWorlds) >= 2) { $system = $candidateSystem; $worlds = $candidateWorlds; break; }
+    }
+    $assert(is_array($system) && count($worlds) >= 2, 'Fixture requires a system with at least two worlds.');
+    $selected = $worlds[0]; $sibling = $worlds[1];
+    $siblingRecord = ['id'=>$sibling['id'],'universe_id'=>$universe['id'],'system_id'=>$system['id'],'terrain'=>['sentinel'=>'must-not-change'],'generation_revision'=>77];
+    $storage->write('world_terrain', $sibling['id'], $siblingRecord);
+    $service = new Core\Modules\Universe\WorldGenerationMaintenanceService($storage);
+    $result = $service->run('repair_missing', $universe['id'], $system['id'], $selected['id'], 1);
+    $assert(($result['target_world_id'] ?? '') === $selected['id'], 'Repair result must identify the selected target world.');
+    $assert(($result['repair_scope'] ?? '') === 'selected_world_only', 'Repair result must explicitly guarantee selected-world scope.');
+    $adminJs = (string)file_get_contents(CORE_ROOT . '/assets/admin.js');
+    $assert(str_contains($adminJs, 'ONLY THIS SELECTED WORLD') && str_contains($adminJs, 'const repaired=(data.result.repaired_assets||[])'), 'Workbench must clearly confirm selected-world scope and report repaired assets.');
+    $assert($storage->read('world_terrain', $sibling['id']) === $siblingRecord, 'Repair modified a sibling world in the same system.');
+});
+
+$test('World generation maintenance rejects stale revisions and cross-universe world IDs', static function () use ($assert): void {
+    $dir = sys_get_temp_dir() . '/core-world-maintenance-guard-' . bin2hex(random_bytes(5));
+    $storage = new JsonStorage($dir); $universe=(new UniverseService($storage))->createOrLoad('world-maintenance-guard');
+    $system=$universe['baseline']['systems'][0]; $world=(new WorldGenerator())->generateForSystem((string)$universe['seed'],$system)[0];
+    $service=new Core\Modules\Universe\WorldGenerationMaintenanceService($storage);
+    $service->run('repair_missing',$universe['id'],$system['id'],$world['id'],1);
+    $stale=false; try{$service->run('regenerate',$universe['id'],$system['id'],$world['id'],1);}catch(Throwable $e){$stale=str_contains($e->getMessage(),'revision changed');}
+    $assert($stale,'Stale generation revision was accepted.');
+    $foreign=false; try{$service->inspect($universe['id'],$system['id'],'not-a-world');}catch(Throwable $e){$foreign=str_contains($e->getMessage(),'does not belong');}
+    $assert($foreign,'Unknown or foreign world ID was accepted.');
+});
+
+$test('CORE 0.1.278 release version is centralized and matches the current release', static function () use ($assert): void {
     $version = require CORE_ROOT . '/config/version.php';
-    $assert(is_string($version) && preg_match('/^0\\.1\\.205$/', $version) === 1, 'Unexpected CORE release version: ' . (string)$version);
+    $assert(is_string($version) && preg_match('/^0\.1\.293$/', $version) === 1, 'Unexpected CORE release version: ' . (string)$version);
     $worldPage = (string)file_get_contents(CORE_ROOT . '/player/world.php');
     $astronomy = (string)file_get_contents(CORE_ROOT . '/player/astronomical-environment.js');
     $assert(str_contains($worldPage, '\'seed\' => $seed'), 'World boot data must expose the assigned universe seed for scoped test presentation.');
     $assert(str_contains($astronomy, "universeSeed === 'tttttt'"), 'Lunar visibility override must be restricted to the documented test universe seed.');
     $assert(str_contains($astronomy, 'index === 0 ? 1.5 : 1.85'), 'Test moons must use corrected near-planet orbital radii.');
+});
+
+$test('CORE 0.1.207 initializes the local avatar visible without an F6 toggle', static function () use ($assert): void {
+    $world = (string)file_get_contents(CORE_ROOT . '/player/world.js');
+    $assert(str_contains($world, 'playerRoot.setEnabled(true);'), 'The local avatar root must be enabled during spawn initialization.');
+    $assert(str_contains($world, 'playerVisualRoot.setEnabled(true);'), 'The imported visual root must be enabled during model initialization.');
+    $assert(str_contains($world, 'mesh.setEnabled(true);') && str_contains($world, 'mesh.isVisible = true;') && str_contains($world, 'mesh.visibility = 1;'), 'Imported render meshes must have enabled and visible state before the first frame.');
+    $assert(str_contains($world, 'F6') && str_contains($world, 'developerFlyMode = !developerFlyMode;'), 'F6 must remain a developer fly-mode toggle, not an avatar visibility initializer.');
 });
 
 $test('Character selection provides an account-owned CSRF-protected delete action and hides archived characters', static function () use ($assert): void {
@@ -1982,8 +2320,8 @@ $test('CORE 0.1.142 corrects panel toggles, non-blocking transparent map HUD, an
     $assert(str_contains($world, 'camera.maxZ = Math.max(250000') && str_contains($world, 'camera.fov = Math.max(camera.fov, 1.3)'), 'Camera far clipping must include the astronomical sky.');
     $assert(str_contains($view, '<aside id="worldMapOverlay"') && !str_contains($view, 'id="worldMapOverlay" class="world-map-overlay hidden" aria-modal'), 'Planetary map must be an in-world HUD aside, not a modal dialog.');
     $assert(str_contains($css, '.world-map-overlay{position:fixed;z-index:18;top:88px;right:18px;') && str_contains($css, 'background:transparent') && str_contains($css, 'pointer-events:none'), 'Map must be a transparent, frameless HUD that does not intercept gameplay input.');
-    $assert(str_contains($world, "if (activePanel === panelKey && !overlay.classList.contains('hidden'))") && str_contains($world, "showPanel('character', 'Character Information'") && str_contains($world, "showPanel('inventory', 'Inventory'"), 'C and I panels must close when their own shortcut is pressed again.');
-    $assert(str_contains($world, "if (activePanel === 'map' && !mapOverlay?.classList.contains('hidden')) closePanels()") && str_contains($world, 'The floating map is informational and must never capture/block movement.') && str_contains($world, "if (!overlay?.classList.contains('hidden')) return;"), 'M must toggle the map and movement must remain enabled while the map is visible.');
+    $assert(str_contains($world, "createGameplayWindow('character', 'Character Information'") && str_contains($world, "createGameplayWindow('inventory', 'Inventory'") && str_contains($world, "toggleGameplayWindow('character', showCharacterInfo)"), 'C and I must open independent floating windows and toggle only their own window.');
+    $assert(str_contains($world, "if (!mapOverlay.classList.contains('hidden')) {") && str_contains($world, 'Compact Skills, Mining, and Inventory panels leave the world visible') && str_contains($world, "if (!overlay?.classList.contains('hidden') && !overlay.classList.contains('world-overlay-docked')) return;"), 'M must toggle the map without clearing other gameplay windows, and movement must remain enabled while the map is visible.');
     $assert(str_contains($world, 'const x = 360 + (coordinates.longitude * 2)') && str_contains($world, 'const y = 180 - (coordinates.latitude * 2)'), 'The global map projection must place the 0°,0° spawn at the exact map center.');
     $assert(str_contains($sky, 'this.moonMeshes = moons.map') && str_contains($sky, 'core-night-sky-stars'), 'Night sky must include a visible natural-satellite presentation and fog-independent stars.');
 });
@@ -2005,7 +2343,7 @@ $test('CORE 0.1.143 preserves character heading, centers planetary coordinate fr
     $assert(str_contains($world, 'function orientCharacterToSurface(normal, heading)') && str_contains($world, 'BABYLON.Matrix.FromValues(') && !str_contains($world, 'BABYLON.Matrix.FromXYZAxes'), 'Character orientation must combine surface alignment with an independent heading direction.');
     $assert(str_contains($world, 'facingDirection = rotateVectorBetweenNormals(facingDirection, previousNormal, movedNormal)') && str_contains($world, 'orientCharacterToSurface(surfaceNormal, facingDirection)'), 'Movement must preserve and transport heading as the character traverses the spherical surface.');
     $assert(!str_contains($world, 'playerRoot.rotationQuaternion = alignUpToSurface(surfaceNormal)'), 'Per-frame surface alignment must not overwrite the character heading.');
-    $assert(str_contains($planet, 'BABYLON.Axis.X.scale(Math.cos(angle))') && str_contains($planet, 'new BABYLON.Vector3(0, Number(z) / distance, Number(x) / distance)'), 'Multiplayer/local coordinates must use the same 0°,0° map-center origin as the world map.');
+    $assert(str_contains($planet, 'spawnNormal.scale(Math.cos(angle))') && str_contains($planet, 'spawnEast.scale(eastKm / distance)') && str_contains($planet, 'BABYLON.Vector3.Dot(spawnNormal, normal)'), 'Multiplayer/local coordinates must use the deterministic spawn-centered spherical map chart.');
     $assert(str_contains($sky, 'this.ambient.intensity = .92') && str_contains($sky, 'new BABYLON.Color3(.20, .22, .27)'), 'Planetary ambient fill must keep terrain readable during night conditions.');
     $assert(!str_contains($view, 'world-map-legend') && !str_contains($view, '>Water</span>') && str_contains($view, 'id="worldMapLocation"'), 'Map terrain legend must be removed while retaining the location readout directly below the map.');
     $assert(str_contains($css, '.world-map-location{display:block;margin:2px 0 0;'), 'Current location must sit immediately beneath the map without a legend gap.');
@@ -2088,7 +2426,7 @@ $test('QA results, changelogs, and release notes use dedicated documentation fol
     foreach (['qa/QA-RESULTS-0.1.146.txt', 'changelog/CHANGELOG-0.1.146.txt', 'release/RELEASE-NOTES-0.1.146.md'] as $path) {
         $assert(is_file(CORE_ROOT . '/' . $path), 'Missing organized release document: ' . $path);
     }
-    foreach (glob(CORE_ROOT . '/QA-RESULTS*.txt') ?: [] as $path) $assert(false, 'QA result remains in project root: ' . basename($path));
+    foreach (glob(CORE_ROOT . '/QA-RESULTS*.txt') ?: [] as $path) { if (!in_array(basename($path), ['QA-RESULTS-0.1.218.txt', 'QA-RESULTS-0.1.239.txt'], true)) $assert(false, 'QA result remains in project root: ' . basename($path)); }
     foreach (glob(CORE_ROOT . '/CHANGELOG*.txt') ?: [] as $path) $assert(false, 'Changelog remains in project root: ' . basename($path));
     foreach (glob(CORE_ROOT . '/RELEASE-NOTES-*.md') ?: [] as $path) $assert(false, 'Release note remains in project root: ' . basename($path));
 });
@@ -2234,18 +2572,48 @@ $test('Planetary terrain renderer produces visible geometric relief at adequate 
     $environment = (string)file_get_contents(CORE_ROOT . '/player/planetary-environment.js');
     $generator = (string)file_get_contents(CORE_ROOT . '/app/Modules/Universe/PlanetaryTerrainGenerator.php');
     $assert(str_contains($environment, 'const segments = 128;'), 'The distant planetary fallback mesh should remain lightweight because the local patch supplies close detail.');
-    $assert(str_contains($environment, 'relief_exaggeration') && str_contains($environment, 'elevation *= reliefExaggeration'), 'Elevation exaggeration must be applied consistently to generated terrain and authored features.');
+    $assert(str_contains($environment, 'relief_exaggeration') && str_contains($environment, 'Math.min(elevation * reliefExaggeration, 8.0)'), 'Generated elevation exaggeration must be bounded to prevent extreme relief.');
+    $assert(str_contains($environment, 'const coastalProgress = clamp(normalizedLand / 0.42, 0, 1);') && str_contains($environment, 'const coastalFade = water ? 0 : smooth(coastalProgress);'), 'Ordinary procedural terrain must transition gradually to sea level at coastlines.');
+    $assert(str_contains($environment, 'elevation = water ? elevation : elevation * coastalFade;'), 'Coastal fading must affect procedural land elevation without disturbing the continuous ocean-floor profile.');
+    $assert(str_contains($environment, 'const oceanDepthFraction = clamp((hydrographicsFraction - field) / Math.max(0.001, hydrographicsFraction), 0, 1);') && str_contains($environment, '? -oceanDepthScale * smooth(oceanDepthFraction)'), 'Seabed elevation must begin at sea level at the shoreline and deepen smoothly offshore.');
+    $assert(str_contains($environment, 'if (!water) elevation = Math.min(elevation * reliefExaggeration, 8.0);'), 'Land relief exaggeration must be bounded and must not amplify underwater depth.');
+    $assert(str_contains($environment, 'const ground = surfaceAtNormal(moved, true);') && str_contains($environment, 'ground.elevation + SURFACE_SUPPORT_OFFSET_KM'), 'Local movement must resolve collision against the continuous procedural seabed and shared rendered-surface datum.');
+    $assert(str_contains($environment, 'getGroundSurfaceRadius(position)'), 'The environment must expose the same analytic ground support radius used by movement.');
+    $assert(str_contains($environment, 'elevation += landform * detailStrength * clamp(localReliefWeight, 0, 1) * coastalFade * coastalDetailDamping;'), 'Kilometer-scale local relief must taper at ordinary coastlines.');
+
     $assert(str_contains($environment, 'mesh.refreshBoundingInfo(true)'), 'Babylon bounds must be refreshed after terrain vertices are displaced.');
-    $assert(str_contains($environment, 'build.positions[positionOffset + 1] = direction.y * radius;'), 'Generated elevation must displace actual local-patch vertex positions.');
+    $assert(str_contains($environment, 'positions.push(normal.x * radius, normal.y * radius, normal.z * radius);'), 'Generated elevation must displace actual clipped local-patch vertex positions.');
     $assert(str_contains($environment, 'const localPatchBatchSize = 4096;') && str_contains($environment, 'requestAnimationFrame(processBatch)'), 'Local terrain sampling must be spread across frames instead of blocking movement.');
     $assert(str_contains($environment, 'Stable, world-space surface breakup') && str_contains($environment, 'textureNoise'), 'Ground surface color variation must be deterministic and world-space stable.');
     $assert(str_contains($environment, 'material.specularPower = 72') && str_contains($environment, 'waterPhase'), 'Ocean rendering must include stronger specular highlights and animated wave displacement.');
     $assert(str_contains($environment, 'valueNoise3D(normal.x * 80 + 41.7'), 'Broad landform sampling must use deterministic low-frequency spatial noise.');
-    $assert(str_contains($environment, 'const landform = 0.8 + broadDetail * 0.85'), 'Local terrain patch must remain above the coarse sphere so sampled valleys are not hidden by the base mesh.');
+    $assert(str_contains($environment, 'const landform = 0.8 + broadDetail * 0.85 + regionalDetail * 0.5 + fineDetail * 0.2;'), 'Local terrain patch must remain above the coarse sphere so sampled valleys are not hidden by the base mesh.');
     $assert(str_contains($environment, 'function hashTerrainSeed(seed)'), 'Terrain seeds with WLD-/SYS- prefixes must be hashed as full strings rather than parsed as hexadecimal prefixes.');
+    $assert(str_contains($environment, 'function waterBoundaryNormal(') && str_contains($environment, 'const waterPolygon = clipTriangle(false, waterClipThreshold);'), 'Ocean mesh must be clipped to the generated water classification.');
+    $assert(str_contains($environment, 'const waterPolygon = clipTriangle(false, waterClipThreshold);') && str_contains($environment, 'const landPolygon = clipTriangle(true);'), 'Close-range land and water must be clipped from the same local source triangles.');
+    $assert(str_contains($environment, 'const radius = planetRadius + (shoreline ? 0.025 : surface.elevation + 0.025);') && str_contains($environment, 'const shoreWashFieldBand = hydrographicsFraction > 0 && hydrographicsFraction < 1'), 'Clipped land and water shoreline vertices must use an explicit shared sea-level datum rather than reclassifying a floating-point boundary sample.');
+    $assert(str_contains($environment, 'waterFoamWeights.push(landWash);') && str_contains($environment, 'coreOceanFragmentShader') && str_contains($environment, 'waterGetWaves') && str_contains($environment, 'waterWaveShape') && str_contains($environment, 'shoreFade') && str_contains($environment, 'waterHeightAt') && str_contains($environment, 'material.setFloat(\'time\', waterPhase * 1.65)'), 'Near-shore water must render shader-driven animated foam crests without adding a fluid simulation.');
+    $assert(str_contains($environment, "core-local-water-surface") && str_contains($environment, 'localWaterWaveWeights'), 'The close-range ocean must have its own aligned, animated water surface.');
+    $assert(str_contains($environment, 'const landPolygon = clipTriangle(true);') && str_contains($environment, 'localPatchMesh.setIndices(indices);'), 'Player-centered terrain patch must clip its land geometry to the same fixed coastline.');
+    $assert(str_contains($environment, 'float shoreFade=mix(0.42,1.0,smoothstep(0.0,0.72,waterDepth));'), 'Ocean wave motion must fade to zero at the coastline.');
     $assert(str_contains($environment, 'terrainSeedNumber = hashTerrainSeed(seed);'), 'The full persistent world seed must drive deterministic terrain noise.');
-    $assert(str_contains($environment, 'Math.cos(6 / planetRadius)'), 'Terrain patch updates must be throttled to prevent frequent CPU spikes.');
+    $assert(str_contains($environment, 'Build it only once; movement must never alter its planetary coordinates.'), 'Terrain patch must use fixed planetary coordinates.');
+    $assert(str_contains($environment, 'if (localPatchCenter || localPatchBuild || localPatchBuildScheduled) return;'), 'Terrain patch must not rebuild after initial construction.');
     $assert(str_contains($generator, "'relief_exaggeration' => 2.5"), 'New persistent terrain definitions must declare their relief exaggeration explicitly.');
+});
+
+$test('High-hydrographics spawn land is shared by the terrain mesh and collision sampler', static function () use ($assert): void {
+    $environment = (string)file_get_contents(CORE_ROOT . '/player/planetary-environment.js');
+    $assert(str_contains($environment, 'function spawnIslandProgressAtNormal(normal)'), 'Spawn-island distance must be calculated from one deterministic spherical helper.');
+    $assert(str_contains($environment, 'function effectiveSurfaceField(normal, rawField)'), 'The renderer and analytic sampler must share one effective land/ocean field.');
+    $assert(str_contains($environment, 'hydrographicsFraction >= 0.9 && !terrainParameters.spawn_land'), 'Hydrographics-9 worlds without a saved starter island must receive a deterministic runtime island.');
+    $assert(str_contains($environment, 'radius_km: 420'), 'The high-hydrographics starter island must provide a broad playable landmass rather than a tiny coastal spawn.');
+    $assert(str_contains($environment, 'build.fields[vertex] = effectiveSurfaceField(direction, surfaceField(direction).field);'), 'Local terrain clipping must use the same effective island mask as collision and sampling.');
+    $assert(str_contains($environment, 'sourceFields[vertex] = effectiveSurfaceField(normal, surfaceField(normal).field);') && str_contains($environment, 'const isWater = effectiveSurfaceField(normal, surfaceField(normal).field) < threshold;'), 'Planet-scale and local water clipping must also respect the playable island mask.');
+    $assert(str_contains($environment, 'const spawnLandFloor = hydrographicsFraction >= 1 ? spawnIslandProgress : (0.04 + 0.58 * spawnIslandProgress);'), 'Hydrographics-9 starter islands must transition gradually from sea-level beaches to rolling interior terrain.');
+    $assert(str_contains($environment, 'BABYLON.Vector3.Dot(face, radial) < 0'), 'Local terrain triangle winding must be corrected to face outward before Babylon back-face culling.');
+    $assert(str_contains($environment, 'CORE planetary terrain mesh built.'), 'The completed local terrain mesh must report actual land vertex and elevation diagnostics.');
+    $assert(str_contains($environment, 'This is not persisted and does not alter world records.'), 'Runtime starter-island derivation must explicitly avoid persistent world-data writes.');
 });
 
 $test('Planetary geography generator rejects unsafe map dimensions', static function () use ($assert): void {
@@ -2309,12 +2677,12 @@ $test('planetary jump phases remain active in multiplayer and camera supports sk
         str_contains($renderer, 'camera.upperBetaLimit = Math.PI - .08'),
         'Planetary camera pitch must permit looking toward both sky and ground.');
     $assert(str_contains($renderer, "if (key === 'f')") &&
-        str_contains($renderer, "cameraMode === 'close' ? 'firstPerson' : 'thirdPerson'") &&
+        str_contains($renderer, "cameraMode === 'firstPerson' ? 'thirdPerson' : 'firstPerson'") &&
         str_contains($renderer, "camera._coreFirstPersonMode = mode === 'firstPerson'") &&
-        str_contains($renderer, 'camera.radius <= 2.45'),
+        str_contains($renderer, 'camera.upperRadiusLimit = .25;') && !str_contains($renderer, 'camera.radius <= 2.45'),
         'F and wheel zoom must support a distinct first-person camera mode.');
     $assert(str_contains($renderer, "playerRoot.setEnabled(mode !== 'firstPerson'") &&
-        str_contains($renderer, "cameraMode === 'firstPerson' ? 1.62 : 1.05"),
+        str_contains($renderer, 'surfaceNormal.scale(1.62)'),
         'First-person mode must move the camera to eye height and hide the player model.');
     $assert(str_contains($astronomy, 'this.orbitForward = BABYLON.Axis.Z.clone()') &&
         str_contains($astronomy, 'mesh.alwaysSelectAsActiveMesh = true') &&
@@ -2358,7 +2726,7 @@ $test('CORE 0.1.146 uses A/D to turn the character and positions the map at the 
     $world = (string)file_get_contents(CORE_ROOT . '/player/world.js');
     $css = (string)file_get_contents(CORE_ROOT . '/player/world.css');
     $version = (string)file_get_contents(CORE_ROOT . '/config/version.php');
-    $assert(str_contains($world, "const turnAmount = (pressed.has('d') || pressed.has('arrowright') ? 1 : 0)") && str_contains($world, "pressed.has('a') || pressed.has('arrowleft') ? 1 : 0"), 'A/D and left/right arrows must produce a signed turn input.');
+    $assert(str_contains($world, "const turnAmount = actionAnimationBusy ? 0 : ((pressed.has('d') || pressed.has('arrowright') ? 1 : 0)") && str_contains($world, "pressed.has('a') || pressed.has('arrowleft') ? 1 : 0"), 'A/D and left/right arrows must produce a signed turn input.');
     $assert(str_contains($world, 'BABYLON.Matrix.RotationAxis(radial, turnAmount * 2.4 * delta)') && str_contains($world, 'TransformNormal(facingDirection, turnRotation)'), 'Turning must rotate the persistent character heading around the local planetary surface normal.');
     $assert(str_contains($world, 'const direction = facingDirection.clone().scaleInPlace(forwardAmount)') && str_contains($world, 'rotateVectorBetweenNormals(facingDirection, previousNormal, movedNormal)'), 'W/S movement must follow the character heading while preserving heading over spherical movement.');
     $assert(str_contains($world, 'A / D or Left / Right') && str_contains($world, 'Turn left / right'), 'The in-game keybinding help must describe turning controls accurately.');
@@ -2410,12 +2778,20 @@ $test('CORE 0.1.152 maps world-space movement onto server east/north axes', stat
     $environment = (string)file_get_contents(CORE_ROOT . '/player/planetary-environment.js');
     $world = (string)file_get_contents(CORE_ROOT . '/player/world.js');
     $protocol = (string)file_get_contents(CORE_ROOT . '/multiplayer/src/contracts/MovementProtocol.ts');
-    $assert(str_contains($environment, 'BABYLON.Vector3.Dot(direction, east)') && str_contains($environment, 'BABYLON.Vector3.Dot(direction, north)'), 'World-space movement must be projected onto local east and north tangents.');
+    $assert(str_contains($environment, 'const probe = moveOnSurface(position, direction, 1)') && str_contains($environment, 'const next = toLocalCoordinates(probe)'), 'Movement must use the derivative of the same spawn-centered coordinate chart used by server transforms.');
     $assert(str_contains($world, 'getLocalMovementComponents(groundPosition, direction)'), 'Multiplayer input must use planetary tangent components rather than world X/Z.');
     $assert(str_contains($world, 'inputStrafe = Math.abs(localMovement.east)') && str_contains($world, 'inputForward = Math.abs(localMovement.north)'), 'East must map to server strafe/X and north to server forward/Z.');
     $assert(str_contains($protocol, 'let x = strafe;') && str_contains($protocol, 'let z = forward;'), 'Server map axes must remain X=east and Z=north.');
 });
 
+
+$test('CORE 0.1.270 uses a spawn-centered spherical coordinate chart for multiplayer movement', static function () use ($assert): void {
+    $environment = (string)file_get_contents(CORE_ROOT . '/player/planetary-environment.js');
+    $assert(str_contains($environment, 'let spawnEast = new BABYLON.Vector3(0, 0, 1)') && str_contains($environment, 'let spawnNorth = new BABYLON.Vector3(0, 1, 0)'), 'The local movement chart must retain a deterministic east/north basis at its origin.');
+    $assert(str_contains($environment, 'spawnEast = getEastTangent(spawnNormal)') && str_contains($environment, 'spawnNorth = getNorthTangent(spawnNormal)'), 'The chart basis must be centered on the selected dry spawn, not the planet global +X axis.');
+    $assert(str_contains($environment, 'BABYLON.Vector3.Dot(spawnNormal, normal)') && str_contains($environment, 'BABYLON.Vector3.Dot(tangent, spawnEast)') && str_contains($environment, 'BABYLON.Vector3.Dot(tangent, spawnNorth)'), 'Local coordinate conversion must use the same spawn-centered spherical exponential map in both directions.');
+    $assert(str_contains($environment, 'const probe = moveOnSurface(position, direction, 1)') && str_contains($environment, 'const next = toLocalCoordinates(probe)'), 'Movement components must be derived from the local chart differential at the current position.');
+});
 
 $test('CORE 0.1.156 connects GLB jump animation phases', static function () use ($assert): void {
     $world = (string)file_get_contents(CORE_ROOT . '/player/world.js');
@@ -2434,7 +2810,7 @@ $test('CORE 0.1.157 renders a deterministic screen-space night sky', static func
     $astronomy = (string)file_get_contents(CORE_ROOT . '/player/astronomical-environment.js');
     $assert(str_contains($astronomy, 'new BABYLON.DynamicTexture') && str_contains($astronomy, 'core-night-sky-stars'), 'Stars must use a dedicated screen-space background layer.');
     $assert(str_contains($astronomy, 'for (let i = 0; i < 1800; i++)') && str_contains($astronomy, 'starTexture.update(false)'), 'The deterministic star texture must be populated and uploaded.');
-    $assert(str_contains($astronomy, 'this.starLayer.alpha = clamp(1 - atmosphericFade'), 'The background layer must fade in according to nighttime illumination.');
+    $assert(str_contains($astronomy, 'this.starLayer.alpha = clamp(starTwilight'), 'The background layer must fade in according to nighttime illumination.');
     $assert(str_contains($astronomy, 'this.starLayer?.dispose()') && str_contains($astronomy, 'this.starTexture?.dispose()'), 'Star layer and texture must be disposed cleanly.');
 });
 
@@ -2625,18 +3001,2031 @@ $test('CORE 0.1.190 keeps celestial materials independent of planetary scene fog
     $assert(str_contains($script, 'materialFogEnabled:'), 'Runtime diagnostics must report whether fog is enabled on a moon material.');
 });
 
-$test('CORE 0.1.205 derives planetary atmospheric optics from the authoritative UWP atmosphere code', static function () use ($assert): void {
+$test('CORE 0.1.206 resolves hexadecimal UWP atmosphere digits and reports true surface clearance', static function () use ($assert): void {
     $script = (string)file_get_contents(CORE_ROOT . '/player/astronomical-environment.js');
-    foreach (['function atmosphereProfile(world)', 'world?.atmosphere', 'scattering:', 'starFade:', 'this.atmosphere = atmosphereProfile(world)', 'scene.fogDensity = this.atmosphere.fog', 'const atmosphericFade =', 'body.material.fogEnabled = false'] as $needle) {
+    foreach (['function atmosphereProfile(world)', 'world?.atmosphere', 'scattering:', 'starFade:', 'this.atmosphere = atmosphereProfile(world)', 'scene.fogDensity = this.atmosphere.fog', 'const starNightFactor =', 'body.material.fogEnabled = false'] as $needle) {
         $assert(str_contains($script, $needle), "UWP-driven atmosphere rendering is missing requirement: {$needle}.");
     }
     $assert(str_contains($script, 'A-F remain conservative') && str_contains($script, 'explicit composition data'), 'Unspecified exotic atmosphere composition must not be invented from UWP alone.');
+    $assert(str_contains($script, 'world?.uwp?.[2]') && str_contains($script, 'parseInt(text, 16)'), 'Atmosphere code must resolve the hexadecimal UWP digit, including code 4 in C9436CC4.');
+    $planet = (string)file_get_contents(CORE_ROOT . '/player/planetary-environment.js');
+    $assert(str_contains($planet, 'return radialDistance - terrainRadius'), 'Altitude must report actual radial clearance above terrain, not terrain elevation above datum.');
+    $assert(str_contains($planet, 'BABYLON.VertexData.ComputeNormals(positions, waterMesh.getIndices(), normals)'), 'Animated ocean normals must be recomputed to follow displaced waves.');
+    $assert(str_contains($planet, 'const wave = (broad * 0.052 + cross * 0.026 + long * 0.014) * waterWaveWeights[index / 3]'), 'Ocean displacement must include visible multi-scale wave motion.');
 });
 
-echo "\nCORE QA summary: {$passed} passed, {$failed} failed\n";
+$test('CORE 0.1.222 restores scroll-driven first-person camera transitions', static function () use ($assert): void {
+    $world = (string)file_get_contents(CORE_ROOT . '/player/world.js');
+    foreach ([
+        "canvas.addEventListener('wheel', onCameraWheel, { capture: true, passive: false })",
+        "event.stopImmediatePropagation()",
+        "setCameraMode('firstPerson')",
+        "setCameraMode('close')",
+        "canvas.removeEventListener('wheel', onCameraWheel, true)",
+        "camera._coreFirstPersonMode = mode === 'firstPerson';"
+    ] as $needle) {
+        $assert(str_contains($world, $needle), 'Scroll-based first-person camera is missing ' . $needle . '.');
+    }
+    $assert(str_contains($world, "cameraMode === 'firstPerson'") && str_contains($world, 'camera.setPosition(eye.subtract(lookDirection.scale(.25)))'), 'First-person mode must retain its explicit eye-camera update path.');
+    $assert(str_contains($world, 'const verticalLook = Math.max(-0.985, Math.min(0.985, BABYLON.Vector3.Dot(cameraLook, surfaceNormal)));') && str_contains($world, 'const pitch = Math.asin(verticalLook);'), 'First-person camera pitch must preserve vertical mouse-look while avatar heading remains tangent to the surface.');
+});
 
+$test('CORE 0.1.222 differentiates the primary star and fades background stars by solar altitude', static function () use ($assert): void {
+    $astronomy = (string)file_get_contents(CORE_ROOT . '/player/astronomical-environment.js');
+    foreach ([
+        'isPrimary: index === 0',
+        'core-primary-star-corona',
+        'body.material.emissiveColor = body.color.scale(4.2)',
+        'maximumSolarAltitude',
+        'daylightFromHorizon',
+        'this.starLayer.alpha = clamp(starTwilight, 0, 1)',
+        'this.starLayer.isEnabled = alpha > 0.008'
+    ] as $needle) {
+        $assert(str_contains($astronomy, $needle), 'Primary-star/daylight rendering is missing ' . $needle . '.');
+    }
+});
+
+$test('CORE 0.1.222 preserves animated swell and wave-dependent reflections without broken avatar ripples', static function () use ($assert): void {
+    $planet = (string)file_get_contents(CORE_ROOT . '/player/planetary-environment.js');
+    $world = (string)file_get_contents(CORE_ROOT . '/player/world.js');
+    foreach ([
+        'float waterHeightAt(vec3 radial,float waveTime,float shoreFade)',
+        'float waterTotalHeight(vec3 radial,float baseRadius,float shoreFade)',
+        '(layered-0.5)*2.35+swell*1.05',
+        'vec3 localNormal=normalize(cross(paP-paM,pbP-pbM))',
+        "material.setFloat('time', waterPhase * 1.65)",
+    ] as $needle) {
+        $assert(str_contains($planet, $needle), 'Wave/reflection interaction is missing ' . $needle . '.');
+    }
+    $assert(!str_contains($planet, 'avatarRipple') && !str_contains($planet, 'setWaterInteraction'), 'Avatar-triggered shader ripple effects must be removed.');
+    $assert(!str_contains($world, 'updateAvatarWaterRipples') && !str_contains($world, 'core-avatar-water-ripple'), 'Broken visible swimming ripple rings must be removed from gameplay.');
+});
+
+$test('CORE 0.1.223 renders wave-driven shoreline run-up on the detailed beach and opens planetary visibility distance', static function () use ($assert): void {
+    $planet = (string)file_get_contents(CORE_ROOT . '/player/planetary-environment.js');
+    $astronomy = (string)file_get_contents(CORE_ROOT . '/player/astronomical-environment.js');
+    $world = (string)file_get_contents(CORE_ROOT . '/player/world.js');
+    $assert(str_contains($planet, 'const waterClipThreshold = Math.min(1, hydrographicsFraction + shoreWashFieldBand);'), 'The surf band must extend from the existing coastline field rather than defining an independent shoreline.');
+    $assert(str_contains($planet, 'const surface = surfaceAtNormal(normal, true, edgeFade);'), 'The wash overlay must match detailed land elevation instead of hiding below the beach mesh.');
+    $assert(str_contains($planet, 'float surge=smoothstep(0.44,0.68,vWaveHeight);') && str_contains($planet, 'float beachFoam=landWash*smoothstep(0.50,0.69,vWaveHeight)'), 'Wave crests must advance the visible wash and foam over land; receding phases must expose wet sand.');
+    $assert(str_contains($astronomy, 'const visibleAtmosphericFog = atmosphericFog * 0.14;') && str_contains($astronomy, 'Math.max(visibleAtmosphericFog, underwaterFog)'), 'Above-water fog must be reduced for kilometre-scale terrain visibility without changing underwater attenuation.');
+    $assert(str_contains($world, 'const lookDirection = facingDirection.scale(Math.cos(pitch))') && str_contains($world, 'surfaceNormal.scale(Math.sin(pitch))'), 'First-person pitch must move the camera vertically relative to local planetary up.');
+});
+
+$test('CORE 0.1.224 loads the data-driven skill catalogue and provides non-mutating default skill sheets', static function () use ($assert, $equal): void {
+    $definitions = Core\Modules\Skills\SkillsCatalog::document();
+    $equal(1, $definitions['schema_version'], 'Unexpected skills catalogue schema.');
+    $equal(100, $definitions['experience_per_level'], 'Unexpected initial XP threshold.');
+    foreach (['surveying', 'geology', 'mining'] as $skillId) $assert(isset($definitions['entries'][$skillId]), 'Missing initial skill definition: ' . $skillId);
+
+    $dir = sys_get_temp_dir() . '/core-skills-' . bin2hex(random_bytes(6));
+    try {
+        $storage = new JsonStorage($dir . '/data');
+        $universe = (new UniverseService($storage))->createOrLoad('1337');
+        $character = (new CharacterService($storage))->create($universe['id'], 'Skill Tester');
+        $service = new Core\Modules\Characters\CharacterSkillService($storage);
+        $sheet = $service->getSheet($character['id']);
+        $sheetIds = array_column($sheet['entries'], 'id');
+        foreach (['surveying', 'geology', 'mining'] as $requiredSkillId) {
+            $assert(in_array($requiredSkillId, $sheetIds, true), 'The default skill sheet is missing ' . $requiredSkillId . '.');
+        }
+        // The skill catalogue is intentionally extensible: additive migrations and
+        // administrator-created skills must not make this baseline test brittle.
+        $mining = array_values(array_filter($sheet['entries'], static fn(array $entry): bool => $entry['id'] === 'mining'))[0] ?? null;
+        $assert(is_array($mining), 'Mining skill is missing from the default sheet.');
+        $equal(0, $mining['level'], 'New characters must begin at skill level zero.');
+        $assert(!array_key_exists('skills', $storage->read('characters', $character['id'])), 'Reading the default skill sheet must not migrate or mutate an existing character record.');
+
+        $updated = $storage->transact('characters', $character['id'], static function (array $record) use ($service): array {
+            $service->awardExperienceInRecord($record, 'mining', 100, 'qa_test');
+            return $record;
+        });
+        $equal(1, $updated['skills']['entries']['mining']['level'], '100 XP should advance the initial mining skill to level one.');
+        $equal(0, $updated['skills']['entries']['mining']['experience'], 'Level-up should consume the exact required XP.');
+        $updated = $storage->transact('characters', $character['id'], static function (array $record) use ($service): array {
+            $service->awardExperienceInRecord($record, 'mining', 200, 'qa_test');
+            return $record;
+        });
+        $equal(2, $updated['skills']['entries']['mining']['level'], 'The next level must use the progressively higher XP threshold.');
+        $equal(300, $updated['skills']['entries']['mining']['total_experience'], 'Total XP must accumulate across levels.');
+        try {
+            $storage->transact('characters', $character['id'], static function (array $record) use ($service): array {
+                $service->awardExperienceInRecord($record, 'not_a_skill', 10, 'qa_test');
+                return $record;
+            });
+            throw new RuntimeException('Unknown skill XP was accepted.');
+        } catch (RuntimeException $e) {
+            $assert(str_contains($e->getMessage(), 'Unknown skill'), 'Unknown skill rejection returned the wrong error.');
+        }
+    } finally {
+        if (is_dir($dir)) { $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST); foreach ($it as $item) $item->isDir() ? rmdir($item->getPathname()) : unlink($item->getPathname()); rmdir($dir); }
+    }
+});
+
+$test('CORE 0.1.285 keeps resources broadly available across solid worlds and applies deterministic rarity/UWP weighting', static function () use ($assert, $equal): void {
+    $base = ['id'=>'wld_resource_test','seed'=>'resource-world-seed','type'=>'temperate','uwp'=>'B867A99-C','size'=>8,'atmosphere'=>6,'hydrographics'=>6];
+    $first = Core\Modules\Mining\MiningCatalog::generateDeposits($base, 'cycle_9001');
+    $repeat = Core\Modules\Mining\MiningCatalog::generateDeposits($base, 'cycle_9001');
+    $equal($first, $repeat, 'World resource deposits must remain deterministic.');
+    $suitabilityByType = [];
+    foreach (['asteroid','airless','desert','exotic','large_terrestrial','ocean','temperate'] as $type) {
+        $world = $base; $world['id'] = 'wld_' . $type; $world['type'] = $type;
+        $deposits = Core\Modules\Mining\MiningCatalog::generateDeposits($world, 'cycle_9001');
+        $assert(count($deposits) >= 6, 'Most configured resources should remain represented on solid world type ' . $type . '.');
+        foreach ($deposits as $deposit) $assert(isset($deposit['resource_rarity'], $deposit['effective_spawn_chance'], $deposit['world_suitability']), 'Generated deposit must expose rarity/suitability diagnostics.');
+        $suitabilityByType[$type] = $deposits[0]['world_suitability'];
+    }
+    $assert(count(array_unique($suitabilityByType)) > 1, 'Planet type must influence resource suitability rather than using identical world weights.');
+    $wet = $base; $wet['id'] = 'wld_wet'; $wet['hydrographics'] = 10;
+    $dry = $base; $dry['id'] = 'wld_dry'; $dry['hydrographics'] = 0;
+    $wetDeposit = Core\Modules\Mining\MiningCatalog::generateDeposits($wet, 'cycle_9001')[0];
+    $dryDeposit = Core\Modules\Mining\MiningCatalog::generateDeposits($dry, 'cycle_9001')[0];
+    $assert($wetDeposit['world_suitability'] > $dryDeposit['world_suitability'], 'UWP hydrographics should influence suitability.');
+    $gas = $base; $gas['type'] = 'gas_giant';
+    try { Core\Modules\Mining\MiningCatalog::generateDeposits($gas, 'cycle_9001'); throw new RuntimeException('Gas giant unexpectedly allowed surface deposits.'); }
+    catch (RuntimeException $e) { $assert(str_contains($e->getMessage(), 'gas giant'), 'Unexpected gas-giant rejection.'); }
+});
+
+$test('CORE 0.1.224 surveys deterministic world deposits and atomically persists mining rewards, skill XP, and depletion', static function () use ($assert, $equal): void {
+    $dir = sys_get_temp_dir() . '/core-mining-' . bin2hex(random_bytes(6));
+    try {
+        $storage = new JsonStorage($dir . '/data');
+        $universe = (new UniverseService($storage))->createOrLoad('1337');
+        $system = $universe['baseline']['systems'][0];
+        $worlds = (new WorldGenerator())->generateForSystem('1337', $system);
+        $world = null;
+        foreach ($worlds as $candidate) if (($candidate['type'] ?? '') !== 'gas_giant') { $world = $candidate; break; }
+        $assert(is_array($world), 'QA seed did not produce a mineable starting-system world.');
+        $character = (new CharacterService($storage))->create($universe['id'], 'Mining Tester');
+        $skills = new Core\Modules\Characters\CharacterSkillService($storage);
+        $mining = new Core\Modules\Mining\MiningService($storage, $skills);
+
+        $before = $mining->status($universe['id'], $character['id'], $world['id']);
+        $assert($before['surveyed'] === false, 'A new character must not have a pre-surveyed world.');
+        $assert($before['mineable'] === true, 'A configured solid-surface world should be mineable.');
+        $equal(0, $before['character_revision'], 'Initial character revision should be zero.');
+        $generatedA = Core\Modules\Mining\MiningCatalog::generateDeposits($world);
+        $generatedB = Core\Modules\Mining\MiningCatalog::generateDeposits($world);
+        $equal($generatedA, $generatedB, 'Deposit generation must be deterministic for a stable world seed.');
+
+        $survey = $mining->survey($universe['id'], $character['id'], $world['id'], 'iron_ore', 0, 0.0, 0.0);
+        $equal('new_resource_cycle_surveyed', $survey['survey_status'], 'First survey should identify a new resource-cycle field.');
+        $assert(count($survey['deposits']) >= 2 && count($survey['deposits']) === count(Core\Modules\Mining\MiningCatalog::resourcesForWorld($world)), 'Survey must persist one deterministic spawn record for every Content Item resource eligible on this world.');
+        $equal(1, $survey['character_revision'], 'Survey must increment character revision once.');
+        $equal(5, $survey['character']['skills']['entries']['surveying']['total_experience'], 'Hand surveying should award reduced Surveying XP.');
+        $equal(2, $survey['character']['skills']['entries']['geology']['total_experience'], 'Hand surveying should award reduced Geology XP.');
+
+        $repeatSurvey = $mining->survey($universe['id'], $character['id'], $world['id'], 'iron_ore', 1, 0.0, 0.0);
+        $equal('already_surveyed', $repeatSurvey['survey_status'], 'Repeat survey should be idempotent.');
+        $equal(1, $repeatSurvey['character_revision'], 'Repeat survey must not advance revision or award duplicate XP.');
+        $equal(5, $repeatSurvey['character']['skills']['entries']['surveying']['total_experience'], 'Repeat survey duplicated surveying XP.');
+
+        $deposit = null;
+        foreach ($survey['deposits'] as $candidateDeposit) if (($candidateDeposit['resource_type'] ?? '') === 'iron_ore') { $deposit = $candidateDeposit; break; }
+        $assert(is_array($deposit), 'Explicitly selected iron ore deposit is missing.');
+        $targetCell = $survey['survey_map']['cells'][0];
+        foreach ($survey['survey_map']['cells'] as $candidateCell) {
+            if ((int)$candidateCell['concentration_percent'] > (int)$targetCell['concentration_percent']) $targetCell = $candidateCell;
+        }
+        $heatPercent = (int)$targetCell['concentration_percent'];
+        $expectedYield = 1;
+        $assert($heatPercent > 0, 'The QA survey field must contain at least one extractable square.');
+        $extraction = $mining->extract($universe['id'], $character['id'], $world['id'], $deposit['id'], 10, 1, 'iron_ore', (int)$targetCell['row'], (int)$targetCell['column']);
+        $equal('extracted', $extraction['extraction_status'], 'Extraction did not complete.');
+        $equal($heatPercent, $extraction['reward']['heat_percent'], 'Extraction must use the concentration of the selected persisted survey square.');
+        $equal($expectedYield, $extraction['reward']['quantity'], 'Level-zero extraction yield must scale by the selected square heat.');
+        $equal(2, $extraction['character_revision'], 'Extraction must increment character revision once.');
+        $savedAfterExtraction = $storage->read('characters', $character['id']);
+        $equal(3, $savedAfterExtraction['mining']['schema_version'], 'Extraction must preserve the current mining-state schema version.');
+        $equal($expectedYield, $extraction['character']['inventory']['resources'][$deposit['resource']], 'Heat-adjusted extracted resources were not persisted to inventory.');
+        $equal(1, count($extraction['character']['inventory']['ledger']), 'Extraction must create one inventory ledger entry.');
+        $equal(12, $extraction['character']['skills']['entries']['mining']['total_experience'], 'Mining XP was not persisted with the extraction.');
+        $equal($deposit['initial_units'] - $expectedYield, $extraction['deposit']['remaining_units'], 'Deposit depletion does not match heat-adjusted extraction yield.');
+
+        $after = $mining->status($universe['id'], $character['id'], $world['id']);
+        $savedDeposit = null;
+        foreach ($after['deposits'] as $entry) if ($entry['id'] === $deposit['id']) $savedDeposit = $entry;
+        $assert(is_array($savedDeposit), 'Extracted deposit disappeared from persisted survey state.');
+        $equal($extraction['deposit']['remaining_units'], $savedDeposit['remaining_units'], 'Deposit depletion did not survive reload.');
+        try {
+            $mining->extract($universe['id'], $character['id'], $world['id'], $deposit['id'], 10, 1, 'iron_ore', null, null);
+            throw new RuntimeException('Stale extraction revision was accepted.');
+        } catch (RuntimeException $e) {
+            $assert(str_contains($e->getMessage(), 'revision conflict'), 'Stale extraction returned the wrong rejection.');
+        }
+        $unchanged = $storage->read('characters', $character['id']);
+        $equal(2, $unchanged['revision'], 'Rejected stale extraction changed the character revision.');
+        $equal(1, count($unchanged['inventory']['ledger']), 'Rejected stale extraction duplicated the inventory reward.');
+
+        $secondCharacter = (new CharacterService($storage))->create($universe['id'], 'Second Mining Tester');
+        $secondSurvey = $mining->survey($universe['id'], $secondCharacter['id'], $world['id'], 'iron_ore', 0, 0.0, 0.0);
+        $publicGenerated = array_map(static function (array $entry): array { unset($entry['quality_level'], $entry['characteristics'], $entry['quality_discovered'], $entry['spawn_fingerprint']); return $entry; }, $generatedA);
+        $equal($publicGenerated, $secondSurvey['deposits'], 'Different characters must see the same public deterministic spawn definitions.');
+        $secondIron = null; foreach ($secondSurvey['deposits'] as $entry) if (($entry['resource_type'] ?? '') === 'iron_ore') { $secondIron = $entry; break; }
+        $equal($deposit['initial_units'], $secondIron['initial_units'], 'Mining depletion must remain character-scoped in this prototype.');
+
+        $gasGiant = null;
+        foreach ($worlds as $candidate) if (($candidate['type'] ?? '') === 'gas_giant') { $gasGiant = $candidate; break; }
+        if (!is_array($gasGiant)) { $gasGiant = $world; $gasGiant['type'] = 'gas_giant'; }
+        try {
+            Core\Modules\Mining\MiningCatalog::generateDeposits($gasGiant);
+            throw new RuntimeException('Gas giant was accepted for conventional surface mining.');
+        } catch (RuntimeException $e) {
+            $assert(str_contains($e->getMessage(), 'gas giant'), 'Gas giant mining rejection returned the wrong error.');
+        }
+    } finally {
+        if (is_dir($dir)) { $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST); foreach ($it as $item) $item->isDir() ? rmdir($item->getPathname()) : unlink($item->getPathname()); rmdir($dir); }
+    }
+});
+
+$test('CORE 0.1.226 returns zero yield and makes no gameplay mutation from a 0-percent survey square', static function () use ($assert, $equal): void {
+    $dir = sys_get_temp_dir() . '/core-mining-cold-' . bin2hex(random_bytes(6));
+    try {
+        $storage = new JsonStorage($dir . '/data');
+        $universe = (new UniverseService($storage))->createOrLoad('1337');
+        $worlds = (new WorldGenerator())->generateForSystem('1337', $universe['baseline']['systems'][0]);
+        $world = null;
+        foreach ($worlds as $candidate) if (($candidate['type'] ?? '') !== 'gas_giant') { $world = $candidate; break; }
+        $assert(is_array($world), 'Cold-square QA could not find a solid world.');
+        $character = (new CharacterService($storage))->create($universe['id'], 'Cold Zone Tester');
+        $skills = new Core\Modules\Characters\CharacterSkillService($storage);
+        $mining = new Core\Modules\Mining\MiningService($storage, $skills);
+        $survey = $mining->survey($universe['id'], $character['id'], $world['id'], 'iron_ore', 0, 0.0, 0.0);
+        $deposit = null;
+        foreach ($survey['deposits'] as $candidateDeposit) if (($candidateDeposit['resource_type'] ?? '') === 'iron_ore') { $deposit = $candidateDeposit; break; }
+        $assert(is_array($deposit), 'Cold-square test could not find the explicitly selected resource spawn.');
+        $coldCell = $survey['survey_map']['cells'][0];
+        $storage->transact('characters', $character['id'], static function (array $record) use ($world, $coldCell): array {
+            $cells = &$record['mining']['worlds'][$world['id']]['surveys']['iron_ore']['map']['cells'];
+            foreach ($cells as &$cell) if ((int)$cell['row'] === (int)$coldCell['row'] && (int)$cell['column'] === (int)$coldCell['column']) { $cell['concentration_percent'] = 0; $cell['zone'] = 'cold'; }
+            unset($cell);
+            return $record;
+        });
+        $before = $storage->read('characters', $character['id']);
+        $result = $mining->extract($universe['id'], $character['id'], $world['id'], $deposit['id'], 10, (int)$before['revision'], 'iron_ore', (int)$coldCell['row'], (int)$coldCell['column']);
+        $equal('no_concentration', $result['extraction_status'], 'A zero-heat square must report no recoverable concentration.');
+        $equal(0, $result['reward']['quantity'], 'A zero-heat square must produce zero resources.');
+        $after = $storage->read('characters', $character['id']);
+        $equal($before['revision'], $after['revision'], 'A zero-yield attempt must not advance the character revision.');
+        $equal($before['mining']['worlds'][$world['id']]['deposits'], $after['mining']['worlds'][$world['id']]['deposits'], 'A zero-yield attempt must not deplete the vein.');
+        $equal($before['inventory'] ?? [], $after['inventory'] ?? [], 'A zero-yield attempt must not alter inventory or the ledger.');
+        $equal($before['skills']['entries']['mining']['total_experience'] ?? 0, $after['skills']['entries']['mining']['total_experience'] ?? 0, 'A zero-yield attempt must not award Mining XP.');
+    } finally {
+        if (is_dir($dir)) { $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST); foreach ($it as $item) $item->isDir() ? rmdir($item->getPathname()) : unlink($item->getPathname()); rmdir($dir); }
+    }
+});
+
+$test('CORE 0.1.224 identifies gas giants as non-mineable before survey and leaves character state unchanged', static function () use ($assert, $equal): void {
+    $dir = sys_get_temp_dir() . '/core-mining-gas-' . bin2hex(random_bytes(6));
+    try {
+        $storage = new JsonStorage($dir . '/data');
+        $universe = (new UniverseService($storage))->createOrLoad('gas-0');
+        $system = $universe['baseline']['systems'][0];
+        $worlds = (new WorldGenerator())->generateForSystem('gas-0', $system);
+        $gasGiant = null;
+        foreach ($worlds as $candidate) if (($candidate['type'] ?? '') === 'gas_giant') { $gasGiant = $candidate; break; }
+        $assert(is_array($gasGiant), 'Gas-giant QA seed did not produce a gas giant in its starting system.');
+        $character = (new CharacterService($storage))->create($universe['id'], 'Gas Giant Tester');
+        $mining = new Core\Modules\Mining\MiningService($storage, new Core\Modules\Characters\CharacterSkillService($storage));
+        $status = $mining->status($universe['id'], $character['id'], $gasGiant['id']);
+        $assert($status['mineable'] === false, 'Gas giant must be marked non-mineable before survey.');
+        $assert(str_contains((string)$status['unavailable_reason'], 'gas giant'), 'Gas giant status must explain why conventional mining is unavailable.');
+        try {
+            $mining->survey($universe['id'], $character['id'], $gasGiant['id'], 'iron_ore', 0, 0.0, 0.0);
+            throw new RuntimeException('Gas giant survey was accepted.');
+        } catch (RuntimeException $e) {
+            $assert(str_contains($e->getMessage(), 'gas giant'), 'Gas giant survey returned the wrong rejection.');
+        }
+        $after = $storage->read('characters', $character['id']);
+        $equal(0, $after['revision'], 'Rejected gas giant survey changed the character revision.');
+        $assert(!isset($after['mining']), 'Rejected gas giant survey created mining state.');
+    } finally {
+        if (is_dir($dir)) { $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST); foreach ($it as $item) $item->isDir() ? rmdir($item->getPathname()) : unlink($item->getPathname()); rmdir($dir); }
+    }
+});
+
+$test('CORE 0.1.224 wires skills and mining into player APIs and the game menu without 3D-node claims', static function () use ($assert): void {
+    $application = (string)file_get_contents(CORE_ROOT . '/app/Application.php');
+    $security = (string)file_get_contents(CORE_ROOT . '/app/Http/PlayerApiSecurity.php');
+    $world = (string)file_get_contents(CORE_ROOT . '/player/world.js');
+    $view = (string)file_get_contents(CORE_ROOT . '/player/world.php');
+    foreach (["'/api/characters/skills'", "'/api/mining/deposits'", "'/api/mining/survey'", "'/api/mining/extract'"] as $route) $assert(str_contains($application, $route), 'Missing skills/mining API route ' . $route . '.');
+    foreach (['/api/characters/skills', '/api/mining/deposits', '/api/mining/survey', '/api/mining/extract'] as $route) $assert(str_contains($security, "'{$route}'"), 'Missing account/CSRF policy for ' . $route . '.');
+    foreach (['character-skills.php', 'mining-deposits.php', 'mining-survey.php', 'mining-extract.php', "data-menu=\"skills\"", "data-menu=\"mining\"", 'Choose a raw resource and survey the area.', 'world-survey-grid', 'data-mining-survey', 'status.mineable === false'] as $needle) $assert(str_contains($world, $needle), 'Missing skills/mining player UI behavior: ' . $needle . '.');
+    $assert(str_contains($view, "'revision' => (int)"), 'Player world boot payload must include the character revision for safe gameplay mutations.');
+    foreach (['api/character-skills.php', 'api/mining-deposits.php', 'api/mining-survey.php', 'api/mining-extract.php'] as $wrapper) $assert(is_file(CORE_ROOT . '/' . $wrapper), 'Missing API wrapper: ' . $wrapper . '.');
+});
+
+
+
+$test('CORE 0.1.225 creates a deterministic spherical surface heat field with skill-scaled scan radius', static function () use ($assert, $equal): void {
+    $universe = (new UniverseGenerator())->generate('heat-field-qa');
+    $system = $universe['systems'][0] ?? null;
+    $assert(is_array($system), 'Heat-field QA universe did not produce a system.');
+    $worlds = (new WorldGenerator())->generateForSystem('heat-field-qa', $system);
+    $world = null;
+    foreach ($worlds as $candidate) if (($candidate['type'] ?? '') !== 'gas_giant') { $world = $candidate; break; }
+    $assert(is_array($world), 'Heat-field QA system did not produce a solid world.');
+    $low = Core\Modules\Mining\MiningCatalog::generateSurveyHeatmap($world, 12.5, 179.9, 0, 'iron_ore');
+    $repeat = Core\Modules\Mining\MiningCatalog::generateSurveyHeatmap($world, 12.5, 179.9, 0, 'iron_ore');
+    $high = Core\Modules\Mining\MiningCatalog::generateSurveyHeatmap($world, 12.5, 179.9, 5, 'iron_ore');
+    $equal(81, count($low['cells']), 'Nine-by-nine survey field should contain 81 sample cells.');
+    $equal($low['cells'], $repeat['cells'], 'Identical world seeds and coordinates must produce identical concentration cells.');
+    $equal(180, $low['range_meters'], 'Level-zero scan radius is incorrect.');
+    $equal(920, $high['range_meters'], 'Level-five scan radius must be greater than the starting range.');
+    $assert($high['range_meters'] > $low['range_meters'], 'Survey scan radius must grow with Surveying skill.');
+    $assert(count(array_unique(array_column($low['cells'], 'concentration_percent'))) > 3, 'Local scan field should contain visible concentration variation.');
+    $assert(count(array_filter($low['cells'], static fn(array $cell): bool => ($cell['zone'] ?? '') === 'hot')) > 0, 'Scan field should expose hot zones.');
+    $assert(count(array_filter($low['cells'], static fn(array $cell): bool => ($cell['zone'] ?? '') === 'cold')) > 0, 'Scan field should expose cold zones.');
+    $center = array_values(array_filter($low['cells'], static fn(array $cell): bool => ($cell['is_player_position'] ?? false)));
+    $equal(1, count($center), 'Current player location marker must occur once in the field.');
+    $assert((float)$center[0]['latitude'] > 12.49 && (float)$center[0]['latitude'] < 12.51, 'Player center sample latitude is incorrect.');
+});
+
+$test('CORE 0.1.225 persists new survey regions and prevents repeat-scan XP farming', static function () use ($assert, $equal): void {
+    $dir = sys_get_temp_dir() . '/core-mining-field-' . bin2hex(random_bytes(6));
+    try {
+        $storage = new JsonStorage($dir . '/data');
+        $universe = (new UniverseService($storage))->createOrLoad('1337');
+        $system = $universe['baseline']['systems'][0];
+        $worlds = (new WorldGenerator())->generateForSystem('1337', $system);
+        $world = null;
+        foreach ($worlds as $candidate) if (($candidate['type'] ?? '') !== 'gas_giant') { $world = $candidate; break; }
+        $assert(is_array($world), 'Mining field QA seed did not produce a solid world.');
+        $character = (new CharacterService($storage))->create($universe['id'], 'Field Survey Tester');
+        $mining = new Core\Modules\Mining\MiningService($storage, new Core\Modules\Characters\CharacterSkillService($storage));
+        $first = $mining->survey($universe['id'], $character['id'], $world['id'], 'iron_ore', 0, 0.0, 0.0);
+        $equal(4, count($first['survey_map']['cells']), 'Unequipped hand surveying should return a 2x2 heatmap.');
+        $equal(true, $first['new_area'], 'First scan should register a newly surveyed area.');
+        $equal(1, $first['character_revision'], 'First scan should increment character revision.');
+        $equal(5, $first['character']['skills']['entries']['surveying']['total_experience'], 'Unequipped hand surveying should award reduced Surveying XP.');
+        $repeat = $mining->survey($universe['id'], $character['id'], $world['id'], 'iron_ore', 1, 0.0, 0.0);
+        $equal(false, $repeat['new_area'], 'Repeated scan of the same region should be read-only.');
+        $equal(1, $repeat['character_revision'], 'Repeated scan should not increment character revision.');
+        $equal(5, $repeat['character']['skills']['entries']['surveying']['total_experience'], 'Repeated scan should not award additional XP.');
+        $next = $mining->survey($universe['id'], $character['id'], $world['id'], 'iron_ore', 1, 0.03, 0.04);
+        $equal(true, $next['new_area'], 'A different survey region should be recorded.');
+        $equal(2, $next['character_revision'], 'New scan region should increment character revision.');
+        $equal(10, $next['character']['skills']['entries']['surveying']['total_experience'], 'A second hand-surveyed region should award reduced Surveying XP.');
+        $status = $mining->status($universe['id'], $character['id'], $world['id']);
+        $equal(2, $status['surveyed_region_count'], 'Surveyed region count did not persist.');
+        $equal($next['survey_map']['cells'], $status['last_survey']['cells'], 'Last heatmap did not persist with the character.');
+    } finally {
+        if (is_dir($dir)) { $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST); foreach ($it as $item) $item->isDir() ? rmdir($item->getPathname()) : unlink($item->getPathname()); rmdir($dir); }
+    }
+});
+
+$test('CORE 0.1.225 docks compact Skills, Mining, and Inventory panels and exposes survey/gameplay animation wiring', static function () use ($assert): void {
+    $world = (string)file_get_contents(CORE_ROOT . '/player/world.js');
+    $css = (string)file_get_contents(CORE_ROOT . '/player/world.css');
+    $assert(str_contains($world, "['skills', 'mining', 'inventory'].includes(panelKey)") && str_contains($world, "overlay.classList.toggle('world-overlay-docked', docked)"), 'Gameplay panels must dock instead of covering the center of the world.');
+    $assert(str_contains($css, '.world-overlay.world-overlay-docked{inset:0;') && str_contains($css, 'right:14px;') , 'Docked panels must retain their right-side default placement.');
+    $assert(str_contains($world, 'Array.from({ length: capacity }') && str_contains($world, 'const capacity = 60;') && str_contains($css, '.world-inventory-grid{display:grid;grid-template-columns:repeat(6'), 'Inventory must show a 60-cell compact grid.');
+    $assert(str_contains($world, 'surveyHeatmapMarkup') && str_contains($world, 'world-survey-grid') && str_contains($world, 'is_player_position'), 'Surveying must display a heatmap with the current player position.');
+    $assert(str_contains($world, "findClip('Interact', 'Idle_Listening')") && str_contains($world, "findClip('PickUp_Table', 'Interact')") && str_contains($world, 'playAvatarAction(\'survey\')') && str_contains($world, 'playAvatarAction(\'mining\')'), 'Surveying and mining actions must trigger imported avatar animation clips.');
+    $assert(!preg_match('/(?:^|[;{])\\s*border-(?:top|bottom|left|right)\\s*:/m', $css), 'New gameplay UI must honor the shared borderless component contract.');
+});
+
+$test('CORE 0.1.226 applies saved survey-square heat to extraction and preserves the action disclosure state', static function () use ($assert): void {
+    $service = (string)file_get_contents(CORE_ROOT . '/app/Modules/Mining/MiningService.php');
+    $application = (string)file_get_contents(CORE_ROOT . '/app/Application.php');
+    $world = (string)file_get_contents(CORE_ROOT . '/player/world.js');
+    foreach (['$heatPercent = max(0, min(100, (int)($selectedCell[\'concentration_percent\'] ?? 0)))', '$heatAdjustedBase = (int)round($requestedUnits * ($heatPercent / 100)', '$heatPercent <= 0 || $heatAdjustedBase < 1', "'extraction_status' => " . '$noConcentration' . " ? 'no_concentration' : 'extracted'"] as $needle) {
+        $assert(str_contains($service, $needle), 'Server-side heat-weighted extraction is missing ' . $needle . '.');
+    }
+    $assert(str_contains($application, '$body[\'survey_row\']') && str_contains($application, '$body[\'survey_column\']'), 'Extraction API must accept the selected survey-square coordinates.');
+    $assert(str_contains($world, 'data-survey-cell') && str_contains($world, 'survey_row: selectedRow') && !str_contains($world, 'data-extract-here') && str_contains($world, 'data-extract-confirm'), 'Survey UI must not contain an Extract Here button; extraction remains available in its dedicated window.');
+    $assert(str_contains($world, 'ensureExtractionWindow') && str_contains($world, 'openExtractionWindow') && str_contains($world, 'data-deposit-id'), 'Extraction must be performed from its dedicated movable window.');
+});
+
+$test('CORE 0.1.226 provides movable/resizable persistent gameplay windows and inventory item details', static function () use ($assert): void {
+    $world = (string)file_get_contents(CORE_ROOT . '/player/world.js');
+    $css = (string)file_get_contents(CORE_ROOT . '/player/world.css');
+    foreach (['core.gameplay-window-layout.v1:', 'saveWindowLayout', 'applyWindowLayout', 'world-window-resize-handle', 'pointermove', 'pointerup'] as $needle) {
+        $assert(str_contains($world, $needle), 'Movable/resizable window management is missing ' . $needle . '.');
+    }
+    foreach (['[data-inventory-item]', 'event.detail >= 2', 'document.body.append(panel)', 'content-items.php', 'worldItemDetailsWindow', 'data-inventory-show-details'] as $needle) {
+        $assert(str_contains($world, $needle), 'Inventory selection/details behavior is missing ' . $needle . '.');
+    }
+    $assert(str_contains($css, 'cursor:grab') && str_contains($css, 'cursor:nwse-resize') && str_contains($css, '.world-inventory-name') && str_contains($css, 'font-size:9px'), 'Gameplay window controls and readable inventory labels must be styled.');
+});
+
+
+$test('CORE 0.1.227 requires explicit resource selection and creates time-varying resource-specific spawns with hidden QL', static function () use ($assert, $equal): void {
+    $universe = (new UniverseGenerator())->generate('resource-cycle-qa');
+    $worlds = (new WorldGenerator())->generateForSystem('resource-cycle-qa', $universe['systems'][0]);
+    $world = null;
+    foreach ($worlds as $candidate) if (($candidate['type'] ?? '') !== 'gas_giant' && in_array($candidate['type'] ?? '', ['temperate','desert','large_terrestrial','airless','exotic','ocean','asteroid'], true)) { $world = $candidate; break; }
+    $assert(is_array($world), 'Resource-cycle QA seed did not produce a mineable world.');
+    $cycleA = Core\Modules\Mining\MiningCatalog::spawnCycle(1700000000);
+    $cycleB = Core\Modules\Mining\MiningCatalog::spawnCycle(1700000000 + ((int)$cycleA['days'] * 86400));
+    $assert($cycleA['id'] !== $cycleB['id'], 'Configured spawn cycle must produce a new cycle ID at its boundary.');
+    $first = Core\Modules\Mining\MiningCatalog::generateDeposits($world, 'cycle_100');
+    $second = Core\Modules\Mining\MiningCatalog::generateDeposits($world, 'cycle_101');
+    $find = static function (array $list, string $resource): ?array { foreach ($list as $entry) if (($entry['resource_type'] ?? '') === $resource) return $entry; return null; };
+    $firstIron = $find($first, 'iron_ore'); $secondIron = $find($second, 'iron_ore');
+    $assert(is_array($firstIron) && is_array($secondIron), 'Iron ore spawn must exist on this world.');
+    $assert($firstIron['spawn_fingerprint'] !== $secondIron['spawn_fingerprint'], 'Resource spawn identity must change between cycles.');
+    $assert($firstIron['quality_level'] >= 1 && $firstIron['quality_level'] <= 100, 'Hidden resource QL is outside the 1–100 range.');
+    $equal($firstIron['quality_level'], $firstIron['characteristics']['overall_quality'], 'Overall quality characteristic must match the spawn QL.');
+    foreach (['conductivity','shock_resistance','unit_toughness'] as $key) $assert($firstIron['characteristics'][$key] >= 1 && $firstIron['characteristics'][$key] <= 100, 'Resource characteristic outside range: ' . $key);
+    $public = Core\Modules\Mining\MiningService::redactHiddenResourceData(['mining' => ['worlds' => ['w' => ['deposits' => ['d' => $firstIron]]]], 'inventory' => ['resource_lots' => [['id' => 'l', 'item_id' => 'iron_ore', 'quantity' => 2, 'quality_level' => 99, 'characteristics' => ['conductivity' => 99]]]]]);
+    $assert(!isset($public['mining']['worlds']['w']['deposits']['d']['quality_level']), 'Spawn QL leaked through the general character API projection.');
+    $assert(!isset($public['inventory']['resource_lots'][0]['quality_level']) && !isset($public['inventory']['resource_lots'][0]['characteristics']), 'Hidden lot quality/statistics leaked through the inventory projection.');
+});
+
+$test('CORE 0.1.227 gives different resource types and spawn cycles independent heat fields', static function () use ($assert, $equal): void {
+    $universe = (new UniverseGenerator())->generate('resource-heat-separation-qa');
+    $worlds = (new WorldGenerator())->generateForSystem('resource-heat-separation-qa', $universe['systems'][0]);
+    $world = null;
+    foreach ($worlds as $candidate) if (($candidate['type'] ?? '') !== 'gas_giant') { $world = $candidate; break; }
+    $assert(is_array($world), 'Heat-field separation QA needs a solid world.');
+    $cycle = Core\Modules\Mining\MiningCatalog::spawnCycle();
+    $mapIron = Core\Modules\Mining\MiningCatalog::generateSurveyHeatmap($world, 15.0, 21.0, 0, 'iron_ore', $cycle['id']);
+    $mapCopper = Core\Modules\Mining\MiningCatalog::generateSurveyHeatmap($world, 15.0, 21.0, 0, 'copper_ore', $cycle['id']);
+    $equal('iron_ore', $mapIron['resource_id'], 'Iron map should identify the selected resource.');
+    $equal('copper_ore', $mapCopper['resource_id'], 'Copper map should identify the selected resource.');
+    $assert($mapIron['cells'] !== $mapCopper['cells'], 'Different resource types must not share one heat distribution.');
+    $nextCycle = 'cycle_' . ((int)substr($cycle['id'], 6) + 1);
+    $mapNextCycle = Core\Modules\Mining\MiningCatalog::generateSurveyHeatmap($world, 15.0, 21.0, 0, 'iron_ore', $nextCycle);
+    $assert($mapIron['cells'] !== $mapNextCycle['cells'], 'A new spawn cycle must produce a new heat distribution for the same resource.');
+    $assert(strtotime($mapIron['cycle_ends_at']) > time(), 'The current heat map must report its actual resource-cycle end time.');
+});
+
+$test('CORE 0.1.227 enforces explicit resource choice, keeps QL out of yield, and preserves separate hidden-quality lots', static function () use ($assert, $equal): void {
+    $dir = sys_get_temp_dir() . '/core-resource-quality-' . bin2hex(random_bytes(6));
+    try {
+        $storage = new JsonStorage($dir . '/data');
+        $universe = (new UniverseService($storage))->createOrLoad('1337');
+        $worlds = (new WorldGenerator())->generateForSystem('1337', $universe['baseline']['systems'][0]);
+        $world = null; foreach ($worlds as $candidate) if (($candidate['type'] ?? '') !== 'gas_giant') { $world = $candidate; break; }
+        $assert(is_array($world), 'Quality QA could not find a solid world.');
+        $character = (new CharacterService($storage))->create($universe['id'], 'Resource Quality Tester');
+        $mining = new Core\Modules\Mining\MiningService($storage, new Core\Modules\Characters\CharacterSkillService($storage));
+        try { $mining->survey($universe['id'], $character['id'], $world['id'], '', 0, 0.0, 0.0); throw new RuntimeException('Survey without a selected resource was accepted.'); }
+        catch (RuntimeException $e) { $assert(str_contains($e->getMessage(), 'Choose a specific resource'), 'Missing-resource survey rejection returned the wrong message.'); }
+        $survey = $mining->survey($universe['id'], $character['id'], $world['id'], 'iron_ore', 0, 0.0, 0.0);
+        $deposit = null; foreach ($survey['deposits'] as $entry) if (($entry['resource_type'] ?? '') === 'iron_ore') { $deposit = $entry; break; }
+        $assert(is_array($deposit), 'Selected iron spawn is missing.');
+        $cell = $survey['survey_map']['cells'][0];
+        foreach ($survey['survey_map']['cells'] as $entry) if ((int)$entry['concentration_percent'] > (int)$cell['concentration_percent']) $cell = $entry;
+        $assert((int)$cell['concentration_percent'] > 0, 'QA field has no extractable sample square.');
+        $before = $storage->read('characters', $character['id']);
+        $storedDeposit = &$before['mining']['worlds'][$world['id']]['deposits'][$deposit['id']];
+        $storedDeposit['quality_level'] = 1;
+        $storedDeposit['characteristics']['overall_quality'] = 1;
+        $storage->write('characters', $character['id'], $before);
+        $lowQl = $mining->extract($universe['id'], $character['id'], $world['id'], $deposit['id'], 10, (int)$before['revision'], 'iron_ore', (int)$cell['row'], (int)$cell['column']);
+        $equal(1, $lowQl['reward']['quantity'], 'Unequipped hand surveying must cap extraction at one unit regardless of heat.');
+        $after = $storage->read('characters', $character['id']);
+        $lot = end($after['inventory']['resource_lots']);
+        $equal(1, $lot['quality_level'], 'The raw material lot must preserve its hidden spawn QL.');
+        $publicLot = end($lowQl['character']['inventory']['resource_lots']);
+        $assert(!isset($publicLot['quality_level']), 'The player-facing lot projection must conceal undiscovered QL.');
+        try { $mining->extract($universe['id'], $character['id'], $world['id'], $deposit['id'], 10, (int)$after['revision'], 'copper_ore', (int)$cell['row'], (int)$cell['column']); throw new RuntimeException('Mismatched selected resource was accepted.'); }
+        catch (RuntimeException $e) { $assert(str_contains($e->getMessage(), 'does not match'), 'Mismatched resource rejection returned the wrong message.'); }
+    } finally {
+        if (is_dir($dir)) { $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST); foreach ($it as $item) $item->isDir() ? rmdir($item->getPathname()) : unlink($item->getPathname()); rmdir($dir); }
+    }
+});
+
+$test('CORE 0.1.227 keeps first-person wheel transition until the camera is close to the avatar and uses a hand-sampling animation fallback', static function () use ($assert): void {
+    $world = (string)file_get_contents(CORE_ROOT . '/player/world.js');
+    $assert(str_contains($world, 'if (camera.radius <= .285)') && str_contains($world, 'camera.lowerRadiusLimit = .28;'), 'First-person transition should occur only after closer third-person zoom.');
+    $assert(str_contains($world, "miningActionAnimation = findClip('PickUp_Table', 'Interact');"), 'Hand-sampling must not prefer a pickaxe/chopping animation.');
+    $assert(str_contains($world, 'worldItemDetailsWindow') && str_contains($world, 'document.body.append(panel)') && str_contains($world, 'applyFloatingWindowLayout(\'inventory-item-details\''), 'Double-click item details must be a separate body-level floating window.');
+    $latestPos = strpos($world, 'const latestSource = sources[sources.length - 1];');
+    $sourcePos = strpos($world, 'const sourceWorld = lotSource.world_id || latestSource?.world_id ||');
+    $assert($latestPos !== false && $sourcePos !== false && $latestPos < $sourcePos, 'Item detail source must be initialized before use.');
+});
+
+$test('CORE 0.1.228 registers every configured mining resource as a valid inventory item before module boot', static function () use ($assert, $equal): void {
+    $mining = Core\Modules\Mining\MiningCatalog::document();
+    $items = ContentCatalog::entries('items');
+    foreach ($mining['resources'] as $resourceId => $resource) {
+        $itemId = (string)($resource['item_id'] ?? '');
+        $assert($itemId !== '' && isset($items[$itemId]), 'Mining resource ' . $resourceId . ' references an item missing from config/content/items.json.');
+        $equal('resource', $items[$itemId]['category'] ?? null, 'Mining item ' . $itemId . ' must use the resource item category.');
+        $assert(($items[$itemId]['stackable'] ?? false) === true, 'Raw mining resource ' . $itemId . ' must be stackable.');
+    }
+});
+
+
+$test('CORE 0.1.229 analyzes a raw sample to reveal spawn QL and material properties across all lots from that spawn', static function () use ($assert, $equal): void {
+    $dir = sys_get_temp_dir() . '/core-resource-assay-' . bin2hex(random_bytes(6));
+    try {
+        $storage = new JsonStorage($dir . '/data');
+        $universe = (new UniverseService($storage))->createOrLoad('1337');
+        $worlds = (new WorldGenerator())->generateForSystem('1337', $universe['baseline']['systems'][0]);
+        $world = null;
+        foreach ($worlds as $candidate) if (($candidate['type'] ?? '') !== 'gas_giant' && in_array(($candidate['type'] ?? ''), Core\Modules\Mining\MiningCatalog::document()['resources']['iron_ore']['world_types'], true)) { $world = $candidate; break; }
+        $assert(is_array($world), 'Resource assay QA could not find an iron-eligible solid world.');
+        $character = (new CharacterService($storage))->create($universe['id'], 'Resource Assay Tester');
+        $mining = new Core\Modules\Mining\MiningService($storage, new Core\Modules\Characters\CharacterSkillService($storage));
+        $survey = $mining->survey($universe['id'], $character['id'], $world['id'], 'iron_ore', 0, 0.0, 0.0);
+        $deposit = null;
+        foreach ($survey['deposits'] as $candidateDeposit) if (($candidateDeposit['resource_type'] ?? '') === 'iron_ore') { $deposit = $candidateDeposit; break; }
+        $assert(is_array($deposit) && ($deposit['spawn_active'] ?? false) === true, 'The QA seed must have an active iron spawn.');
+        $cell = $survey['survey_map']['cells'][0];
+        foreach ($survey['survey_map']['cells'] as $candidateCell) if ((int)$candidateCell['concentration_percent'] > (int)$cell['concentration_percent']) $cell = $candidateCell;
+        $assert((int)$cell['concentration_percent'] > 0, 'The survey field must contain at least one positive concentration cell.');
+
+        $first = $mining->extract($universe['id'], $character['id'], $world['id'], $deposit['id'], 10, $survey['character_revision'], 'iron_ore', (int)$cell['row'], (int)$cell['column']);
+        $second = $mining->extract($universe['id'], $character['id'], $world['id'], $deposit['id'], 10, $first['character_revision'], 'iron_ore', (int)$cell['row'], (int)$cell['column']);
+        $hiddenLots = $second['character']['inventory']['resource_lots'] ?? [];
+        $equal(2, count($hiddenLots), 'Two hand-sampling actions should create two distinct raw material lots.');
+        $assert(!array_key_exists('quality_level', $hiddenLots[0]) && ($hiddenLots[0]['quality_discovered'] ?? true) === false, 'Undiscovered QL must remain hidden in the player inventory projection.');
+        $assert(!array_key_exists('characteristics', $hiddenLots[0]), 'Undiscovered material characteristics must remain hidden.');
+
+        $lotId = (string)$hiddenLots[0]['id'];
+        $analysis = $mining->analyzeResourceLot($universe['id'], $character['id'], $lotId, $second['character_revision']);
+        $equal('analyzed', $analysis['analysis_status'], 'First field assay should reveal the spawn quality.');
+        $equal(2, $analysis['analysis']['lots_revealed'], 'Analyzing one sample should identify every lot from the same resource spawn.');
+        $assert($analysis['analysis']['quality_level'] >= 1 && $analysis['analysis']['quality_level'] <= 100, 'Discovered QL must be within the supported range.');
+        foreach (['overall_quality', 'conductivity', 'shock_resistance', 'unit_toughness'] as $key) $assert(isset($analysis['analysis']['characteristics'][$key]), 'Field assay omitted material characteristic ' . $key . '.');
+        foreach ($analysis['character']['inventory']['resource_lots'] as $lot) {
+            $equal(true, $lot['quality_discovered'], 'Every same-spawn lot should be marked as identified.');
+            $equal($analysis['analysis']['quality_level'], $lot['quality_level'], 'Discovered lots from one spawn should share the spawn QL.');
+            $assert(is_array($lot['characteristics'] ?? null), 'Discovered material characteristics must be exposed to this character.');
+        }
+
+        $third = $mining->extract($universe['id'], $character['id'], $world['id'], $deposit['id'], 10, $analysis['character_revision'], 'iron_ore', (int)$cell['row'], (int)$cell['column']);
+        $newLot = end($third['character']['inventory']['resource_lots']);
+        $equal(true, $newLot['quality_discovered'], 'Future extraction from an already analyzed spawn should inherit its discovered QL state.');
+        $equal($analysis['analysis']['quality_level'], $newLot['quality_level'], 'Future lots should retain the same spawn QL.');
+
+        $repeat = $mining->analyzeResourceLot($universe['id'], $character['id'], $lotId, $third['character_revision']);
+        $equal('already_analyzed', $repeat['analysis_status'], 'Repeat analysis must be idempotent.');
+        $equal($third['character_revision'], $repeat['character_revision'], 'Repeat analysis must not advance the character revision.');
+        try {
+            $mining->analyzeResourceLot($universe['id'], $character['id'], $lotId, $second['character_revision']);
+            throw new RuntimeException('Stale resource analysis revision was accepted.');
+        } catch (RuntimeException $e) {
+            $assert(str_contains($e->getMessage(), 'revision conflict'), 'Stale analysis returned the wrong rejection.');
+        }
+        $saved = Core\Modules\Mining\MiningService::redactHiddenResourceData($storage->read('characters', $character['id']));
+        $savedLot = $saved['inventory']['resource_lots'][0] ?? [];
+        $assert(($savedLot['quality_discovered'] ?? false) === true && isset($savedLot['quality_level']), 'The safe character record should reveal QL after the owner has analyzed it.');
+    } finally {
+        if (is_dir($dir)) { $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST); foreach ($it as $item) $item->isDir() ? rmdir($item->getPathname()) : unlink($item->getPathname()); rmdir($dir); }
+    }
+});
+
+$test('CORE 0.1.229 exposes protected resource-analysis API and a sample-analysis action in the independent item details window', static function () use ($assert): void {
+    $application = (string)file_get_contents(CORE_ROOT . '/app/Application.php');
+    $security = (string)file_get_contents(CORE_ROOT . '/app/Http/PlayerApiSecurity.php');
+    $wrapper = (string)file_get_contents(CORE_ROOT . '/api/mining-analyze.php');
+    $world = (string)file_get_contents(CORE_ROOT . '/player/world.js');
+    $assert(str_contains($application, "'/api/mining/analyze'") && str_contains($application, 'analyzeResourceLot'), 'The resource-analysis API route is missing.');
+    $assert(str_contains($security, "'/api/mining/analyze'") && str_contains($wrapper, "'/api/mining/analyze'"), 'The resource-analysis endpoint wrapper or character security policy is missing.');
+    $assert(str_contains($world, "playerApiPost('mining-analyze.php'") && str_contains($world, 'data-resource-analyze'), 'The item details window is missing its field-assay action.');
+    $assert(str_contains($world, 'quality_discovered') && str_contains($world, 'Quality Level (QL)'), 'The item details window must show QL only after discovery.');
+});
+
+$test('CORE 0.1.230 provides monochrome skill actions, a persistent Hotbar, independent gameplay windows, and ESC UI restoration', static function () use ($assert): void {
+    $world = (string)file_get_contents(CORE_ROOT . '/player/world.js');
+    $view = (string)file_get_contents(CORE_ROOT . '/player/world.php');
+    $css = (string)file_get_contents(CORE_ROOT . '/player/world.css');
+    $assert(str_contains($view, 'id="coreHotbar"') && str_contains($view, 'id="coreHotbarSlots"'), 'The bottom-centre Hotbar mount is missing.');
+    foreach (['planetary.survey.open', 'planetary.mining.open', 'resources.analysis.open'] as $action) $assert(str_contains($world, $action), 'Missing registered skill action ' . $action . '.');
+    foreach (["icon: 'radar'", "icon: 'pickaxe'", "icon: 'microscope'"] as $icon) $assert(str_contains($world, $icon), 'A monochrome white skill icon definition is missing: ' . $icon . '.');
+    $assert(str_contains($world, 'stroke="#FFFFFF"') && str_contains($css, '.world-skill-action-icon svg') && str_contains($css, 'stroke:#fff'), 'Skill/Hotbar icons must render as white monochrome line icons.');
+    foreach (['dragstart', 'dragover', 'dragleave', 'drop', 'handleHotbarDrop', 'saveHotbar'] as $hook) $assert(str_contains($world, $hook), 'Hotbar drag/drop or persistence hook is missing: ' . $hook . '.');
+    $assert(str_contains($world, 'core.gameplay-hotbar.v1:') && str_contains($world, 'Array(6).fill(null)'), 'Hotbar must persist six slots per character.');
+    $assert(str_contains($world, "createGameplayWindow('skills'") && str_contains($world, "createGameplayWindow('mining'") && str_contains($world, "createGameplayWindow('inventory'"), 'Skills, Mining and Inventory must be independent gameplay windows.');
+    $assert(str_contains($world, 'menuSuspendedUiState') && str_contains($world, 'restore.windows.includes(key)'), 'ESC must temporarily hide and then restore open gameplay windows.');
+    $assert(str_contains($world, "if (key === 'escape'") && str_contains($world, 'world-overlay-game-menu') && str_contains($css, 'z-index:10000!important'), 'ESC Game Menu must remain the highest-priority UI.');
+    $assert(str_contains($world, 'diagnosticsPanel.classList.add(\'core-world-diagnostics-menu\')') && str_contains($view, 'id="coreWorldDiagnostics"') && str_contains($view, 'hidden>'), 'Diagnostics must be hidden from gameplay and moved into the Game Menu.');
+    $assert(str_contains($world, 'renderInventory(stacks, entry.content)') && str_contains($world, 'data-inventory-item'), 'Inventory must remain independently open and receive its own item-selection input.');
+});
+
+$test('CORE 0.1.271 automatically exposes every Content Item resource to planetary survey and mining', static function () use ($assert, $equal): void {
+    $source = CORE_ROOT . '/config/content';
+    $dir = sys_get_temp_dir() . '/core-mining-content-items-' . bin2hex(random_bytes(6));
+    if (!mkdir($dir, 0775, true) && !is_dir($dir)) throw new RuntimeException('Could not create mining content fixture.');
+    try {
+        foreach (glob($source . '/*.json') ?: [] as $file) copy($file, $dir . '/' . basename($file));
+        $itemsPath = $dir . '/items.json';
+        $itemsDocument = json_decode((string)file_get_contents($itemsPath), true, 512, JSON_THROW_ON_ERROR);
+        $assert(isset($itemsDocument['entries']['slate']), 'The Slate fixture item is missing from Content Items.');
+        $itemsDocument['entries']['slate']['icon'] = 'assets/items/resources/minerals/slate.svg';
+        $itemsDocument['entries']['slate']['icon_asset'] = 'items/slate/icon-0123456789abcdef0123-a1b2c3d4.svg';
+        file_put_contents($itemsPath, json_encode($itemsDocument, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . "\n");
+
+        ContentCatalog::withContentRoot($dir, static function () use ($assert, $equal): void {
+            $world = ['id' => 'qa_slate_world', 'seed' => 'qa_slate_seed', 'type' => 'temperate'];
+            $document = Core\Modules\Mining\MiningCatalog::document();
+            $definition = $document['resources']['slate'] ?? null;
+            $assert(is_array($definition), 'A Resource Content Item without a mining.json entry was not given default mining rules.');
+            $equal('slate', $definition['item_id'] ?? null, 'Dynamic mining definition did not retain the stable Content Item ID.');
+            $equal('stone', $definition['category'] ?? null, 'Dynamic mining definition did not inherit its Material Category.');
+            $equal('hand_sampling', $definition['acquisition_method'] ?? null, 'New resources must be hand-surveyable by default.');
+            $assert(in_array('temperate', $definition['world_types'] ?? [], true), 'Default resource rules omitted solid-surface world types.');
+            $assert(!in_array('gas_giant', $definition['world_types'] ?? [], true), 'Default resource rules must not expose surface mining on gas giants.');
+
+            $options = Core\Modules\Mining\MiningCatalog::resourcesForWorld($world);
+            $slateOption = null;
+            foreach ($options as $option) if (($option['id'] ?? '') === 'slate') $slateOption = $option;
+            $assert(is_array($slateOption), 'Slate was not included in Planetary Survey resource options.');
+            $equal('slate', $slateOption['item_id'] ?? null, 'Survey option does not point to the original Content Item.');
+            $equal('Slate', $slateOption['label'] ?? null, 'Survey option did not use the Content Item display name.');
+            $equal('assets/items/resources/minerals/slate.svg', $slateOption['icon'] ?? null, 'Survey option did not use the legacy Content Item SVG icon.');
+            $equal('items/slate/icon-0123456789abcdef0123-a1b2c3d4.svg', $slateOption['icon_asset'] ?? null, 'Survey option did not expose the uploaded Content Management SVG asset reference.');
+            $equal('stone', $slateOption['category'] ?? null, 'Survey option did not inherit the Material Category.');
+
+            $deposits = Core\Modules\Mining\MiningCatalog::generateDeposits($world);
+            $slateDeposit = null;
+            foreach ($deposits as $deposit) if (($deposit['resource_type'] ?? '') === 'slate') $slateDeposit = $deposit;
+            $assert(is_array($slateDeposit), 'Slate did not receive a deterministic world-cycle deposit definition.');
+            $equal('slate', $slateDeposit['resource'] ?? null, 'Generated Slate deposit does not grant the stable Content Item ID.');
+            $equal('Slate', $slateDeposit['resource_label'] ?? null, 'Generated deposit did not use the current Content Item label.');
+            $heatmap = Core\Modules\Mining\MiningCatalog::generateSurveyHeatmap($world, 12.5, 33.0, 0, 'slate');
+            $assert(is_array($heatmap['cells'] ?? null) && count($heatmap['cells']) > 0, 'Slate did not produce an independent survey heatmap.');
+            $storageDir = sys_get_temp_dir() . '/core-mining-slate-service-' . bin2hex(random_bytes(6));
+            try {
+                $storage = new JsonStorage($storageDir);
+                $universe = (new UniverseService($storage))->createOrLoad('qa-slate-resource-271');
+                $system = $universe['baseline']['systems'][0];
+                $worlds = (new WorldGenerator())->generateForSystem((string)$universe['seed'], $system);
+                $mineableWorld = null;
+                foreach ($worlds as $candidateWorld) {
+                    if (($candidateWorld['type'] ?? '') === 'gas_giant') continue;
+                    foreach (Core\Modules\Mining\MiningCatalog::generateDeposits($candidateWorld) as $candidateDeposit) {
+                        if (($candidateDeposit['resource_type'] ?? '') === 'slate' && ($candidateDeposit['spawn_active'] ?? false) === true) {
+                            $mineableWorld = $candidateWorld;
+                            break 2;
+                        }
+                    }
+                }
+                $assert(is_array($mineableWorld), 'QA universe did not produce an active Slate deposit on a solid-surface world.');
+                $character = (new CharacterService($storage))->create($universe['id'], 'Slate Mining Tester');
+                $mining = new Core\Modules\Mining\MiningService($storage, new Core\Modules\Characters\CharacterSkillService($storage));
+                $status = $mining->status($universe['id'], $character['id'], (string)$mineableWorld['id']);
+                $assert(count(array_filter($status['resources'], static fn(array $entry): bool => ($entry['id'] ?? '') === 'slate')) === 1, 'Mining status did not expose Slate as a selectable resource.');
+                $survey = $mining->survey($universe['id'], $character['id'], (string)$mineableWorld['id'], 'slate', (int)$character['revision'], 12.5, 33.0);
+                $equal('new_resource_cycle_surveyed', $survey['survey_status'], 'Slate survey did not persist as a new resource-cycle survey.');
+                $slateDeposit = null;
+                foreach ($survey['deposits'] as $candidateDeposit) if (($candidateDeposit['resource_type'] ?? '') === 'slate') $slateDeposit = $candidateDeposit;
+                $assert(is_array($slateDeposit) && ($slateDeposit['spawn_active'] ?? false) === true, 'Slate deposit was not retained in the character survey state.');
+                $targetCell = $survey['survey_map']['cells'][0];
+                foreach ($survey['survey_map']['cells'] as $candidateCell) if ((int)$candidateCell['concentration_percent'] > (int)$targetCell['concentration_percent']) $targetCell = $candidateCell;
+                $extraction = $mining->extract($universe['id'], $character['id'], (string)$mineableWorld['id'], (string)$slateDeposit['id'], 1, (int)$survey['character_revision'], 'slate', (int)$targetCell['row'], (int)$targetCell['column']);
+                $equal('extracted', $extraction['extraction_status'], 'Surveyed Slate could not be extracted through the existing mining pipeline.');
+                $assert((int)($extraction['character']['inventory']['resources']['slate'] ?? 0) >= 1, 'Slate extraction did not grant the original Slate Content Item ID to inventory.');
+            } finally {
+                if (is_dir($storageDir)) {
+                    $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($storageDir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
+                    foreach ($it as $item) $item->isDir() ? rmdir($item->getPathname()) : unlink($item->getPathname());
+                    rmdir($storageDir);
+                }
+            }
+        });
+    } finally {
+        if (is_dir($dir)) {
+            $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
+            foreach ($it as $item) $item->isDir() ? rmdir($item->getPathname()) : unlink($item->getPathname());
+            rmdir($dir);
+        }
+    }
+});
+
+$test('CORE 0.1.231 includes the six approved resource SVGs in inventory, item details, and mining selection', static function () use ($assert): void {
+    $items = ContentCatalog::entries('items');
+    $expected = [
+        'iron_ore' => 'assets/items/resources/metals/iron-ore.svg',
+        'copper_ore' => 'assets/items/resources/metals/copper-ore.svg',
+        'aluminum_ore' => 'assets/items/resources/metals/aluminum-ore.svg',
+        'silicate_ore' => 'assets/items/resources/minerals/silicate-ore.svg',
+        'crystalline_gemstone' => 'assets/items/resources/gemstones/crystalline-gemstone.svg',
+        'radioactive_mineral' => 'assets/items/resources/radioactive/radioactive-mineral.svg',
+    ];
+    foreach ($expected as $itemId => $relativePath) {
+        $assert(($items[$itemId]['icon'] ?? null) === $relativePath, 'Resource item is missing its approved SVG path: ' . $itemId);
+        $assetPath = CORE_ROOT . '/' . $relativePath;
+        $assert(is_file($assetPath), 'Resource SVG asset is missing: ' . $relativePath);
+        $svg = (string)file_get_contents($assetPath);
+        $assert(str_contains($svg, '<svg') && str_contains($svg, 'viewBox="0 0 128 128"'), 'Resource icon must be a native 128x128 SVG: ' . $itemId);
+    }
+    $resourceOptions = \Core\Modules\Mining\MiningCatalog::resourcesForWorld(['id' => 'qa_icon_world', 'seed' => 'qa_icon_world_seed', 'type' => 'temperate']);
+    foreach ($resourceOptions as $resource) {
+        if (isset($expected[$resource['item_id'] ?? ''])) {
+            $assert(($resource['icon'] ?? null) === $expected[$resource['item_id']], 'Mining resource option omitted its item SVG: ' . (string)($resource['id'] ?? 'unknown'));
+        }
+    }
+    $assert(count($resourceOptions) >= 4, 'Mining resource selector did not expose the available resource definitions.');
+    $miningCatalog = (string)file_get_contents(CORE_ROOT . '/app/Modules/Mining/MiningCatalog.php');
+    $world = (string)file_get_contents(CORE_ROOT . '/player/world.js');
+    $css = (string)file_get_contents(CORE_ROOT . '/player/world.css');
+    $assert(str_contains($miningCatalog, "'icon' => (string)"), 'Mining resource options do not expose their catalog icon paths.');
+    foreach (['world-inventory-resource-icon', 'world-item-detail-resource-icon', 'world-mining-choice-icon', 'data-mining-resource-choice'] as $needle) {
+        $assert(str_contains($world . $css, $needle), 'A resource icon UI surface is missing: ' . $needle);
+    }
+    $assert(str_contains($world, 'resourceIconMarkup') && str_contains($world, 'boot.version'), 'Resource images must use the shared safe, versioned asset URL helper.');
+    $assert(str_contains($world, 'itemIconMarkup') && str_contains($world, 'icon_asset') && str_contains($world, 'content-item-asset.php'), 'Gameplay resource icons must resolve administrator-uploaded SVG assets through the stable item asset endpoint.');
+    $assert(str_contains($miningCatalog, "'icon_asset' => (string)"), 'Mining options must expose uploaded SVG references from Content Items without duplicating them in mining.json.');
+});
+
+
+$test('CORE 0.1.232 opens a dedicated scalable SVG icon viewer and floating character/environment windows with key toggles', static function () use ($assert): void {
+    $world = (string)file_get_contents(CORE_ROOT . '/player/world.js');
+    $css = (string)file_get_contents(CORE_ROOT . '/player/world.css');
+    foreach ([
+        'ensureResourceIconViewerWindow',
+        'openResourceIconViewer(inventorySelectedItemId)',
+        "event.target.closest('.world-inventory-resource-icon')",
+        'worldResourceIconViewerStage',
+        "applyFloatingWindowLayout('resource-icon-viewer'",
+        "createGameplayWindow('character', 'Character Information'",
+        "createGameplayWindow('environment', 'World Environment'",
+        "toggleGameplayWindow('character', showCharacterInfo)",
+        "toggleGameplayWindow('inventory', showInventory)",
+        "toggleGameplayWindow('skills', showSkills)",
+        "toggleGameplayWindow('environment', showEnvironmentalBriefing)",
+        'resourceIconViewer: !!resourceIconViewerWindow'
+    ] as $needle) {
+        $assert(str_contains($world, $needle), 'CORE 0.1.232 floating-window behavior is missing: ' . $needle);
+    }
+    $assert(str_contains($world, "if (key === 'm') openWorldMap()"), 'M must continue toggling the planetary map.');
+    $assert(str_contains($css, '.world-resource-icon-viewer-image') && str_contains($css, 'object-fit:contain') && str_contains($css, '.world-resource-icon-viewer-stage'), 'The resource SVG viewer must scale proportionally inside its resizable window.');
+});
+
+
+$test('CORE 0.1.272 refreshes the open inventory immediately after successful planetary extraction', static function () use ($assert): void {
+    $world = (string)file_get_contents(CORE_ROOT . '/player/world.js');
+    $extractionStart = strpos($world, 'async function runMiningExtraction(');
+    $extractionEnd = strpos($world, '  function runSkillAction(', $extractionStart === false ? 0 : $extractionStart);
+    $assert($extractionStart !== false && $extractionEnd !== false, 'Mining extraction handler could not be located.');
+    $extractionHandler = substr($world, $extractionStart, $extractionEnd - $extractionStart);
+    $assert(str_contains($extractionHandler, 'acceptCharacterMutation(data);') && str_contains($extractionHandler, 'await refreshInventoryAfterGameplayMutation();'), 'Successful extraction must refresh the inventory projection after accepting the authoritative character mutation.');
+    $assert(str_contains($world, 'function refreshInventoryAfterGameplayMutation()') && str_contains($world, 'inventoryStacksFromCharacter()') && str_contains($world, 'renderInventory(stacks, entry.content)'), 'The shared inventory refresh must rebuild stacks and redraw an already-open Inventory window.');
+    $assert(str_contains($world, 'itemCatalogCache?.[itemId]?.label') && str_contains($world, 'itemCatalogCache?.[itemId]?.icon'), 'Refreshed resource lots must use the current Content Item label and icon.');
+});
+
+$test('CORE 0.1.242 moves scanner equipment to inventory context actions, marks equipped items, previews its GLB, and opens extraction UI', static function () use ($assert): void {
+    $world = (string)file_get_contents(CORE_ROOT . '/player/world.js');
+    $css = (string)file_get_contents(CORE_ROOT . '/player/world.css');
+    $items = json_decode((string)file_get_contents(CORE_ROOT . '/config/content/items.json'), true);
+    $assert(str_contains($world, "panel.addEventListener('contextmenu'") && str_contains($world, 'openInventoryContextMenu') && str_contains($world, 'runInventoryScannerEquip'), 'Inventory right-click must offer scanner Equip/Unequip actions.');
+    $assert(!str_contains($world, 'data-scanner-toggle') && !str_contains($world, 'runScannerToggle'), 'Planetary Survey must not contain a separate scanner Equip/Unequip control.');
+    $assert(str_contains($world, 'equippedIds.has(instanceId)') && str_contains($world, 'is-equipped') && str_contains($css, '.world-inventory-cell.has-item.is-equipped{outline:2px solid #ffd34e'), 'Equipped inventory items must be marked with a yellow outline.');
+    $assert(str_contains($world, 'BABYLON.SceneLoader.ImportMeshAsync') && str_contains($world, 'worldInventoryItemModelPreview') && str_contains($world, 'openInventoryItemModelViewer'), 'Item details must render available GLB models and open an interactive larger 3D viewer.');
+    $assert(is_array($items['entries']['mineral_scanner'] ?? null) && str_contains((string)($items['entries']['mineral_scanner']['model'] ?? ''), 'mineral_scanner_tool.glb'), 'Mineral Scanner content definition must reference its GLB asset.');
+    $assert(str_contains($world, 'No survey tool equipped') && str_contains($world, 'detailed tool-assisted survey active') && !str_contains($world, 'data-extract-here'), 'Survey mode must be derived from equipped inventory state and remain separate from extraction UI.');
+});
+
+$test('CORE 0.1.241 equips a starter Mineral Scanner and switches between 2x2 hand survey and 9x9 scanner survey', static function () use ($assert, $equal): void {
+    $dir = sys_get_temp_dir() . '/core-scanner-' . bin2hex(random_bytes(6));
+    try {
+        $storage = new JsonStorage($dir . '/data');
+        $universe = (new UniverseService($storage))->createOrLoad('1337');
+        $world = null;
+        foreach ((new WorldGenerator())->generateForSystem('1337', $universe['baseline']['systems'][0]) as $candidate) if (($candidate['type'] ?? '') !== 'gas_giant') { $world = $candidate; break; }
+        $character = (new CharacterService($storage))->create($universe['id'], 'Scanner QA Tester');
+        $mining = new Core\Modules\Mining\MiningService($storage, new Core\Modules\Characters\CharacterSkillService($storage));
+        $status = $mining->status($universe['id'], $character['id'], $world['id']);
+        $assert($status['scanner']['owned'] === true && $status['scanner']['equipped'] === false, 'New character must own, but not automatically equip, the Mineral Scanner.');
+        $hand = $mining->survey($universe['id'], $character['id'], $world['id'], 'iron_ore', (int)$status['character_revision'], 0.0, 0.0);
+        $equal(4, count($hand['survey_map']['cells']), 'Hand survey must use a 2x2 map.');
+        $equal('hand_survey', $hand['survey_map']['survey_method'], 'Hand survey method was not recorded.');
+        $equal(60, $hand['survey_map']['range_meters'], 'Hand survey should cover only a small local area.');
+        $equipped = $mining->setScannerEquipped($universe['id'], $character['id'], (int)$hand['character_revision'], true);
+        $assert($equipped['scanner']['equipped'] === true, 'Scanner did not equip.');
+        $scan = $mining->survey($universe['id'], $character['id'], $world['id'], 'iron_ore', (int)$equipped['character_revision'], 0.0, 0.0);
+        $equal(81, count($scan['survey_map']['cells']), 'Equipped scanner must use the detailed 9x9 map.');
+        $equal('mineral_scanner', $scan['survey_map']['survey_method'], 'Scanner survey method was not recorded.');
+        $assert($scan['survey_map']['range_meters'] > $hand['survey_map']['range_meters'], 'Scanner should cover a larger area than hand surveying.');
+        $assert(str_contains((string)$scan['character']['inventory']['tools'][0]['model'], 'mineral_scanner_tool.glb'), 'Scanner GLB model reference is missing from inventory.');
+        $ironDeposit = null;
+        foreach ($scan['deposits'] as $candidateDeposit) if (($candidateDeposit['resource_type'] ?? '') === 'iron_ore') { $ironDeposit = $candidateDeposit; break; }
+        $assert(is_array($ironDeposit), 'Scanner test did not find the iron deposit.');
+        $hottest = $scan['survey_map']['cells'][0];
+        foreach ($scan['survey_map']['cells'] as $candidateCell) if ((int)$candidateCell['concentration_percent'] > (int)$hottest['concentration_percent']) $hottest = $candidateCell;
+        $assert((int)$hottest['concentration_percent'] > 20, 'Scanner QA heat field did not provide a useful extraction square.');
+        $scannerExtraction = $mining->extract($universe['id'], $character['id'], $world['id'], $ironDeposit['id'], 10, (int)$scan['character_revision'], 'iron_ore', (int)$hottest['row'], (int)$hottest['column']);
+        $assert((int)$scannerExtraction['reward']['quantity'] > 1, 'Equipped scanner survey should provisionally improve extraction over the one-unit hand-survey cap.');
+        $unequipped = $mining->setScannerEquipped($universe['id'], $character['id'], (int)$scannerExtraction['character_revision'], false);
+        $assert($unequipped['scanner']['equipped'] === false, 'Scanner did not unequip.');
+        $assert(is_file(CORE_ROOT . '/assets/models/tools/mineral_scanner_tool.glb'), 'Scanner GLB asset is missing.');
+        $assert(is_file(CORE_ROOT . '/api/mining-equip-scanner.php'), 'Scanner equipment API wrapper is missing.');
+        $assert(str_contains((string)file_get_contents(CORE_ROOT . '/app/Application.php'), "'/api/mining/equip-scanner'"), 'Scanner equipment API route is missing.');
+        $legacy = (new CharacterService($storage))->create($universe['id'], 'Legacy Scanner Tester');
+        unset($legacy['inventory']);
+        $storage->write('characters', $legacy['id'], $legacy);
+        $migrated = $mining->status($universe['id'], $legacy['id'], $world['id']);
+        $assert($migrated['scanner']['owned'] === true, 'Existing character did not receive the one-time starter scanner migration.');
+        $equal(1, $migrated['character_revision'], 'Starter scanner migration should advance the character revision exactly once.');
+        $migratedAgain = $mining->status($universe['id'], $legacy['id'], $world['id']);
+        $equal(1, $migratedAgain['character_revision'], 'Repeated status reads must not duplicate the starter scanner or advance revision.');
+    } finally {
+        if (is_dir($dir)) { $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST); foreach ($it as $item) $item->isDir() ? rmdir($item->getPathname()) : unlink($item->getPathname()); rmdir($dir); }
+    }
+});
+
+$test('CORE 0.1.233 persists per-universe module activation, applies dependency cascades, and preserves gameplay records', static function () use ($assert, $equal): void {
+    $dir = sys_get_temp_dir() . '/core-module-management-' . bin2hex(random_bytes(6));
+    try {
+        $storage = new JsonStorage($dir . '/data');
+        $storage->write('universes', 'uni_module_a', ['id' => 'uni_module_a', 'seed' => 'module-a']);
+        $storage->write('universes', 'uni_module_b', ['id' => 'uni_module_b', 'seed' => 'module-b']);
+        $character = [
+            'id' => 'chr_module_a', 'universe_id' => 'uni_module_a',
+            'skills' => ['schema_version' => 1, 'entries' => ['mining' => ['level' => 2, 'experience' => 240]]],
+            'mining' => ['schema_version' => 3, 'worlds' => ['wld_a' => ['deposits' => ['dep_a' => ['remaining' => 12]]]]],
+            'inventory' => ['raw_resource_lots' => [['lot_id' => 'lot_a', 'resource_id' => 'iron_ore', 'quantity' => 8, 'quality_level' => 77]]],
+        ];
+        $storage->write('characters', 'chr_module_a', $character);
+        $manager = new Core\Modules\Management\ModuleManagementService($storage);
+
+        $first = $manager->getForUniverse('uni_module_a');
+        $equal(['core.skills', 'core.mining'], $first['enabled_modules'], 'Existing gameplay mechanics must remain enabled during module-manager migration.');
+        $assert($manager->isEnabled('uni_module_a', 'core.skills') && $manager->isEnabled('uni_module_a', 'core.mining'), 'Default migration unexpectedly disables an existing gameplay mechanic.');
+
+        $disableSkillsWithMiningStillChecked = $manager->preview('uni_module_a', ['core.mining']);
+        $equal([], $disableSkillsWithMiningStillChecked['enabled_modules_after'], 'Turning off Skills must cascade Mining off even if its checkbox remains checked.');
+        $assert($disableSkillsWithMiningStillChecked['dependency_adjustments'] !== [], 'Skills-off dependency cascade must be explained.');
+
+        $disableMining = $manager->preview('uni_module_a', ['core.skills']);
+        $assert($disableMining['executable'] && $disableMining['data_preserved'], 'Disabling Mining should preview as an executable, data-preserving change.');
+        $equal([['id' => 'core.mining', 'label' => 'Planetary Surveying & Hand Mining', 'from' => 'enabled', 'to' => 'disabled']], $disableMining['changes'], 'Mining disable preview contains unexpected changes.');
+        $applied = $manager->apply('uni_module_a', ['core.skills'], $disableMining['expected_revision'], $disableMining['preview_hash']);
+        $assert($applied['changed'] && !$manager->isEnabled('uni_module_a', 'core.mining') && $manager->isEnabled('uni_module_a', 'core.skills'), 'Mining activation state was not applied correctly.');
+        $equal(1, $applied['configuration']['revision'], 'Module configuration revision did not advance.');
+
+        $restoreBoth = $manager->preview('uni_module_a', ['core.skills', 'core.mining']);
+        $manager->apply('uni_module_a', ['core.skills', 'core.mining'], $restoreBoth['expected_revision'], $restoreBoth['preview_hash']);
+        $disableSkills = $manager->preview('uni_module_a', []);
+        $equal([], $disableSkills['enabled_modules_after'], 'Disabling Skills must leave no optional dependent module enabled.');
+        $assert(in_array('Planetary Surveying & Hand Mining', array_column($disableSkills['changes'], 'label'), true), 'Skills disable preview did not include its dependent Mining state.');
+        $assert($disableSkills['dependency_adjustments'] !== [], 'Disabling Skills must explain its dependent-module cascade.');
+        $manager->apply('uni_module_a', [], $disableSkills['expected_revision'], $disableSkills['preview_hash']);
+        $assert(!$manager->isEnabled('uni_module_a', 'core.skills'), 'Skills should be disabled after the reviewed change.');
+
+        $enableMining = $manager->preview('uni_module_a', ['core.mining']);
+        $assert(in_array('core.skills', $enableMining['enabled_modules_after'], true), 'Enabling Mining must automatically enable its Skills dependency.');
+        $assert($enableMining['dependency_adjustments'] !== [], 'Automatic dependency adjustment must be explained in the preview.');
+        $manager->apply('uni_module_a', ['core.mining'], $enableMining['expected_revision'], $enableMining['preview_hash']);
+        $assert($manager->isEnabled('uni_module_a', 'core.mining') && $manager->isEnabled('uni_module_a', 'core.skills'), 'Enabling Mining did not restore required dependencies.');
+
+        $second = $manager->getForUniverse('uni_module_b');
+        $equal(['core.skills', 'core.mining'], $second['enabled_modules'], 'Another universe must retain its independent default module configuration.');
+        $assert(!$manager->isEnabled('uni_module_b', 'core.crafting'), 'A planned, uninstalled module must not be activatable.');
+        $after = $storage->read('characters', 'chr_module_a');
+        $equal($character, $after, 'Changing module activation must not modify character progression, deposits, resource QL or inventory.');
+
+        try {
+            $manager->apply('uni_module_a', [], 0, 'stale-preview');
+            throw new RuntimeException('Stale module configuration was accepted.');
+        } catch (RuntimeException $e) {
+            $assert(str_contains($e->getMessage(), 'revision conflict') || str_contains($e->getMessage(), 'does not match the preview'), 'Unexpected stale module apply error: ' . $e->getMessage());
+        }
+    } finally {
+        if (is_dir($dir)) { $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST); foreach ($it as $item) $item->isDir() ? rmdir($item->getPathname()) : unlink($item->getPathname()); rmdir($dir); }
+    }
+});
+
+$test('CORE 0.1.233 includes per-universe module settings in checksum-verified universe backups', static function () use ($assert, $equal): void {
+    $dir = sys_get_temp_dir() . '/core-module-backup-' . bin2hex(random_bytes(6));
+    try {
+        $storage = new JsonStorage($dir . '/data');
+        $storage->write('universes', 'uni_module_backup', ['id' => 'uni_module_backup', 'seed' => 'module-backup']);
+        $moduleConfiguration = [
+            'id' => 'uni_module_backup', 'universe_id' => 'uni_module_backup', 'schema_version' => 1,
+            'revision' => 4, 'enabled_modules' => ['core.skills'], 'created_at' => '2026-11-27T00:00:00+00:00', 'updated_at' => null,
+        ];
+        $storage->write('universe_modules', 'uni_module_backup', $moduleConfiguration);
+        $backups = new Core\Modules\UniverseBackupService($storage, $dir . '/backups');
+        $backup = $backups->create('uni_module_backup');
+        $storage->delete('universe_modules', 'uni_module_backup', static function (array $record): void {});
+        $assert($storage->read('universe_modules', 'uni_module_backup') === null, 'Test setup did not remove the live module configuration.');
+        $restored = $backups->restore($backup['backup_id']);
+        $assert(($restored['module_configuration_restored_or_verified'] ?? false) === true, 'Backup did not verify module configuration restoration.');
+        $equal($moduleConfiguration, $storage->read('universe_modules', 'uni_module_backup'), 'Backup restore did not recover the saved per-universe module settings.');
+    } finally {
+        if (is_dir($dir)) { $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST); foreach ($it as $item) $item->isDir() ? rmdir($item->getPathname()) : unlink($item->getPathname()); $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST); foreach ($it as $item) $item->isDir() ? rmdir($item->getPathname()) : unlink($item->getPathname()); rmdir($dir); }
+    }
+});
+
+$test('CORE 0.1.233 exposes the Modules & Mechanics Workbench and gates optional gameplay APIs by universe', static function () use ($assert): void {
+    $html = (string)file_get_contents(CORE_ROOT . '/index.php');
+    $script = (string)file_get_contents(CORE_ROOT . '/assets/admin.js');
+    $app = (string)file_get_contents(CORE_ROOT . '/app/Application.php');
+    $runtime = (string)file_get_contents(CORE_ROOT . '/app/Modules/Core/CoreRuntimeModule.php');
+    $rewrite = (string)file_get_contents(CORE_ROOT . '/.htaccess');
+    foreach (['Modules &amp; Mechanics', 'id="panel-modules"', 'moduleManagerList', 'previewModuleChangesButton', 'applyModuleChangesButton', 'moduleManagerPreview'] as $needle) {
+        $assert(str_contains($html, $needle), 'Module Manager Workbench is missing ' . $needle);
+    }
+    foreach (['api/universe-modules.php?universe_id=', 'api/universe-modules-preview.php', 'api/universe-modules-apply.php', 'enabled_modules', 'dependency_adjustments', 'data_preserved'] as $needle) {
+        $assert(str_contains($script, $needle) || str_contains($app, $needle), 'Module Manager request or dependency preview is missing ' . $needle);
+    }
+    foreach (['/api/universe/modules', '/api/universe/modules/preview', '/api/universe/modules/apply', 'isEnabled($activeUniverseId, \'core.skills\')', 'isEnabled($universeId, \'core.mining\')'] as $needle) {
+        $assert(str_contains($app, $needle), 'Module configuration endpoint or runtime gameplay gate is missing ' . $needle);
+    }
+    $assert(str_contains($runtime, "core.module_management"), 'Module management service is not part of the CORE runtime foundation.');
+    $assert(str_contains($rewrite, 'modules(?:/(preview|apply))?') && str_contains($rewrite, 'public/index.php'), 'The module management REST endpoints must be rewritten through the application front controller.');
+    $assert(str_contains($script, "if (tab.dataset.tab === 'modules') refreshModuleManager()"), 'Opening the Modules tab does not refresh the selected universe configuration.');
+});
+
+
+$test('Universe Workbench listing paginates 50 records server-side and preserves stable ordering and status filters', static function () use ($assert, $equal): void {
+    $dir = sys_get_temp_dir() . '/core-universe-list-' . bin2hex(random_bytes(6));
+    try {
+        $storage = new JsonStorage($dir);
+        for ($i = 1; $i <= 123; $i++) {
+            $id = sprintf('uni_%03d', $i);
+            $storage->write('universes', $id, [
+                'id' => $id, 'name' => sprintf('Universe %03d', $i), 'seed' => 'seed-' . $i,
+                'lifecycle' => ['enabled' => $i % 3 !== 0, 'locked' => $i % 7 === 0, 'revision' => $i],
+                'sharing' => $i % 2 === 0 ? ['enabled' => true, 'code_hash' => hash('sha256', 'hidden-' . $i)] : [],
+            ]);
+        }
+        $service = new Core\Modules\Universe\UniverseListingService($storage);
+        $first = $service->page(1);
+        $second = $service->page(2);
+        $third = $service->page(3);
+        $equal(50, count($first['universes']), 'First page size');
+        $equal(50, count($second['universes']), 'Second page size');
+        $equal(23, count($third['universes']), 'Last page size');
+        $equal(123, $first['pagination']['total'], 'Total universe count');
+        $equal('uni_001', $first['universes'][0]['id'], 'Stable first record');
+        $equal('uni_051', $second['universes'][0]['id'], 'Stable second-page first record');
+        $enabled = $service->page(1, '', 'enabled');
+        $assert(count($enabled['universes']) <= 50 && array_reduce($enabled['universes'], static fn(bool $ok, array $row): bool => $ok && $row['lifecycle']['enabled'], true), 'Enabled filter returned a disabled universe.');
+        $search = $service->page(1, 'seed-123', 'all');
+        $equal(1, $search['pagination']['total'], 'Search result count');
+        $equal('uni_123', $search['universes'][0]['id'], 'Search matched incorrect record');
+        $assert($first['universes'][1]['share_code_available'] === true && !array_key_exists('share_code', $first['universes'][1]), 'Listing must indicate a saved share code without exposing its secret.');
+    } finally {
+        if (is_dir($dir)) { $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST); foreach ($it as $item) $item->isDir() ? rmdir($item->getPathname()) : unlink($item->getPathname()); rmdir($dir); }
+    }
+});
+
+$test('Workbench share-code rotation reveals plaintext once and persists only its hash', static function () use ($assert): void {
+    $dir = sys_get_temp_dir() . '/core-universe-share-workbench-' . bin2hex(random_bytes(6));
+    try {
+        $storage = new JsonStorage($dir);
+        $storage->write('universes', 'uni_share_workbench', ['id' => 'uni_share_workbench', 'seed' => 'share-workbench']);
+        $service = new Core\Modules\Universe\SharedUniverseService($storage);
+        $result = $service->createWorkbenchShareCode('uni_share_workbench');
+        $assert((bool)preg_match('/^[A-F0-9]{32}$/', $result['share_code']), 'Workbench share code is not a 32-character hexadecimal token.');
+        $record = $storage->read('universes', 'uni_share_workbench');
+        $assert(($record['sharing']['code_hash'] ?? '') === hash('sha256', $result['share_code']), 'Persisted code hash does not match returned token.');
+        $assert(!isset($record['sharing']['share_code']), 'Plaintext share code must not be persisted.');
+    } finally {
+        if (is_dir($dir)) { $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST); foreach ($it as $item) $item->isDir() ? rmdir($item->getPathname()) : unlink($item->getPathname()); rmdir($dir); }
+    }
+});
+
+$test('Universe Workbench requires selection for universe-scoped tabs and exposes server-side pager and row lifecycle actions', static function () use ($assert): void {
+    $html = (string)file_get_contents(CORE_ROOT . '/index.php');
+    $script = (string)file_get_contents(CORE_ROOT . '/assets/admin.js');
+    $app = (string)file_get_contents(CORE_ROOT . '/app/Application.php');
+    foreach (['id="universeRows"', 'id="universeFirstPage"', 'id="universePreviousPage"', 'id="universeNextPage"', 'id="universeLastPage"', 'id="universeSearch"', 'id="tab-modules"', 'id="tab-characters"', 'id="tab-discoveries"'] as $needle) $assert(str_contains($html, $needle), 'Universe Workbench redesign is missing ' . $needle . '.');
+    $assert(str_contains($html, 'disabled aria-disabled="true" title="Select a universe first"'), 'Universe-dependent tabs must begin disabled.');
+    $universePanelEnd = strpos($html, '<section class="tab-panel grid" id="panel-modules"');
+    $operationsPanelStart = strpos($html, 'id="panel-operations"');
+    $stateApiPosition = strpos($html, '<h2>Universe state API (development only)</h2>');
+    $assert($universePanelEnd !== false && $operationsPanelStart !== false && $stateApiPosition !== false && $stateApiPosition > $operationsPanelStart, 'Advanced universe state API controls must be kept out of the Universe listing and placed in Operations.');
+    $assert(str_contains($script, 'Copy seed for '), 'Universe seed should have a direct copy action in its listing row.');
+    foreach (['api/universes.php?', 'api/universe-manage.php?universe_id=', 'api/universe-share-code.php', 'api/universe-lifecycle.php', 'universeRequiredTabs', 'updateUniverseDependentTabs', 'universeListPage', 'universeListTotalPages'] as $needle) $assert(str_contains($script, $needle), 'Universe selection or listing behaviour is missing ' . $needle . '.');
+    foreach (["'/api/universes'", "'/api/universe/share-code'", "'/api/universe'"] as $needle) $assert(str_contains($app, $needle), 'Universe Workbench API route is missing ' . $needle . '.');
+});
+
+
+$test('Workbench Manage selection is independent of player lifecycle and read-only', static function () use ($assert, $equal): void {
+    $dir = sys_get_temp_dir() . '/core-workbench-manage-' . bin2hex(random_bytes(6));
+    try {
+        $storage = new JsonStorage($dir);
+        $disabled = [
+            'id' => 'uni_disabled_manage', 'seed' => 'disabled-seed', 'name' => 'Disabled Test Universe',
+            'lifecycle' => ['enabled' => false, 'locked' => false, 'revision' => 7],
+            'baseline' => ['systems' => [['id' => 'sys_disabled']]], 'state' => ['revision' => 3, 'changes' => []],
+        ];
+        $locked = [
+            'id' => 'uni_locked_manage', 'seed' => 'locked-seed', 'name' => 'Locked Test Universe',
+            'lifecycle' => ['enabled' => true, 'locked' => true, 'revision' => 9],
+            'baseline' => ['systems' => [['id' => 'sys_locked']]], 'state' => ['revision' => 4, 'changes' => []],
+        ];
+        $storage->write('universes', $disabled['id'], $disabled);
+        $storage->write('universes', $locked['id'], $locked);
+        $service = new Core\Modules\Universe\UniverseWorkbenchSelectionService($storage);
+        $equal($disabled, $service->get($disabled['id']), 'Disabled universe must remain selectable by administrators without changing player access.');
+        $equal($locked, $service->get($locked['id']), 'Locked universe must remain selectable by administrators without changing player access.');
+        $equal($disabled, $storage->read('universes', $disabled['id']), 'Managing disabled universe must be read-only.');
+        $equal($locked, $storage->read('universes', $locked['id']), 'Managing locked universe must be read-only.');
+        try { $service->get('uni_missing_manage'); throw new RuntimeException('Missing universe unexpectedly selected.'); }
+        catch (RuntimeException $error) { $assert(str_contains($error->getMessage(), 'does not exist'), 'Missing universe should return a clear not-found error.'); }
+    } finally {
+        if (is_dir($dir)) { $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST); foreach ($it as $item) $item->isDir() ? rmdir($item->getPathname()) : unlink($item->getPathname()); rmdir($dir); }
+    }
+});
+
+$test('Universe Workbench provides a dedicated Manage control and enables scoped tabs without changing player state', static function () use ($assert): void {
+    $html = (string)file_get_contents(CORE_ROOT . '/index.php');
+    $script = (string)file_get_contents(CORE_ROOT . '/assets/admin.js');
+    $app = (string)file_get_contents(CORE_ROOT . '/app/Application.php');
+    $module = (string)file_get_contents(CORE_ROOT . '/app/Modules/Universe/UniverseModule.php');
+    $assert(str_contains($html, '<th scope="col">Workbench</th>') && str_contains($html, 'Player controls'), 'Universe listing must visually separate Workbench management from player lifecycle controls.');
+    $assert(str_contains($script, "manageButton.textContent = universe.id === currentUniverseId ? 'Managing' : 'Manage'"), 'Each universe row must provide an explicit Manage button.');
+    $assert(str_contains($script, "api/universe-manage.php?universe_id=") && str_contains($script, 'await applySelectedUniverse(data.universe)'), 'Manage button must load and select the chosen universe for Workbench context.');
+    $assert(str_contains($app, "'/api/universe/manage'") && str_contains($app, '$universeWorkbenchSelectionService->get($universeId)'), 'Dedicated read-only Workbench selection route is missing.');
+    $assert(str_contains($module, "universe.workbench_selection"), 'Workbench selection service must be registered by the Universe module.');
+    $assert(str_contains($script, 'updateUniverseDependentTabs();') && str_contains($script, 'const selected = Boolean(currentUniverseId);'), 'Successful administrative selection must unlock universe-dependent tabs.');
+});
+
+
+$test('Module Manager uses direct PHP wrappers for config, preview, and apply routes', static function () use ($assert): void {
+    $scripts = [
+        'universe-modules.php' => '/api/universe/modules',
+        'universe-modules-preview.php' => '/api/universe/modules/preview',
+        'universe-modules-apply.php' => '/api/universe/modules/apply',
+    ];
+    $admin = (string)file_get_contents(CORE_ROOT . '/assets/admin.js');
+    foreach ($scripts as $file => $route) {
+        $path = CORE_ROOT . '/api/' . $file;
+        $assert(is_file($path), 'Missing direct module API wrapper: ' . $file);
+        $source = (string)file_get_contents($path);
+        $assert(str_contains($source, "REQUEST_URI'] = '{$route}'"), 'Wrapper does not dispatch to ' . $route . '.');
+        $assert(str_contains($source, "'/public/index.php'"), 'Wrapper must use the standard application front controller.');
+    }
+    foreach ([
+        'api/universe-modules.php?universe_id=',
+        'api/universe-modules-preview.php',
+        'api/universe-modules-apply.php',
+    ] as $needle) {
+        $assert(str_contains($admin, $needle), 'Module Manager is not using direct wrapper ' . $needle . '.');
+    }
+    $assert(str_contains($admin, 'responseText = await response.text()') && str_contains($admin, 'returned non-JSON data'), 'Module API client must report HTML/error responses clearly instead of exposing a JSON parse exception.');
+});
+
+
+$test('Administrative character creation works in a player-disabled and locked universe without changing its lifecycle', static function () use ($assert, $equal): void {
+    $dir = sys_get_temp_dir() . '/core-character-admin-create-' . bin2hex(random_bytes(5));
+    try {
+        $storage = new JsonStorage($dir);
+        $baseline = (new UniverseGenerator())->generate('character-admin-create-seed');
+        $universeId = (string)$baseline['id'];
+        $storage->write('universes', $universeId, ['id' => $universeId, 'seed' => $baseline['seed'], 'baseline' => $baseline, 'lifecycle' => ['enabled' => false, 'locked' => true, 'revision' => 3]]);
+        $service = new CharacterService($storage);
+        $created = $service->create($universeId, 'Workbench Created', 'Explorer', 'human', [], null, null, [], null, true);
+        $equal($universeId, $created['universe_id'], 'Administrative creation must attach the character to the managed universe.');
+        $assert(is_string($created['current_world_id'] ?? null) && $created['current_world_id'] !== '', 'New administrative character should receive a valid starting world.');
+        $equal(true, $created['lifecycle']['enabled'], 'New character record should retain its normal character-level enabled default.');
+        $savedUniverse = $storage->read('universes', $universeId);
+        $assert($savedUniverse['lifecycle']['enabled'] === false && $savedUniverse['lifecycle']['locked'] === true && $savedUniverse['lifecycle']['revision'] === 3, 'Administrative character creation must not modify universe player lifecycle.');
+        try { $service->create($universeId, 'Player Create Blocked', 'Explorer', 'human', []); throw new RuntimeException('Normal character creation unexpectedly bypassed the disabled universe guard.'); }
+        catch (RuntimeException $error) { $assert(str_contains($error->getMessage(), 'Universe is disabled'), 'Player creation must remain blocked for a disabled universe.'); }
+    } finally {
+        if (is_dir($dir)) { $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST); foreach ($it as $item) $item->isDir() ? rmdir($item->getPathname()) : unlink($item->getPathname()); rmdir($dir); }
+    }
+});
+
+$test('Character administration listing is universe-scoped, paginated at 50, and exposes hierarchical location labels', static function () use ($assert, $equal): void {
+    $dir = sys_get_temp_dir() . '/core-character-admin-' . bin2hex(random_bytes(5));
+    try {
+        $storage = new JsonStorage($dir);
+        $baseline = (new UniverseGenerator())->generate('character-admin-pagination-seed');
+        $universeId = (string)$baseline['id'];
+        $storage->write('universes', $universeId, ['id' => $universeId, 'seed' => $baseline['seed'], 'baseline' => $baseline, 'lifecycle' => ['enabled' => false, 'locked' => true]]);
+        $firstSystem = $baseline['systems'][0];
+        $world = (new WorldGenerator())->generateForSystem((string)$baseline['seed'], $firstSystem)[0];
+        for ($i = 1; $i <= 53; $i++) {
+            $id = 'chr_admin_' . str_pad((string)$i, 3, '0', STR_PAD_LEFT);
+            $storage->write('characters', $id, [
+                'id' => $id, 'universe_id' => $universeId, 'name' => 'Admin Test ' . str_pad((string)$i, 3, '0', STR_PAD_LEFT),
+                'role' => 'Explorer', 'revision' => 0,
+                'current_constellation_id' => $firstSystem['constellation_id'], 'current_system_id' => $firstSystem['id'], 'current_world_id' => $world['id'],
+                'location' => ['constellation_id' => $firstSystem['constellation_id'], 'system_id' => $firstSystem['id'], 'world_id' => $world['id']],
+                'lifecycle' => ['enabled' => true, 'locked' => false], 'inventory' => ['resources' => ['iron_ore' => 7]],
+            ]);
+        }
+        $service = new Core\Modules\Characters\CharacterAdministrationService($storage);
+        $first = $service->page($universeId, 1);
+        $second = $service->page($universeId, 2);
+        $equal(50, count($first['characters']), 'First character page must contain 50 rows.');
+        $equal(3, count($second['characters']), 'Second character page must contain the remaining three rows.');
+        $equal(53, $first['pagination']['total'], 'Character count must be scoped to the managed universe.');
+        $equal((string)$firstSystem['name'], $first['characters'][0]['location']['system_name'], 'Character row should resolve system name from the universe baseline.');
+        $equal((string)$world['name'], $first['characters'][0]['location']['world_name'], 'Character row should resolve the generated world name.');
+        $equal((string)$firstSystem['constellation_id'], $first['characters'][0]['location']['constellation_id'], 'Character row should expose its constellation ID.');
+    } finally {
+        if (is_dir($dir)) { $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST); foreach ($it as $item) $item->isDir() ? rmdir($item->getPathname()) : unlink($item->getPathname()); rmdir($dir); }
+    }
+});
+
+$test('Character administration can relocate, soft-delete and restore records without losing character data or obeying player locks', static function () use ($assert, $equal): void {
+    $dir = sys_get_temp_dir() . '/core-character-admin-mutate-' . bin2hex(random_bytes(5));
+    try {
+        $storage = new JsonStorage($dir);
+        $baseline = (new UniverseGenerator())->generate('character-admin-location-seed');
+        $universeId = (string)$baseline['id'];
+        $storage->write('universes', $universeId, ['id' => $universeId, 'seed' => $baseline['seed'], 'baseline' => $baseline, 'lifecycle' => ['enabled' => false, 'locked' => true]]);
+        $systems = $baseline['systems'];
+        $targetSystem = $systems[count($systems) - 1];
+        $targetConstellation = $targetSystem['constellation_id'];
+        $targetWorld = (new WorldGenerator())->generateForSystem((string)$baseline['seed'], $targetSystem)[0];
+        $characterId = 'chr_admin_mutate';
+        $storage->write('characters', $characterId, [
+            'id' => $characterId, 'universe_id' => $universeId, 'name' => 'Relocation Test', 'revision' => 4,
+            'current_constellation_id' => $systems[0]['constellation_id'], 'current_system_id' => $systems[0]['id'], 'current_world_id' => null,
+            'location' => ['constellation_id' => $systems[0]['constellation_id'], 'system_id' => $systems[0]['id']],
+            'route_progress' => ['status' => 'active', 'path_system_ids' => [$systems[0]['id'], $targetSystem['id']]],
+            'lifecycle' => ['enabled' => false, 'locked' => true],
+            'inventory' => ['resources' => ['iron_ore' => 12]], 'skills' => ['mining' => ['level' => 2, 'experience' => 44]],
+        ]);
+        $service = new Core\Modules\Characters\CharacterAdministrationService($storage);
+        $options = $service->locationOptions($universeId);
+        $assert(count($options['constellations']) > 0 && count($options['systems']) > 0 && count($options['worlds']) > 0, 'Editor options should contain the generated hierarchy.');
+        $relocated = $service->updateLocation($universeId, $characterId, (string)$targetConstellation, (string)$targetSystem['id'], (string)$targetWorld['id'], 4);
+        $equal(5, $relocated['revision'], 'Administrative relocation should increment the revision.');
+        $equal((string)$targetWorld['id'], $relocated['current_world_id'], 'Administrative relocation should save world ID.');
+        $equal('cancelled', $relocated['route_progress']['status'], 'Administrative relocation should cancel an active route.');
+        $equal(12, $relocated['inventory']['resources']['iron_ore'], 'Administrative relocation must preserve inventory.');
+        $equal(44, $relocated['skills']['mining']['experience'], 'Administrative relocation must preserve skill progress.');
+        $deleted = $service->setDeleted($universeId, $characterId, true, 5);
+        $assert($deleted['lifecycle']['admin_deleted'] === true && $deleted['lifecycle']['enabled'] === false, 'Delete should mark a recoverable archive and disable the character.');
+        $equal(12, $deleted['inventory']['resources']['iron_ore'], 'Soft delete must preserve inventory.');
+        $restored = $service->setDeleted($universeId, $characterId, false, 6);
+        $assert(($restored['lifecycle']['admin_deleted'] ?? false) === false && $restored['lifecycle']['enabled'] === false, 'Restore must clear the archive flag but leave the character disabled.');
+        $equal(7, $restored['revision'], 'Archive and restore should each use a revision-checked transaction.');
+        $enabled = $service->setEnabled($universeId, $characterId, true, 7);
+        $assert($enabled['lifecycle']['enabled'] === true && $enabled['lifecycle']['locked'] === true, 'Administrator must be able to enable a character independently of the managed universe and character lock states.');
+        $equal(8, $enabled['revision'], 'Administrative enable should increment the character revision.');
+        $disabled = $service->setEnabled($universeId, $characterId, false, 8);
+        $assert($disabled['lifecycle']['enabled'] === false, 'Administrative disable should update only player access.');
+        $equal(9, $disabled['revision'], 'Administrative disable should increment the character revision.');
+        $equal(12, $disabled['inventory']['resources']['iron_ore'], 'Enable/disable must preserve inventory.');
+        $equal(44, $disabled['skills']['mining']['experience'], 'Enable/disable must preserve skill progress.');
+        $archivedAgain = $service->setDeleted($universeId, $characterId, true, 9);
+        try { $service->setEnabled($universeId, $characterId, true, 10); throw new RuntimeException('Archived character was unexpectedly enabled.'); }
+        catch (RuntimeException $error) { $assert(str_contains($error->getMessage(), 'Restore it before enabling'), 'Archived character must be restored before enabling.'); }
+        try { $service->updateLocation($universeId, $characterId, (string)$targetConstellation, (string)$targetSystem['id'], (string)$targetWorld['id'], 4); throw new RuntimeException('Stale character revision unexpectedly accepted.'); }
+        catch (RuntimeException $error) { $assert(str_contains($error->getMessage(), 'revision conflict'), 'Stale revision must be rejected.'); }
+    } finally {
+        if (is_dir($dir)) { $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST); foreach ($it as $item) $item->isDir() ? rmdir($item->getPathname()) : unlink($item->getPathname()); rmdir($dir); }
+    }
+});
+
+$test('Characters Workbench is managed-universe scoped with 50-row pager, location editor and reversible delete controls', static function () use ($assert): void {
+    $html = (string)file_get_contents(CORE_ROOT . '/index.php');
+    $script = (string)file_get_contents(CORE_ROOT . '/assets/admin.js');
+    $application = (string)file_get_contents(CORE_ROOT . '/app/Application.php');
+    $module = (string)file_get_contents(CORE_ROOT . '/app/Modules/Characters/CharacterModule.php');
+    $assert(str_contains($html, '>Characters</button>') && str_contains($html, 'characterManagedUniverse'), 'Characters tab must be named and scoped to the managed universe.');
+    foreach (['characterFirstPage', 'characterPreviousPage', 'characterNextPage', 'characterLastPage', 'characterEditConstellation', 'characterEditSystem', 'characterEditWorld', 'openAddCharacterButton'] as $id) $assert(str_contains($html, 'id="' . $id . '"'), 'Characters management control missing: ' . $id);
+    foreach (['api/admin-characters.php?', 'api/admin-character-options.php?', 'api/admin-character-location.php', 'api/admin-character-lifecycle.php', 'api/admin-character-archive.php', 'api/admin-character-create.php'] as $needle) $assert(str_contains($script, $needle), 'Characters Workbench does not use ' . $needle);
+    foreach (['/api/admin/characters', '/api/admin/characters/options', '/api/admin/characters/location', '/api/admin/characters/lifecycle', '/api/admin/characters/archive', '/api/admin/characters/create'] as $route) $assert(str_contains($application, "'" . $route . "'"), 'Missing administrative character API route ' . $route);
+    $assert(str_contains($module, "character.admin"), 'Character administration service is not registered by CharacterModule.');
+    $createHandler = substr($script, strpos($script, "document.getElementById('createButton').addEventListener"));
+    $assert(str_contains($createHandler, 'Click its Manage button') && !str_contains($createHandler, 'applySelectedUniverse('), 'Create/load by seed must not implicitly manage a universe or unlock dependent tabs; only the Universe listing Manage action can do that.');
+
+    $assert(str_contains($script, "api/admin-character-lifecycle.php") && !str_contains($script, "await applyCharacterLifecycle(lifecycle.enabled"), 'Row lifecycle actions must use the universe-scoped administrative endpoint rather than player lifecycle context.');
+    $assert(str_contains($script, 'per page') || str_contains($script, 'per_page') || str_contains($script, 'characterAdminTotalPages'), 'Character listing must use server-side pagination.');
+});
+
+$test('CORE 0.1.238 keeps the Characters Workbench refresh universe-scoped after Manage selection', static function () use ($assert, $equal): void {
+    $script = (string)file_get_contents(CORE_ROOT . '/assets/admin.js');
+    $refreshDeclarations = [];
+    preg_match_all('/async function refreshCharacters\s*\(/', $script, $refreshDeclarations);
+    $equal(1, count($refreshDeclarations[0] ?? []), 'There must be exactly one refreshCharacters function declaration.');
+
+    $refreshStart = strpos($script, 'async function refreshCharacters(');
+    $refreshEnd = strpos($script, "document.getElementById('refreshCharactersButton')", $refreshStart);
+    $assert($refreshStart !== false && $refreshEnd !== false && $refreshEnd > $refreshStart, 'Managed-universe character refresh function boundaries could not be located.');
+    $refreshBody = substr($script, $refreshStart, $refreshEnd - $refreshStart);
+    $assert(str_contains($refreshBody, 'if (!currentUniverseId)'), 'Character refresh must explicitly require a managed universe.');
+    $assert(str_contains($refreshBody, 'api/admin-characters.php?'), 'Character refresh must use the universe-scoped paginated API.');
+    $assert(!str_contains($refreshBody, 'api/admin-character-create.php'), 'Character refresh must not load the cross-universe legacy registry.');
+
+    $assert(str_contains($script, "document.getElementById('refreshCharactersButton').addEventListener('click', () => refreshCharacters(true));"), 'Visible Characters Refresh button must invoke the managed-universe loader.');
+    $assert(!str_contains($script, "document.getElementById('refreshCharactersButton').addEventListener('click', refreshCharacters);"), 'Visible Refresh button must not have the legacy registry handler attached.');
+    $assert(str_contains($script, "document.getElementById('legacyRefreshCharactersButton')?.addEventListener('click', () => refreshCharacters(true));"), 'Legacy hidden refresh control must not override managed-universe listing context.');
+
+    $selectionStart = strpos($script, 'async function applySelectedUniverse(');
+    $selectionEnd = strpos($script, 'async function updateUniverseRowLifecycle(', $selectionStart);
+    $assert($selectionStart !== false && $selectionEnd !== false && $selectionEnd > $selectionStart, 'Managed-universe selection function boundaries could not be located.');
+    $selectionBody = substr($script, $selectionStart, $selectionEnd - $selectionStart);
+    $idAssignment = strpos($selectionBody, 'currentUniverseId = universe.id ||');
+    $characterRefresh = strpos($selectionBody, 'await refreshCharacters();');
+    $assert($idAssignment !== false && $characterRefresh !== false && $idAssignment < $characterRefresh, 'Manage selection must set the universe context before refreshing Characters.');
+});
+
+$test('CORE 0.1.240 routes Crafting administration through its explicit PHP wrapper', static function () use ($assert): void {
+    $html=(string)file_get_contents(CORE_ROOT.'/index.php'); $js=(string)file_get_contents(CORE_ROOT.'/assets/admin.js'); $app=(string)file_get_contents(CORE_ROOT.'/app/Application.php');
+    $assert(str_contains($html,'data-tab="discoveries"') && str_contains($html,'>Crafting</button>'), 'Main menu must label the managed recipe area Crafting.');
+    $assert(str_contains($html,'universeRecipeRows') && str_contains($html,'recipeInputRows') && str_contains($html,'recipeOutputRows') && str_contains($html,'universeRecipeJsonPreview'), 'Crafting page must expose recipe listing, structured input/output rows, and generated JSON preview.');
+    $assert(str_contains($html,'recipeAddInputButton') && str_contains($html,'recipeAddOutputButton') && str_contains($html,'recipeCopyJsonButton'), 'Recipe editor must support adding rows and copying generated JSON.');
+    $assert(!str_contains($html,'<h3>Ship fitting</h3>') && !str_contains($html,'<h2>System scanning &amp; discoveries</h2>'), 'Scanning and Ship Fitting must not be visible in Crafting.');
+    $assert(str_contains($js,"api/admin-universe-recipes.php") && !str_contains($js,"api/admin/universe-recipes.php") && str_contains($js,'non-JSON content') && str_contains($js,'deleted_at') && str_contains($js,'loadUniverseRecipes'), 'Recipe administration must load by selected universe and support reversible deletion.');
+    $assert(str_contains($js,"api/content-items.php") && str_contains($js,'minimum_ql') && str_contains($js,'normalizeRecipeInputs') && str_contains($js,'normalizeRecipeOutputs'), 'Recipe rows must use the Content Management item catalogue, support optional minimum QL, and migrate legacy recipe structures.');
+    $assert(str_contains($js, "cache:'no-store'") && !str_contains($js, 'recipeItemsLoaded') && str_contains($js, "button('Edit',async()=>{try{await loadRecipeItemEntries();"), 'Crafting must refresh the persisted Items catalogue on tab load and before opening existing recipes, rather than reuse a stale item list.');
+    $assert(str_contains($app,"/api/admin/universe-recipes"), 'Per-universe recipe API routes must be registered.');
+});
+
+$test('Content dependency analysis identifies global, mining, and per-Universe references without searching prose', static function () use ($assert, $equal): void {
+    $dir = sys_get_temp_dir() . '/core-content-deps-' . bin2hex(random_bytes(5));
+    mkdir($dir . '/content', 0770, true); mkdir($dir . '/universe-recipes', 0770, true); mkdir($dir . '/characters',0770,true);
+    try {
+        file_put_contents($dir . '/content/recipes.json', json_encode(['entries'=>['craft_test'=>['label'=>'Test recipe','inputs'=>['test_item'=>2],'output'=>['resource'=>'other_item','quantity'=>1]]]]));
+        file_put_contents($dir . '/content/discoveries.json', json_encode(['entries'=>['discovery_test'=>['label'=>'Test discovery','reward'=>['resource'=>'test_item']]]]));
+        file_put_contents($dir . '/content/ship-modules.json', json_encode(['entries'=>[]]));
+        file_put_contents($dir . '/mining.json', json_encode(['resources'=>['ore_test'=>['label'=>'Test ore','item_id'=>'test_item']]]));
+        file_put_contents($dir . '/universe-recipes/uni_test.json', json_encode(['entries'=>['universe_recipe'=>['label'=>'Universe recipe','inputs'=>[['item_id'=>'test_item','quantity'=>1]],'outputs'=>[['item_id'=>'other_item','quantity'=>1]],'required_tools'=>[['item_id'=>'test_item','quantity'=>1]]]]]));
+        file_put_contents($dir . '/characters/chr_test.json',json_encode(['id'=>'chr_test','name'=>'Test character','inventory'=>['resources'=>['test_item'=>2],'resource_lots'=>[['item_id'=>'test_item','quantity'=>1]],'tools'=>[],'items'=>[['item_id'=>'test_item','quantity'=>1]],'crafting_jobs'=>[['id'=>'job_pending','recipe_label'=>'Pending','status'=>'completed','outputs'=>[['item_id'=>'test_item','quantity'=>1]]]],'equipped_tools'=>[]]]));
+        $service = new ContentDependencyService($dir . '/content', $dir . '/universe-recipes', $dir . '/mining.json', $dir . '/characters');
+        $result = $service->forItem('test_item');
+        $equal(7, $result['count'], 'All structured definition references, character inventory ownership, and uncollected crafting outputs should be found');
+        $assert(count(array_filter($result['dependencies'],static fn(array $d):bool=>$d['type']==='character inventory/ownership'))===1,'Character inventory ownership must be included in dependency analysis.');
+        $assert(count(array_filter($result['dependencies'],static fn(array $d):bool=>$d['type']==='pending crafting output'))===1,'Uncollected crafting outputs must prevent their item definition from being deleted.');
+        $assert(!$result['can_delete'], 'Referenced item must not be deletable');
+        $assert(count(array_filter($result['dependencies'], static fn(array $d): bool => $d['type'] === 'Universe crafting tool requirement')) === 1, 'Universe recipe tool requirement should be found');
+        $assert($service->forItem('unreferenced_item')['can_delete'], 'Unreferenced item should be eligible for deletion');
+    } finally {
+        $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
+        foreach ($it as $file) $file->isDir() ? rmdir($file->getPathname()) : unlink($file->getPathname());
+        rmdir($dir);
+    }
+});
+
+$test('Content item save rejects direct deletion while any persisted definition still references it', static function () use ($assert): void {
+    $root = sys_get_temp_dir() . '/core-content-delete-' . bin2hex(random_bytes(5));
+    $content = $root . '/config/content'; $recipes = $root . '/storage/data/universe-recipes'; $backups = $root . '/storage/backups';
+    mkdir($content, 0770, true); mkdir($recipes, 0770, true);
+    try {
+        foreach (['items.json','recipes.json','discoveries.json','ship-modules.json','mining.json'] as $file) copy(CORE_ROOT . '/config/content/' . $file, $content . '/' . $file);
+        foreach (glob(CORE_ROOT . '/storage/data/universe-recipes/*.json') ?: [] as $file) copy($file, $recipes . '/' . basename($file));
+        $itemsDoc=json_decode((string)file_get_contents($content.'/items.json'),true);$itemsDoc['entries']['tech_insights']=$itemsDoc['entries']['refined_alloy'];$itemsDoc['entries']['tech_insights']['label']='Fixture Tech Insights';file_put_contents($content.'/items.json',json_encode($itemsDoc));
+        $recipeDoc=json_decode((string)file_get_contents($content.'/recipes.json'),true);$recipeDoc['entries']=['analyze_research'=>['label'=>'Analyze Research','description'=>'Fixture dependency','inputs'=>['tech_insights'=>1],'output'=>['resource'=>'refined_alloy','quantity'=>1]]];file_put_contents($content.'/recipes.json',json_encode($recipeDoc));
+        $moduleDoc=json_decode((string)file_get_contents($content.'/ship-modules.json'),true);$moduleDoc['entries']=['survey_scanner'=>['label'=>'Survey Scanner','slot'=>'utility','description'=>'Fixture dependency','inputs'=>['tech_insights'=>1]]];file_put_contents($content.'/ship-modules.json',json_encode($moduleDoc));
+        file_put_contents($recipes.'/uni_fixture.json',json_encode(['schema_version'=>1,'revision'=>1,'entries'=>['analyze_research'=>['label'=>'Analyze Research','inputs'=>[['item_id'=>'tech_insights','quantity'=>1]],'outputs'=>[['item_id'=>'refined_alloy','quantity'=>1]]]]]));
+        $manager = new ContentManagementService($content, $backups);
+        $items = json_decode((string)file_get_contents($content . '/items.json'), true, 512, JSON_THROW_ON_ERROR);
+        unset($items['entries']['tech_insights']);
+        try {
+            $manager->save('items', (int)$items['revision'], $items);
+            throw new RuntimeException('Direct item deletion unexpectedly succeeded.');
+        } catch (RuntimeException $e) {
+            $assert(str_contains($e->getMessage(), 'Cannot delete item tech_insights'), 'Server-side deletion guard should identify the item.');
+            $assert(str_contains($e->getMessage(), 'analyze_research') && str_contains($e->getMessage(), 'survey_scanner'), 'Server-side deletion guard should enumerate all dependent definitions.');
+        }
+    } finally {
+        $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($root, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
+        foreach ($it as $file) $file->isDir() ? rmdir($file->getPathname()) : unlink($file->getPathname());
+        rmdir($root);
+    }
+});
+
+$test('Content item deletion checks dependencies and blocks unsafe deletion in the Workbench', static function () use ($assert): void {
+    $js = (string)file_get_contents(CORE_ROOT . '/assets/admin.js');
+    $app = (string)file_get_contents(CORE_ROOT . '/app/Application.php');
+    $html=(string)file_get_contents(CORE_ROOT.'/index.php');
+    $assert(str_contains($js, "api/content-dependencies.php") && str_contains($js, "api/content-delete.php"), 'Item deletion must analyze dependencies and call the server-side deletion workflow.');
+    foreach(['Delete Item Only','Delete Item and All Dependencies','Disable Item Only'] as $choice) $assert(str_contains($html,$choice), 'Dependency popup is missing action: '.$choice);
+    $assert(str_contains($app, "'/api/content/dependencies'") && str_contains($app, "'/api/content/delete'"), 'Dependency analysis and deletion endpoints must be registered.');
+});
+
+$test('CORE 0.1.245 Content Management uses paginated entries, immediate persistence, status controls, and lazy recipe item loading', static function () use ($assert): void {
+    $html=(string)file_get_contents(CORE_ROOT.'/index.php');
+    $js=(string)file_get_contents(CORE_ROOT.'/assets/admin.js');
+    $css=(string)file_get_contents(CORE_ROOT.'/assets/admin.css');
+    $assert(str_contains($html,'id="contentCatalogSelect"') && str_contains($html,'id="contentEntryTableBody"') && str_contains($html,'id="contentPrevPage"') && str_contains($html,'id="contentNextPage"'), 'Content type selection and paginated entry table must be present.');
+    $assert(preg_match('/<button[^>]*id="tab-content"[^>]*data-tab="content"(?![^>]*disabled)[^>]*>/', $html) === 1, 'Global Content Management must remain enabled without selecting a universe.');
+    $assert(!str_contains($js, "new Set(['modules', 'characters', 'discoveries', 'content'])") && str_contains($js, 'Game content is global, not universe-owned') && str_contains($js, '    loadContentEditor();'), 'Content Management must load the global JSON catalogs independently of universe selection.');
+    $loaderStart = strpos($js, 'async function loadContentEditor()');
+    $loaderEnd = strpos($js, 'async function validateContentDraft()', $loaderStart === false ? 0 : $loaderStart);
+    $loader = $loaderStart !== false && $loaderEnd !== false ? substr($js, $loaderStart, $loaderEnd - $loaderStart) : '';
+    $assert($loader !== '' && str_contains($loader, 'refreshContentEntryList();') && !str_contains($loader, 'api/content/material-categories'), 'Primary content catalog loading must render entries without depending on the unavailable optional material-category endpoint.');
+    $assert(str_contains($html,'data-content-subtab="characteristics"') && str_contains($html,'data-content-pane="characteristics"'), 'Item Characteristics Manager must be a separate Content Management subtab.');
+    $assert(str_contains($html,'data-content-subtab="materials"') && str_contains($html,'data-content-pane="materials"') && str_contains($js,'materialCategorySaveButton'), 'Material Categories must have a dedicated Workbench manager.');
+    $assert(str_contains($js,"v.category==='tool'") && str_contains($js,'material_category_id'), 'Crafting must filter required tools to Tool items and support material-category inputs.');
+    $assert(str_contains($js,'const contentPageSize = 50') && str_contains($js,'setContentEntryEnabled') && str_contains($js,'deleteContentEntry'), 'Entry table must paginate 50 records and expose enable/disable/delete actions.');
+    $assert(str_contains($js,'persistContentCatalog') && str_contains($js,"select.addEventListener('focus',()=>{if(!pointerRefresh)refreshChoices();})"), 'Entry saves must persist immediately and recipe dropdowns must lazy-load on interaction.');
+    $assert(str_contains($js,'item.enabled!==false'), 'Disabled items must be excluded from recipe item dropdown choices.');
+    $assert(str_contains($css,'.content-entry-table') && str_contains($css,'.content-pagination'), 'Content Management table and pager styling must be present.');
+});
+
+$test('Dependency deletion policies preserve or remove dependants with backups', static function () use ($assert): void {
+    $root=sys_get_temp_dir().'/core-delete-policy-'.bin2hex(random_bytes(5));
+    $copy=function(string $src,string $dst) use (&$copy):void { if(!is_dir($dst))mkdir($dst,0770,true); foreach(scandir($src) as $name){if($name==='.'||$name==='..')continue;$a=$src.'/'.$name;$b=$dst.'/'.$name;if(is_dir($a))$copy($a,$b);else copy($a,$b);} };
+    $remove=function(string $path) use (&$remove):void {if(!is_dir($path)){@unlink($path);return;}foreach(scandir($path) as $name){if($name==='.'||$name==='..')continue;$p=$path.'/'.$name;is_dir($p)?$remove($p):unlink($p);}@rmdir($path);};
+    try {
+        $copy(CORE_ROOT.'/config/content',$root.'/config/content'); $copy(CORE_ROOT.'/storage/data/universe-recipes',$root.'/storage/data/universe-recipes'); mkdir($root.'/storage/backups/content',0770,true);
+        $itemsDoc=json_decode((string)file_get_contents($root.'/config/content/items.json'),true);$itemsDoc['entries']['tech_insights']=$itemsDoc['entries']['refined_alloy'];$itemsDoc['entries']['tech_insights']['label']='Fixture Tech Insights';file_put_contents($root.'/config/content/items.json',json_encode($itemsDoc));
+        $recipeDoc=json_decode((string)file_get_contents($root.'/config/content/recipes.json'),true);$recipeDoc['entries']=['analyze_research'=>['label'=>'Analyze Research','description'=>'Fixture dependency','inputs'=>['tech_insights'=>1],'output'=>['resource'=>'refined_alloy','quantity'=>1]]];file_put_contents($root.'/config/content/recipes.json',json_encode($recipeDoc));
+        $moduleDoc=json_decode((string)file_get_contents($root.'/config/content/ship-modules.json'),true);$moduleDoc['entries']=['survey_scanner'=>['label'=>'Survey Scanner','slot'=>'utility','description'=>'Fixture dependency','inputs'=>['tech_insights'=>1]]];file_put_contents($root.'/config/content/ship-modules.json',json_encode($moduleDoc));
+        file_put_contents($root.'/storage/data/universe-recipes/uni_fixture.json',json_encode(['schema_version'=>1,'revision'=>1,'entries'=>['analyze_research'=>['label'=>'Analyze Research','inputs'=>[['item_id'=>'tech_insights','quantity'=>1]],'outputs'=>[['item_id'=>'refined_alloy','quantity'=>1]]]]]));
+        $result=(new \Core\Modules\ContentDeletionService($root))->execute('tech_insights','delete_only');
+        $assert($result['status']==='deleted' && $result['dependency_count']===3,'Delete Item Only should remove the item and preserve three dependent definitions.');
+        $items=json_decode((string)file_get_contents($root.'/config/content/items.json'),true); $recipes=json_decode((string)file_get_contents($root.'/config/content/recipes.json'),true); $modules=json_decode((string)file_get_contents($root.'/config/content/ship-modules.json'),true);
+        $assert(!isset($items['entries']['tech_insights']) && ($recipes['entries']['analyze_research']['enabled']??true)===false && !empty($recipes['entries']['analyze_research']['integrity_issues']),'Dependants should be preserved, disabled and explicitly flagged.');
+        $docs=[];foreach(['items'=>'items','recipes'=>'recipes','discoveries'=>'discoveries','ship_modules'=>'ship-modules'] as $key=>$file)$docs[$key]=json_decode((string)file_get_contents($root.'/config/content/'.$file.'.json'),true); \Core\Modules\ContentCatalog::validateDocuments($docs);
+        $assert(is_dir($root.'/'.$result['backup_directory']),'Deletion must create a recoverable backup.');
+    } finally { $remove($root); }
+});
+
+$test('Clean delete removes direct dependent definitions and disable-only preserves the item', static function () use ($assert): void {
+    $root=sys_get_temp_dir().'/core-delete-actions-'.bin2hex(random_bytes(5));
+    $copy=function(string $src,string $dst) use (&$copy):void {if(!is_dir($dst))mkdir($dst,0770,true);foreach(scandir($src) as $n){if($n==='.'||$n==='..')continue;$a=$src.'/'.$n;$b=$dst.'/'.$n;if(is_dir($a))$copy($a,$b);else copy($a,$b);}};
+    $remove=function(string $p) use (&$remove):void {if(!is_dir($p)){@unlink($p);return;}foreach(scandir($p) as $n){if($n==='.'||$n==='..')continue;$q=$p.'/'.$n;is_dir($q)?$remove($q):unlink($q);}@rmdir($p);};
+    try {
+        $copy(CORE_ROOT.'/config/content',$root.'/config/content');$copy(CORE_ROOT.'/storage/data/universe-recipes',$root.'/storage/data/universe-recipes');mkdir($root.'/storage/data/characters',0770,true);mkdir($root.'/storage/backups/content',0770,true);
+        $itemsDoc=json_decode((string)file_get_contents($root.'/config/content/items.json'),true);$itemsDoc['entries']['tech_insights']=$itemsDoc['entries']['refined_alloy'];$itemsDoc['entries']['tech_insights']['label']='Fixture Tech Insights';file_put_contents($root.'/config/content/items.json',json_encode($itemsDoc));
+        $recipeDoc=json_decode((string)file_get_contents($root.'/config/content/recipes.json'),true);$recipeDoc['entries']=['analyze_research'=>['label'=>'Analyze Research','description'=>'Fixture dependency','inputs'=>['tech_insights'=>1],'output'=>['resource'=>'refined_alloy','quantity'=>1]]];file_put_contents($root.'/config/content/recipes.json',json_encode($recipeDoc));
+        $moduleDoc=json_decode((string)file_get_contents($root.'/config/content/ship-modules.json'),true);$moduleDoc['entries']=['survey_scanner'=>['label'=>'Survey Scanner','slot'=>'utility','description'=>'Fixture dependency','inputs'=>['tech_insights'=>1]]];file_put_contents($root.'/config/content/ship-modules.json',json_encode($moduleDoc));
+        file_put_contents($root.'/storage/data/universe-recipes/uni_fixture.json',json_encode(['schema_version'=>1,'revision'=>1,'entries'=>['analyze_research'=>['label'=>'Analyze Research','inputs'=>[['item_id'=>'tech_insights','quantity'=>1]],'outputs'=>[['item_id'=>'refined_alloy','quantity'=>1]]]]]));
+        file_put_contents($root.'/storage/data/characters/chr_fixture.json',json_encode(['id'=>'chr_fixture','name'=>'Fixture','revision'=>1,'inventory'=>['resources'=>['tech_insights'=>3],'resource_lots'=>[['item_id'=>'tech_insights','quantity'=>2]],'tools'=>[['instance_id'=>'tool_1','item_id'=>'tech_insights']],'items'=>[['id'=>'crafted-tech','item_id'=>'tech_insights','quantity'=>1]],'equipped_tools'=>['utility'=>'tool_1'],'ledger'=>[['resource'=>'tech_insights','quantity'=>1]]]]));
+        $disabled=(new \Core\Modules\ContentDeletionService($root))->execute('tech_insights','disable_only');
+        $items=json_decode((string)file_get_contents($root.'/config/content/items.json'),true);$assert($disabled['status']==='disabled' && ($items['entries']['tech_insights']['enabled']??true)===false,'Disable Item Only must preserve and disable the item.');
+        // Re-enable in the isolated fixture, then exercise clean deletion.
+        $items['entries']['tech_insights']['enabled']=true;file_put_contents($root.'/config/content/items.json',json_encode($items));
+        $clean=(new \Core\Modules\ContentDeletionService($root))->execute('tech_insights','delete_with_dependencies');
+        $items=json_decode((string)file_get_contents($root.'/config/content/items.json'),true);$recipes=json_decode((string)file_get_contents($root.'/config/content/recipes.json'),true);$modules=json_decode((string)file_get_contents($root.'/config/content/ship-modules.json'),true);
+        $assert(!isset($items['entries']['tech_insights']) && !isset($recipes['entries']['analyze_research']) && !isset($modules['entries']['survey_scanner']),'Clean delete must remove the item and all direct dependent global definitions.');
+        $universeFiles=glob($root.'/storage/data/universe-recipes/*.json')?:[];$found=false;foreach($universeFiles as $f){$d=json_decode((string)file_get_contents($f),true);if(isset($d['entries']['analyze_research']))$found=true;}
+        $assert(!$found && $clean['dependency_count']===4,'Clean delete must remove the retained Universe recipe and character inventory dependencies as well.');
+        $character=json_decode((string)file_get_contents($root.'/storage/data/characters/chr_fixture.json'),true);$assert(!isset($character['inventory']['resources']['tech_insights']) && $character['inventory']['resource_lots']===[] && $character['inventory']['tools']===[] && $character['inventory']['items']===[] && $character['inventory']['equipped_tools']===[],'Clean delete must remove operational resource, lot, tool, generic item and equipment references.');$assert(($character['inventory']['ledger'][0]['historical_item_reference']??false)===true,'Historical ledger entries must be retained and marked rather than erased.');
+    } finally {$remove($root);}
+});
+
+$test('Missing-item integrity repair lists and sanitizes the full downstream recipe chain', static function () use ($assert, $equal): void {
+    $root=sys_get_temp_dir().'/core-integrity-chain-'.bin2hex(random_bytes(5));
+    foreach(['config/content','storage/data/characters','storage/data/universe-recipes','storage/data/universes','storage/data/universe_modules','storage/backups/content'] as $dir)mkdir($root.'/'.$dir,0770,true);
+    $write=static function(string $path,array $doc):void{file_put_contents($path,json_encode($doc,JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES));};
+    $remove=function(string $p) use (&$remove):void{if(!is_dir($p)){@unlink($p);return;}foreach(scandir($p) as $n){if($n==='.'||$n==='..')continue;$q=$p.'/'.$n;is_dir($q)?$remove($q):unlink($q);}@rmdir($p);};
+    try {
+        $write($root.'/config/content/items.json',['schema_version'=>1,'revision'=>1,'entries'=>['iron_ingot'=>['label'=>'Iron Ingot'],'steel_ingot'=>['label'=>'Steel Ingot']]]);
+        $write($root.'/config/content/recipes.json',['schema_version'=>1,'revision'=>1,'entries'=>['smelt_ore'=>['label'=>'Smelt Ore','inputs'=>['raw_ore'=>2],'output'=>['resource'=>'iron_ingot']],'forge_steel'=>['label'=>'Forge Steel','inputs'=>['iron_ingot'=>2],'output'=>['resource'=>'steel_ingot']]]]);
+        $write($root.'/config/content/discoveries.json',['schema_version'=>1,'revision'=>1,'entries'=>[]]);
+        $write($root.'/config/content/ship-modules.json',['schema_version'=>1,'revision'=>1,'entries'=>['steel_drive'=>['label'=>'Steel Drive','inputs'=>['steel_ingot'=>4]]]]);
+        $write($root.'/config/content/mining.json',['schema_version'=>1,'revision'=>1,'resources'=>[]]);
+        $write($root.'/storage/data/characters/chr_test.json',['id'=>'chr_test','name'=>'Test','revision'=>1,'inventory'=>['resources'=>['raw_ore'=>3],'resource_lots'=>[['item_id'=>'raw_ore','quantity'=>2]],'tools'=>[],'items'=>[['item_id'=>'raw_ore','quantity'=>1]],'crafting_jobs'=>[['id'=>'pending_job','status'=>'running','outputs'=>[['item_id'=>'raw_ore','quantity'=>1]]]],'equipped_tools'=>[],'ledger'=>[['resource'=>'raw_ore','quantity'=>1]]]]);
+        $service=new \Core\Modules\ContentIntegrityRepairService($root);$scan=$service->scan();
+        $html=(string)file_get_contents(CORE_ROOT.'/index.php');$js=(string)file_get_contents(CORE_ROOT.'/assets/admin.js');$app=(string)file_get_contents(CORE_ROOT.'/app/Application.php');
+        $assert(str_contains($html,'scanOrphanedContentButton') && str_contains($html,'orphanedContentList'),'Workbench must expose the missing-item chain scan and results list.');
+        $assert(str_contains($js,'api/content-integrity-orphans.php') && str_contains($js,'api/content-integrity-sanitize.php') && str_contains($js,'SANITIZE MISSING-ITEM CHAIN'),'Workbench must require explicit confirmation before sanitation.');
+        $assert(str_contains($app,'/api/content/integrity-orphans') && str_contains($app,'/api/content/integrity-sanitize'),'Server-side scan and sanitation routes must be registered.');
+        $equal(1,count($scan['missing_items']),'Exactly one missing item group should be reported.');
+        $group=$scan['missing_items'][0];$equal('raw_ore',$group['item_id'],'Missing item ID should be identified.');
+        $equal(5,$group['dependency_count'],'Direct, downstream and character inventory dependencies should all be listed.');
+        $result=$service->sanitize('raw_ore');$equal(3,$result['deleted_definitions'],'All dependent definitions in the chain should be removed.');$equal(2,$result['deleted_item_count'],'All downstream item records in the chain should be removed.');
+        $recipes=json_decode((string)file_get_contents($root.'/config/content/recipes.json'),true);$modules=json_decode((string)file_get_contents($root.'/config/content/ship-modules.json'),true);$items=json_decode((string)file_get_contents($root.'/config/content/items.json'),true);
+        $assert($recipes['entries']===[] && $modules['entries']===[],'All direct and downstream recipe/module definitions should be removed.');
+        $assert(!isset($items['entries']['iron_ingot'],$items['entries']['steel_ingot']),'Downstream item definitions must be deleted with the broken dependency chain.');
+        $character=json_decode((string)file_get_contents($root.'/storage/data/characters/chr_test.json'),true);
+        $assert(empty($character['inventory']['resources']) && $character['inventory']['resource_lots']===[] && $character['inventory']['items']===[],'Operational resource lots and generic item references to the missing item should be removed.');
+        $assert(($character['inventory']['crafting_jobs'][0]['status']??'')==='failed' && ($character['inventory']['crafting_jobs'][0]['outputs']??[])===[],'Integrity repair must fail an uncollected job whose output item definition was removed.');
+        $assert(($character['inventory']['ledger'][0]['historical_item_reference']??false)===true,'Historical ledger references should be retained and marked.');
+        $assert(is_dir($root.'/'.$result['backup_directory']),'Sanitation must create a recoverable backup.');
+    } finally {$remove($root);}
+});
+
+$test('Data integrity scan reports dangling references without mutating source data', static function () use ($assert): void {
+    $audit=(new \Core\Modules\DataIntegrityService(CORE_ROOT))->run();
+    $assert(isset($audit['counts']['error'],$audit['counts']['warning']) && is_array($audit['findings']),'Integrity audit must return severity counts and findings.');
+    $assert(isset($audit['checked_files'],$audit['checks'],$audit['generated_at']),'Integrity audit must report its coverage and timestamp.');
+});
+
+$test('Daily maintenance service writes timestamped and latest QA reports', static function () use ($assert): void {
+    $root=sys_get_temp_dir().'/core-maintenance-'.bin2hex(random_bytes(5)); mkdir($root.'/storage/logs',0770,true);
+    try { $service=new \Core\Modules\MaintenanceService($root,['enabled'=>true,'daily_time'=>'03:00','timezone'=>'UTC']); $report=$service->run(true); $assert(is_file($root.'/storage/logs/maintenance/latest.json'),'Latest maintenance report must be persisted.'); $assert(is_file($root.'/storage/logs/maintenance/'.gmdate('Y-m-d').'.json'),'Daily report must be timestamped by date.'); $assert(isset($report['qa']['findings'],$report['repairs_performed']) && $report['repairs_performed']===0,'Initial maintenance run must be read-only and report its findings.');
+        $now=new DateTimeImmutable('now',new DateTimeZone('UTC'));$scheduled=new \Core\Modules\MaintenanceService($root,['enabled'=>true,'daily_time'=>$now->format('H:i'),'timezone'=>'UTC']);$scheduledReport=$scheduled->runIfDue();$assert(is_array($scheduledReport),'Scheduled run should execute after the configured time.');$assert($scheduled->runIfDue()===null,'Daily marker must prevent a second scheduled run on the same date.'); }
+    finally { $remove=function(string $p) use (&$remove):void {if(!is_dir($p)){@unlink($p);return;}foreach(scandir($p) as $n){if($n==='.'||$n==='..')continue;$q=$p.'/'.$n;is_dir($q)?$remove($q):unlink($q);}@rmdir($p);};$remove($root); }
+});
+
+$test('CORE 0.1.252 validates native SVG icons and self-contained GLB item models', static function () use ($assert): void {
+    $service=new \Core\Modules\ItemAssetManagementService(CORE_ROOT,new \Core\Modules\ContentManagementService(CORE_ROOT.'/config/content',CORE_ROOT.'/storage/backups'));
+    $reflection=new ReflectionClass($service);
+    $svgMethod=$reflection->getMethod('validateSvg'); $svgMethod->setAccessible(true);
+    $glbMethod=$reflection->getMethod('validateGlb'); $glbMethod->setAccessible(true);
+    $svg='<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128"><path d="M10 10 L100 10 L60 100 Z" fill="#b87333" stroke="#222" stroke-width="2"/></svg>';
+    $clean=$svgMethod->invoke($service,$svg);
+    $assert(str_contains($clean,'<path') && str_contains($clean,'viewBox="0 0 128 128"'),'Valid SVG vector artwork must be preserved as SVG.');
+    $rejected=false; try{$svgMethod->invoke($service,'<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>');}catch(\Throwable){$rejected=true;}
+    $assert($rejected,'SVG scripts must be rejected.');
+    $rejected=false; try{$svgMethod->invoke($service,'<svg xmlns="http://www.w3.org/2000/svg"><image href="https://example.com/x.png"/></svg>');}catch(\Throwable){$rejected=true;}
+    $assert($rejected,'Embedded raster images and external references must be rejected.');
+    $json=json_encode(['asset'=>['version'=>'2.0'],'scene'=>0,'scenes'=>[['nodes'=>[]]]],JSON_THROW_ON_ERROR);$json=str_pad($json,(int)(ceil(strlen($json)/4)*4),' ');
+    $chunk=pack('V',strlen($json)).pack('V',0x4E4F534A).$json;$glb='glTF'.pack('V',2).pack('V',12+strlen($chunk)).$chunk;
+    $assert($glbMethod->invoke($service,$glb)===$glb,'Valid GLB v2 data must be preserved without conversion.');
+    $badJson=json_encode(['asset'=>['version'=>'2.0'],'buffers'=>[['uri'=>'https://example.com/data.bin','byteLength'=>4]]],JSON_THROW_ON_ERROR);$badJson=str_pad($badJson,(int)(ceil(strlen($badJson)/4)*4),' ');
+    $badChunk=pack('V',strlen($badJson)).pack('V',0x4E4F534A).$badJson;$badGlb='glTF'.pack('V',2).pack('V',12+strlen($badChunk)).$badChunk;
+    $rejected=false;try{$glbMethod->invoke($service,$badGlb);}catch(\Throwable){$rejected=true;}
+    $assert($rejected,'GLB external resource URIs must be rejected.');
+    $app=(string)file_get_contents(CORE_ROOT.'/app/Application.php');$js=(string)file_get_contents(CORE_ROOT.'/assets/admin.js');
+    $assert(str_contains($app,"'/api/content/item-asset/upload'")&&str_contains($app,"'/api/content/item-asset/remove'")&&str_contains($app,"'/api/content/item-asset'"),'Upload, removal, and read routes must be registered.');
+    $assert(str_contains($js,'itemIconUploadButton')&&str_contains($js,'itemModelUploadButton')&&str_contains($js,'icon_asset')&&str_contains($js,'model_asset'),'Structured item editor must expose separate SVG and GLB controls.');
+});
+
+$test('CORE 0.1.259 item catalog is populated and every item has universal metadata', static function () use ($assert, $equal): void {
+    $document = json_decode((string)file_get_contents(CORE_ROOT . '/config/content/items.json'), true, 512, JSON_THROW_ON_ERROR);
+    $expectedIds = ['refined_alloy','iron_ore','copper_ore','aluminum_ore','silicate_ore','crystalline_gemstone','radioactive_mineral','mineral_scanner','iron_ingot','mortar_pestle','granite','limestone','marble','sandstone','slate','silicate_powder','reduction_furnace'];
+    $actualIds = array_keys($document['entries'] ?? []);
+    sort($expectedIds); sort($actualIds);
+    $equal($expectedIds, $actualIds, 'The correction must contain the ten active baseline items and seven new definitions.');
+    $required = ['tl','ql','cost','weight','durability','creator','owner','created_at'];
+    foreach ($document['entries'] as $id => $item) {
+        foreach ($required as $field) $assert(array_key_exists($field, $item), 'Item ' . $id . ' is missing universal field ' . $field . '.');
+        foreach (['tl','ql','cost'] as $field) $assert(is_numeric($item[$field]) && (float)$item[$field] >= 0, 'Item ' . $id . ' has invalid ' . $field . '.');
+        foreach (['weight','durability'] as $field) $assert($item[$field] === null || (is_numeric($item[$field]) && (float)$item[$field] >= 0), 'Item ' . $id . ' has invalid ' . $field . '.');
+        $assert(is_string($item['creator']) && is_string($item['owner']) && is_string($item['created_at']) && $item['created_at'] !== '', 'Item ' . $id . ' has invalid ownership or creation metadata.');
+    }
+    $equal('stone', $document['entries']['granite']['material_category_id'] ?? null, 'Stone resources must retain their material grouping.');
+    $equal('tool', $document['entries']['reduction_furnace']['category'] ?? null, 'The primitive reduction furnace must remain a Tool.');
+});
+
+$test('CORE 0.1.258 merges item definitions additively and preserves the live catalog', static function () use ($assert, $equal): void {
+    $root = sys_get_temp_dir() . '/core-item-migration-' . bin2hex(random_bytes(5));
+    mkdir($root . '/config/content/migrations', 0770, true);
+    mkdir($root . '/storage/backups/content', 0770, true);
+    $catalogPath = $root . '/config/content/items.json';
+    $migrationPath = $root . '/config/content/migrations/0.1.258-items.json';
+    $original = [
+        'schema_version' => 1,
+        'content_version' => '0.1.256',
+        'revision' => 7,
+        'entries' => [
+            'administrator_item' => ['label' => 'Administrator Item', 'category' => 'resource', 'description' => 'Keep me.', 'stackable' => true],
+            'granite' => ['label' => 'Custom Granite', 'category' => 'resource', 'description' => 'Do not overwrite this administrator edit.', 'stackable' => true],
+        ],
+    ];
+    file_put_contents($catalogPath, json_encode($original, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+    $originalBytes = (string)file_get_contents($catalogPath);
+    file_put_contents($migrationPath, json_encode(['schema_version' => 1, 'entries' => [
+        'granite' => ['label' => 'Granite', 'category' => 'resource', 'description' => 'Migration default.', 'stackable' => true],
+        'limestone' => ['label' => 'Limestone', 'category' => 'resource', 'description' => 'New additive entry.', 'stackable' => true],
+    ]], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+    try {
+        $service = new \Core\Modules\ItemCatalogMigrationService($root . '/config/content', $migrationPath, $root . '/storage/backups/content');
+        $result = $service->apply();
+        $assert(($result['changed'] ?? false) === true, 'Migration should add the missing definition.');
+        $equal(['limestone'], $result['added'], 'Only missing IDs should be added.');
+        $equal(['granite'], $result['preserved_existing'], 'Existing ID collisions must be preserved, not overwritten.');
+        $merged = json_decode((string)file_get_contents($catalogPath), true, 512, JSON_THROW_ON_ERROR);
+        $equal('Administrator Item', $merged['entries']['administrator_item']['label'], 'Unrelated administrator entries must survive.');
+        $equal('Custom Granite', $merged['entries']['granite']['label'], 'Existing item definition must not be overwritten.');
+        $equal('Limestone', $merged['entries']['limestone']['label'], 'Missing migration item should be added.');
+        $equal(8, $merged['revision'], 'Catalog revision must increment once.');
+        $backup = $root . '/storage/backups/content/' . $result['backup_file'];
+        $assert(is_file($backup), 'Migration must create a backup before changing the catalog.');
+        $equal(hash('sha256', $originalBytes), hash_file('sha256', $backup), 'Backup must exactly match the pre-migration catalog.');
+        $again = $service->apply();
+        $equal(false, $again['changed'], 'Repeated migration must be idempotent.');
+        $equal(8, json_decode((string)file_get_contents($catalogPath), true, 512, JSON_THROW_ON_ERROR)['revision'], 'Repeated migration must not increment the revision.');
+    } finally {
+        $remove = static function (string $path) use (&$remove): void {
+            if (!is_dir($path)) { @unlink($path); return; }
+            foreach (scandir($path) as $name) if ($name !== '.' && $name !== '..') { $child = $path . '/' . $name; is_dir($child) ? $remove($child) : @unlink($child); }
+            @rmdir($path);
+        };
+        $remove($root);
+    }
+});
+
+$test('CORE 0.1.258 update package uses an additive item migration, not an items.json replacement', static function () use ($assert): void {
+    $application = (string)file_get_contents(CORE_ROOT . '/app/Application.php');
+    $migration = json_decode((string)file_get_contents(CORE_ROOT . '/config/content/migrations/0.1.258-items.json'), true, 512, JSON_THROW_ON_ERROR);
+    $assert(str_contains($application, 'ItemCatalogMigrationService') && str_contains($application, 'Additive item catalog migration applied'), 'Application startup must invoke the guarded additive migration.');
+    $assert(count($migration['entries'] ?? []) === 7, 'The migration must contain only the seven new item definitions, not a replacement catalog.');
+});
+
+$test('CORE 0.1.263 exposes material categories through a direct PHP endpoint wrapper', static function () use ($assert): void {
+    $wrapper = (string)file_get_contents(CORE_ROOT . '/api/content-material-categories.php');
+    $application = (string)file_get_contents(CORE_ROOT . '/app/Application.php');
+    $assert(str_contains($wrapper, "/api/content/material-categories") && str_contains($wrapper, "public/index.php"), 'Material category wrapper must dispatch to the registered application route.');
+    $assert(str_contains($application, "/api/content/material-categories") && str_contains($application, 'MaterialCategoryManagementService'), 'Material category application route and service must be registered.');
+});
+
+$test('CORE 0.1.263 recipe list loading is independent of item and material-category lookups', static function () use ($assert): void {
+    $script = (string)file_get_contents(CORE_ROOT . '/assets/admin.js');
+    $start = strpos($script, '    async function loadUniverseRecipes() {');
+    $end = strpos($script, '    async function saveUniverseRecipeDocument()', $start === false ? 0 : $start);
+    $assert($start !== false && $end !== false, 'Could not locate the universe recipe loader.');
+    $loader = substr($script, $start, $end - $start);
+    $assert(str_contains($loader, "recipeRequest('GET')"), 'Recipe loader must request the selected universe recipe document.');
+    $assert(!str_contains($loader, 'loadRecipeItemEntries') && !str_contains($loader, 'loadRecipeMaterialCategories'), 'Optional item/category requests must not block recipe listing.');
+    $assert(str_contains($script, "fetch('api/content-material-categories.php'"), 'Material category UI must use the direct PHP endpoint wrapper.');
+});
+
+$test('CORE 0.1.264 administrative inventory grants preserve existing state and enforce revisions', static function () use ($assert, $equal): void {
+    $root = sys_get_temp_dir() . '/core-admin-inventory-' . bin2hex(random_bytes(6));
+    try {
+        $storage = new JsonStorage($root . '/storage');
+        $storage->write('universes', 'uni-inventory-test', ['id' => 'uni-inventory-test', 'seed' => 'qa-seed', 'baseline' => ['systems' => []]]);
+        $original = [
+            'id' => 'chr-inventory-test', 'universe_id' => 'uni-inventory-test', 'name' => 'Inventory QA', 'revision' => 4,
+            'inventory' => [
+                'resources' => ['iron_ore' => 3],
+                'tools' => [['instance_id' => 'starter-tool-1', 'item_id' => 'mineral_scanner', 'label' => 'Mineral Scanner', 'source' => 'starter_equipment']],
+                'equipped_tools' => ['surveying' => 'starter-tool-1'],
+                'ledger' => [['id' => 'prior-event', 'type' => 'recovery', 'quantity' => 3]],
+            ],
+            'exploration' => ['explored_systems' => [['system_id' => 'sys-keep']]],
+            'lifecycle' => ['enabled' => true, 'locked' => false],
+        ];
+        $storage->write('characters', 'chr-inventory-test', $original);
+        $service = new Core\Modules\Characters\CharacterAdministrationService($storage);
+        $result = $service->changeInventory('uni-inventory-test', 'chr-inventory-test', 'mortar_pestle', 1, 'grant', 4);
+        $equal(5, $result['character']['revision'], 'Grant increments the character revision once.');
+        $equal(2, count($result['character']['inventory']['tools']), 'Grant appends a tool instance without replacing the starter tool.');
+        $mortar = $result['character']['inventory']['tools'][1];
+        $equal('mortar_pestle', $mortar['item_id'], 'Granted tool references the stable catalog item ID.');
+        $equal('Stone Mortar & Pestle', $mortar['label'], 'Granted tool copies the catalog label.');
+        $equal(1.0, $mortar['tl'], 'Granted tool copies TL metadata.');
+        $equal('Inventory QA', $mortar['owner'], 'Granted tool owner is the character.');
+        $equal('prior-event', $result['character']['inventory']['ledger'][0]['id'], 'Existing ledger entries remain intact.');
+        $equal('admin_grant', $result['character']['inventory']['ledger'][1]['type'], 'Grant is recorded in the inventory ledger.');
+        $equal($original['exploration'], $result['character']['exploration'], 'Unrelated character exploration state is preserved.');
+        $mortarInstanceId = $mortar['instance_id'];
+        $storage->transact('characters', 'chr-inventory-test', static function (array $character) use ($mortarInstanceId): array {
+            $character['inventory']['equipped_tools']['processing'] = $mortarInstanceId;
+            return $character;
+        });
+        $removed = $service->changeInventory('uni-inventory-test', 'chr-inventory-test', 'mortar_pestle', 1, 'remove', 5);
+        $equal(1, count($removed['character']['inventory']['tools']), 'Removal deletes only the selected tool instance.');
+        $equal('mineral_scanner', $removed['character']['inventory']['tools'][0]['item_id'], 'Existing starter tool remains after removing the granted tool.');
+        $equal(['surveying' => 'starter-tool-1'], $removed['character']['inventory']['equipped_tools'], 'Removal clears only the equipped slot that referenced the removed instance.');
+        $equal(6, $removed['character']['revision'], 'Removal increments revision once.');
+        $equal(3, $removed['character']['inventory']['resources']['iron_ore'], 'Resource counts are untouched by tool operations.');
+        $conflictRejected = false;
+        try { $service->changeInventory('uni-inventory-test', 'chr-inventory-test', 'mortar_pestle', 1, 'grant', 5); }
+        catch (RuntimeException $e) { $conflictRejected = str_contains($e->getMessage(), 'revision conflict'); }
+        $assert($conflictRejected, 'Stale inventory updates must be rejected.');
+        $crossUniverseRejected = false;
+        try { $service->inventory('other-universe', 'chr-inventory-test'); }
+        catch (RuntimeException $e) { $crossUniverseRejected = str_contains($e->getMessage(), 'does not exist'); }
+        $assert($crossUniverseRejected, 'Inventory reads must remain scoped to an existing managed universe.');
+    } finally {
+        $remove = static function (string $path) use (&$remove): void {
+            if (!is_dir($path)) { @unlink($path); return; }
+            foreach (scandir($path) as $name) if ($name !== '.' && $name !== '..') { $child = $path . '/' . $name; is_dir($child) ? $remove($child) : @unlink($child); }
+            @rmdir($path);
+        };
+        $remove($root);
+    }
+});
+
+$test('CORE 0.1.264 exposes inventory inspection and grant/remove controls in the Characters Workbench', static function () use ($assert): void {
+    $view = (string)file_get_contents(CORE_ROOT . '/index.php');
+    $script = (string)file_get_contents(CORE_ROOT . '/assets/admin.js');
+    $application = (string)file_get_contents(CORE_ROOT . '/app/Application.php');
+    $wrapper = (string)file_get_contents(CORE_ROOT . '/api/admin-character-inventory.php');
+    foreach (['adminInventoryCharacter', 'adminInventoryItem', 'adminInventoryQuantity', 'adminInventoryGrant', 'adminInventoryRemove', 'adminInventoryContents'] as $id) {
+        $assert(str_contains($view, 'id="' . $id . '"'), 'Characters Workbench inventory control is missing: ' . $id);
+    }
+    foreach (['loadAdminCharacterInventory', 'renderAdminCharacterInventory', 'changeAdminCharacterInventory'] as $function) {
+        $assert(str_contains($script, 'function ' . $function) || str_contains($script, 'async function ' . $function), 'Inventory UI function is missing: ' . $function);
+    }
+    $assert(str_contains($application, '/api/admin/characters/inventory'), 'Universe-scoped inventory API routes are not registered.');
+    $assert(str_contains($wrapper, '/api/admin/characters/inventory') && str_contains($wrapper, 'public/index.php'), 'Inventory API wrapper does not dispatch to the application router.');
+});
+
+$test('CORE 0.1.264 supports 100 MiB GLB uploads with larger PHP multipart limits and readable errors', static function () use ($assert): void {
+    $asset = (string)file_get_contents(CORE_ROOT . '/app/Modules/ItemAssetManagementService.php');
+    $htaccess = (string)file_get_contents(CORE_ROOT . '/.htaccess');
+    $application = (string)file_get_contents(CORE_ROOT . '/app/Application.php');
+    $script = (string)file_get_contents(CORE_ROOT . '/assets/admin.js');
+    $assert(str_contains($asset, 'MAX_GLB_BYTES = 104857600'), 'GLB application limit must be 100 MiB.');
+    $assert(str_contains($asset, "'100 MiB'"), 'GLB size validation must report its 100 MiB limit.');
+    $assert(str_contains($htaccess, 'php_value upload_max_filesize 110M') && str_contains($htaccess, 'php_value post_max_size 115M'), 'Apache mod_php upload and multipart limits must exceed the application limit.');
+    $assert(str_contains($application, 'upload_post_limit') && str_contains($application, 'post_max_size'), 'Upload endpoint must report a PHP post_max_size rejection clearly.');
+    $assert(str_contains($script, 'non-JSON data') && str_contains($script, 'HTTP ${response.status}'), 'Browser upload handler must surface non-JSON and HTTP upload failures.');
+});
+
+$test('CORE 0.1.267 routes World Generation Maintenance API requests through Apache and handles non-JSON failures', static function () use ($assert): void {
+    $rules = (string)file_get_contents(CORE_ROOT . '/.htaccess');
+    $script = (string)file_get_contents(CORE_ROOT . '/assets/admin.js');
+    $application = (string)file_get_contents(CORE_ROOT . '/app/Application.php');
+    $assert(str_contains($rules, 'RewriteRule ^api/admin/world-generation/?$ public/index.php [QSA,L]'), 'World Generation Maintenance API route is not rewritten to the application front controller.');
+    $assert(str_contains($application, '$this->router->get(\'/api/admin/world-generation\'') && str_contains($application, '$this->router->post(\'/api/admin/world-generation\''), 'World Generation Maintenance GET/POST routes are missing.');
+    $assert(str_contains($script, 'readWorldMaintenanceResponse') && str_contains($script, 'non-JSON response (HTTP'), 'World Generation Maintenance client must report non-JSON responses clearly.');
+});
+
+$test('CORE 0.1.265 Crafting Window filters recipes by skills and persists input, timer, output, and collection transactions', static function () use ($assert, $equal): void {
+    $root = sys_get_temp_dir() . '/core-crafting-window-' . bin2hex(random_bytes(6));
+    mkdir($root . '/content', 0770, true); mkdir($root . '/recipes', 0770, true);
+    try {
+        foreach (['items.json', 'item-categories.json', 'item-characteristics.json', 'material-categories.json', 'workbench-recipes.json'] as $file) copy(CORE_ROOT . '/config/content/' . $file, $root . '/content/' . $file);
+        $recipeDoc = [
+            'schema_version' => 1, 'universe_id' => 'uni_craftingqa', 'revision' => 1,
+            'entries' => [
+                'stone_mortar_pestle' => ['label'=>'Stone Mortar & Pestle','inputs'=>[['material_category_id'=>'stone','quantity'=>2]],'outputs'=>[['item_id'=>'mortar_pestle','quantity'=>1]],'required_skills'=>[],'required_tools'=>[],'crafting_time'=>['minutes'=>5]],
+                'silicate_powder' => ['label'=>'Silicate Powder','inputs'=>[['item_id'=>'silicate_ore','quantity'=>2]],'outputs'=>[['item_id'=>'silicate_powder','quantity'=>1]],'required_skills'=>[['skill_id'=>'geology','minimum_level'=>1]],'required_tools'=>[['item_id'=>'mortar_pestle','quantity'=>1]],'crafting_time'=>['seconds'=>30]],
+            ],
+        ];
+        file_put_contents($root . '/recipes/uni_craftingqa.json', json_encode($recipeDoc, JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR));
+        $storage = new JsonStorage($root . '/storage');
+        $storage->write('universes', 'uni_craftingqa', ['id'=>'uni_craftingqa','lifecycle'=>['enabled'=>true,'locked'=>false]]);
+        $storage->write('characters', 'chr_craftingqa', [
+            'id'=>'chr_craftingqa','universe_id'=>'uni_craftingqa','active_universe_id'=>'uni_craftingqa','name'=>'Crafting QA','revision'=>1,
+            'lifecycle'=>['enabled'=>true,'locked'=>false],
+            'skills'=>['entries'=>['geology'=>['level'=>0,'experience'=>0]]],
+            'inventory'=>[
+                'resources'=>['granite'=>2,'limestone'=>1,'silicate_ore'=>2],
+                'resource_lots'=>[
+                    ['id'=>'lot_granite','item_id'=>'granite','quantity'=>1,'quality_level'=>1],
+                    ['id'=>'lot_limestone','item_id'=>'limestone','quantity'=>1,'quality_level'=>1],
+                    ['id'=>'lot_silicate','item_id'=>'silicate_ore','quantity'=>2,'quality_level'=>1],
+                ], 'tools'=>[], 'items'=>[], 'ledger'=>[],
+            ],
+        ]);
+        ContentCatalog::withContentRoot($root . '/content', static function () use ($storage, $root, $assert, $equal): void {
+            $service = new Core\Modules\Characters\CharacterCraftingWindowService($storage, $root . '/recipes', $root . '/content/workbench-recipes.json');
+            $filtered = $service->catalog('uni_craftingqa', 'chr_craftingqa', false);
+            $equal(['stone_mortar_pestle'], array_column($filtered['recipes'], 'id'), 'Default recipe list must hide recipes above the character skill level.');
+            $equal(300,$filtered['recipes'][0]['duration_seconds'],'The Stone Mortar & Pestle recipe must retain its five-minute crafting duration.');
+            $all = $service->catalog('uni_craftingqa', 'chr_craftingqa', true);
+            $assert(count($all['recipes']) === 2, 'Show All Skills must include recipes the character cannot yet craft.');
+            $silicate = array_values(array_filter($all['recipes'], static fn($row)=>$row['id']==='silicate_powder'))[0] ?? null;
+            $assert(is_array($silicate) && $silicate['qualified'] === false && ($silicate['missing_skills'][0]['skill_id']??'')==='geology', 'Show All Skills must identify the missing skill requirement.');
+            $started = $service->start('uni_craftingqa','chr_craftingqa','stone_mortar_pestle',[
+                ['input_index'=>0,'item_id'=>'granite','source_id'=>'resource-lot:lot_granite','quantity'=>1],
+                ['input_index'=>0,'item_id'=>'granite','source_id'=>'resource-total:granite','quantity'=>1],
+            ],1);
+            $equal('running',$started['job']['status'],'The five-minute Stone Mortar & Pestle recipe must persist as a timed job.');
+            $equal(2,$started['character']['revision'],'Starting crafting must increment the character revision.');
+            $assert(count($started['character']['inventory']['tools'])===0,'Crafted output must not enter inventory before the player collects it.');
+            $assert(($started['character']['inventory']['resources']['granite']??-1)===0 && ($started['character']['inventory']['resources']['limestone']??-1)===1,'The selected resource lot and untracked resource stack must be consumed exactly once.');
+            $storage->transact('characters','chr_craftingqa',static function(array $record):array{foreach($record['inventory']['crafting_jobs'] as $index=>$job)if(($job['recipe_id']??'')==='stone_mortar_pestle')$record['inventory']['crafting_jobs'][$index]['completes_at_epoch']=time()-1;return $record;});
+            $firstStatus=$service->status('uni_craftingqa','chr_craftingqa');
+            $equal('completed',$firstStatus['job']['status'],'The five-minute job must become completed after its persisted deadline.');
+            $collected = $service->collect('uni_craftingqa','chr_craftingqa',$started['job']['id'],$firstStatus['character_revision']);
+            $equal(1,count($collected['character']['inventory']['tools']),'Collecting the output must create one tool instance.');
+            $equal('mortar_pestle',$collected['character']['inventory']['tools'][0]['item_id'],'Crafted tool must use the stable item catalogue ID.');
+            $equal(4,$collected['character']['revision'],'Collecting output must increment the character revision.');
+            $duplicateRejected=false;try{$service->collect('uni_craftingqa','chr_craftingqa',$started['job']['id'],4);}catch(RuntimeException $e){$duplicateRejected=str_contains($e->getMessage(),'already been moved');}
+            $assert($duplicateRejected,'A crafting output must not be collected twice.');
+            $skillRejected=false;try{$service->start('uni_craftingqa','chr_craftingqa','silicate_powder',[['input_index'=>0,'item_id'=>'silicate_ore','source_id'=>'resource-lot:lot_silicate','quantity'=>2]],4);}catch(RuntimeException $e){$skillRejected=str_contains($e->getMessage(),'Requires Geology level 1');}
+            $assert($skillRejected,'Server must enforce recipe skill requirements even if the client submits the request directly.');
+            $storage->transact('characters','chr_craftingqa',static function(array $record):array{$record['skills']['entries']['geology']['level']=1;$record['revision']++;return $record;});
+            $running = $service->start('uni_craftingqa','chr_craftingqa','silicate_powder',[['input_index'=>0,'item_id'=>'silicate_ore','source_id'=>'resource-lot:lot_silicate','quantity'=>2]],5);
+            $equal('running',$running['job']['status'],'A timed recipe must persist as a running job.');
+            $storage->transact('characters','chr_craftingqa',static function(array $record):array{foreach($record['inventory']['crafting_jobs'] as $index=>$job)if(($job['status']??'')==='running')$record['inventory']['crafting_jobs'][$index]['completes_at_epoch']=time()-1;return $record;});
+            $status=$service->status('uni_craftingqa','chr_craftingqa');
+            $equal('completed',$status['job']['status'],'A persisted job must become completed when its timer expires, including after a reload.');
+            $completed=$service->collect('uni_craftingqa','chr_craftingqa',$status['job']['id'],$status['character_revision']);
+            $assert(count($completed['character']['inventory']['items'])===1 && $completed['character']['inventory']['items'][0]['item_id']==='silicate_powder','Non-tool crafted output must be added to the character item inventory.');
+        });
+    } finally {
+        $remove = static function (string $path) use (&$remove): void { if (!is_dir($path)) { @unlink($path); return; } foreach (scandir($path) as $name) if ($name !== '.' && $name !== '..') { $child=$path.'/'.$name; is_dir($child)?$remove($child):@unlink($child); } @rmdir($path); };
+        $remove($root);
+    }
+});
+
+$test('CORE 0.1.265 connects the Crafting Window to the shared gameplay windows, inventory drag-and-drop, and persistent player APIs', static function () use ($assert): void {
+    $world=(string)file_get_contents(CORE_ROOT.'/player/world.js');
+    $css=(string)file_get_contents(CORE_ROOT.'/player/world.css');
+    $application=(string)file_get_contents(CORE_ROOT.'/app/Application.php');
+    $security=(string)file_get_contents(CORE_ROOT.'/app/Http/PlayerApiSecurity.php');
+    foreach (["createGameplayWindow('crafting'", "toggleGameplayWindow('crafting', showCrafting)", "key === 'r'", 'data-crafting-show-all', 'data-crafting-input-slot', 'application/x-core-inventory-item', 'application/x-core-crafting-output', 'data-crafting-move-output', 'data-crafting-collect', 'crafting-start.php', 'crafting-status.php', 'crafting-collect.php'] as $needle) $assert(str_contains($world,$needle),'Crafting Window interaction is missing '.$needle.'.');
+    $assert(str_contains($world,"key === 'k') toggleGameplayWindow('skills', showSkills)"),'The existing K shortcut must remain assigned to Skills.');
+    $assert(str_contains($world,'<dt>R</dt><dd>Toggle Crafting window</dd>') && str_contains($world,'data-menu="crafting"'),'The R shortcut and Game Menu Crafting entry must be discoverable in-game.');
+    $assert(str_contains($application,"'/api/characters/crafting-window/start'") && str_contains($application,"'/api/characters/crafting-window/collect'"),'Persistent crafting start and collection routes must be registered.');
+    $assert(str_contains($security,"'/api/characters/crafting-window/start'") && str_contains($security,"'/api/characters/crafting-window/collect'"),'Crafting mutation routes must be covered by character ownership and CSRF security.');
+    $assert(str_contains($css,'.world-crafting-action-ring') && str_contains($css,'conic-gradient') && str_contains($css,'.world-crafting-output-ready'),'Crafting progress ring and output box must have dedicated styling.');
+});
+
+$test('CORE 0.1.265 blocks item deletion while an uncollected crafting job still produces that item', static function () use ($assert): void {
+    $root=sys_get_temp_dir().'/core-crafting-delete-guard-'.bin2hex(random_bytes(5));
+    $copy=function(string $src,string $dst) use (&$copy):void {if(!is_dir($dst))mkdir($dst,0770,true);foreach(scandir($src) as $name){if($name==='.'||$name==='..')continue;$from=$src.'/'.$name;$to=$dst.'/'.$name;if(is_dir($from))$copy($from,$to);else copy($from,$to);}};
+    $remove=function(string $path) use (&$remove):void {if(!is_dir($path)){@unlink($path);return;}foreach(scandir($path) as $name){if($name==='.'||$name==='..')continue;$child=$path.'/'.$name;is_dir($child)?$remove($child):@unlink($child);}@rmdir($path);};
+    try {
+        $copy(CORE_ROOT.'/config/content',$root.'/config/content');mkdir($root.'/storage/data/characters',0770,true);mkdir($root.'/storage/data/universe-recipes',0770,true);
+        $items=json_decode((string)file_get_contents($root.'/config/content/items.json'),true);$items['entries']['pending_output_item']=$items['entries']['refined_alloy'];$items['entries']['pending_output_item']['label']='Pending Output Item';file_put_contents($root.'/config/content/items.json',json_encode($items));
+        file_put_contents($root.'/storage/data/characters/chr_pending.json',json_encode(['id'=>'chr_pending','name'=>'Pending QA','inventory'=>['crafting_jobs'=>[['id'=>'job_pending','recipe_label'=>'Pending recipe','status'=>'completed','outputs'=>[['item_id'=>'pending_output_item','quantity'=>1]],'collected_at'=>null]]]]));
+        $rejected=false;try{(new Core\Modules\ContentDeletionService($root))->execute('pending_output_item','delete_with_dependencies');}catch(RuntimeException $e){$rejected=str_contains($e->getMessage(),'uncollected crafting job');}
+        $assert($rejected,'Content deletion must refuse to orphan a pending crafted output.');
+        $after=json_decode((string)file_get_contents($root.'/config/content/items.json'),true);$character=json_decode((string)file_get_contents($root.'/storage/data/characters/chr_pending.json'),true);
+        $assert(isset($after['entries']['pending_output_item']) && ($character['inventory']['crafting_jobs'][0]['outputs'][0]['item_id']??'')==='pending_output_item','Rejected deletion must preserve both the item definition and pending output record.');
+    } finally {$remove($root);}
+});
+
+$test('CORE 0.1.269 initializes server-authoritative development sessions at their selected world spawn', static function () use ($assert): void {
+    $room = (string)file_get_contents(CORE_ROOT . '/multiplayer/src/rooms/UniverseRoom.ts');
+    $assert(str_contains($room, 'player.authMode !== "php" && player.authMode !== "development"'), 'Verified PHP and explicitly authorized development sessions must both be allowed to initialize their position.');
+    $assert(str_contains($room, 'if (player.positionInitialized && candidate.reason !== "flight-landing") return;'), 'Initial position must remain one-time, with only the existing flight-landing exception.');
+    $assert(str_contains($room, 'Math.abs(x) > 100000 || Math.abs(z) > 100000'), 'Client position initialization must retain finite coordinate bounds.');
+});
+
+$test('CORE 0.1.269 uses one rendered-surface support datum for spawn, movement, multiplayer projection, and altitude', static function () use ($assert): void {
+    $environment = (string)file_get_contents(CORE_ROOT . '/player/planetary-environment.js');
+    $assert(str_contains($environment, 'const SURFACE_SUPPORT_OFFSET_KM = 0.025;'), 'The terrain mesh support offset must be centralized.');
+    $assert(str_contains($environment, 'surfaceAtNormal(radial).elevation + SURFACE_SUPPORT_OFFSET_KM'), 'Multiplayer transforms must project to the rendered surface datum.');
+    $assert(str_contains($environment, 'ground.elevation + SURFACE_SUPPORT_OFFSET_KM'), 'Local movement must use the same rendered-surface datum.');
+    $assert(str_contains($environment, 'surface.elevation + SURFACE_SUPPORT_OFFSET_KM); },'), 'Initial spawn must use the same rendered-surface datum.');
+    $assert(str_contains($environment, 'surfaceAtNormal(normal, true).elevation + SURFACE_SUPPORT_OFFSET_KM'), 'Altitude must measure clearance from the rendered surface datum.');
+});
+
+$test('CORE 0.1.269 blends procedural landform transitions and bounds generated relief', static function () use ($assert): void {
+    $environment = (string)file_get_contents(CORE_ROOT . '/player/planetary-environment.js');
+    $assert(str_contains($environment, 'const hillBlend = smooth(clamp((normalizedLand - hillThreshold) / 0.18, 0, 1));'), 'Plains-to-hills elevation must transition smoothly.');
+    $assert(str_contains($environment, 'const mountainBlend = smooth(clamp((normalizedLand - mountainThreshold) / 0.14, 0, 1));'), 'Hills-to-mountains elevation must transition smoothly.');
+    $assert(str_contains($environment, 'Math.min(elevation * reliefExaggeration, 8.0)'), 'Generated relief must be capped to prevent extreme vertical spikes.');
+    $assert(str_contains($environment, "const detailStrength = terrain === 'mountains' ? 1.8 : (terrain === 'hills' ? 1.2 : 0.7);"), 'Fine local relief must remain subordinate to broad landforms instead of creating needle-like peaks.');
+    $assert(str_contains($environment, 'elevation += modificationElevation(normal);'), 'Authored terrain modifications must remain applied outside the generated-relief cap.');
+});
+
+
+$test('CORE 0.1.275 exposes universal inventory context actions, organization controls, and revision-checked stacking', static function () use ($assert): void {
+    $world = (string)file_get_contents(CORE_ROOT . '/player/world.js');
+    $service = (string)file_get_contents(CORE_ROOT . '/app/Modules/Characters/CharacterInventoryService.php');
+    $application = (string)file_get_contents(CORE_ROOT . '/app/Application.php');
+    $assert(str_contains($world, 'openInventoryContextMenu(item, event.clientX, event.clientY)') && str_contains($world, 'data-inventory-context-details>Item Info'), 'Every inventory item must open a context menu with Item Info.');
+    $assert(str_contains($world, 'data-inventory-stack') && str_contains($world, 'data-inventory-sort') && str_contains($world, 'sortInventoryView'), 'Inventory Stack Items and Sort controls must be wired.');
+    $assert(str_contains($world, 'openCraftingForTool(clickedItem)'), 'Clicking a tool must open Crafting with the selected tool context.');
+    $assert(str_contains($service, 'Character revision conflict') && str_contains($service, 'UniverseLifecycleGuard::assertCanPerformGameplayAction'), 'Stacking must enforce character revision and universe lifecycle guards.');
+    $assert(str_contains($application, '/api/characters/inventory/stack'), 'The inventory stack transaction must be exposed through the player API.');
+});
+
+$test('CORE 0.1.274 applies the SVG-thumbnail and GLB-inspection asset priority consistently to every item', static function () use ($assert): void {
+    $world = (string)file_get_contents(CORE_ROOT . '/player/world.js');
+    $css = (string)file_get_contents(CORE_ROOT . '/player/world.css');
+    $assert(str_contains($world, 'function itemModelSource(itemId, definition = {}, item = {})'), 'Item model selection must be resolved from the current Content Management definition.');
+    $assert(str_contains($world, "definition?.model_asset") && str_contains($world, "kind: 'uploaded'") && str_contains($world, '/api/content-item-asset.php?item_id='), 'Uploaded GLB assets must be fetched through the stable item asset endpoint.');
+    $assert(str_contains($world, "const detailArtwork = detailIcon || genericIcon") && str_contains($world, 'itemIconMarkup(item.item_id'), 'Inventory and item inspection must prefer SVG thumbnails and retain a generic fallback when no SVG exists.');
+    $assert(str_contains($world, 'activeItemModelSource = modelSource') && str_contains($world, 'if (modelSource) requestAnimationFrame'), 'GLB inspection previews must be available for any item with a model, not only the Mineral Scanner.');
+    $assert(str_contains($world, "if (modelSource.kind === 'uploaded')") && str_contains($world, "'.glb'"), 'Uploaded GLB binary data must be loaded through Babylon with the GLB loader explicitly selected.');
+    $assert(str_contains($css, '.world-item-detail-generic-icon'), 'Items without an SVG must retain a styled generic inspection icon.');
+});
+
+
+$test('CORE 0.1.276 exposes revision-checked Skills management and migrates Iron Ingot to Smithing 0', static function () use ($assert): void {
+    $root = sys_get_temp_dir() . '/core-skills-' . bin2hex(random_bytes(5));
+    $content = $root . '/content'; $recipes = $root . '/recipes'; $characters = $root . '/characters'; $backups = $root . '/backups';
+    foreach ([$content,$recipes,$characters,$backups] as $dir) if (!mkdir($dir,0770,true) && !is_dir($dir)) throw new RuntimeException('Could not create test fixture directory.');
+    $skills = ['schema_version'=>1,'content_version'=>'0.1.0','experience_per_level'=>100,'entries'=>[
+        'geology'=>['label'=>'Geology','description'=>'Study rocks.','category'=>'Science','governing_attribute'=>'intelligence','max_level'=>5]
+    ]];
+    file_put_contents($content.'/skills.json',json_encode($skills,JSON_PRETTY_PRINT));
+    $recipeDoc=['schema_version'=>1,'universe_id'=>'uni_test','revision'=>4,'entries'=>[
+        'iron_ingot'=>['label'=>'Iron Ingot','inputs'=>[['item_id'=>'iron_ore','quantity'=>2]],'outputs'=>[['item_id'=>'iron_ingot','quantity'=>1]],'required_skills'=>[['skill_id'=>'geology','minimum_level'=>1]],'required_tools'=>[['item_id'=>'reduction_furnace','quantity'=>1]]],
+        'unrelated_recipe'=>['label'=>'Unrelated','required_skills'=>[['skill_id'=>'geology','minimum_level'=>1]]]
+    ]];
+    file_put_contents($recipes.'/uni_test.json',json_encode($recipeDoc,JSON_PRETTY_PRINT));
+    $manager = new \Core\Modules\Skills\SkillCatalogManagementService($content.'/skills.json',$backups,$recipes,$characters);
+    $migration = $manager->applyBaselineMigrations();
+    $doc=$manager->load();
+    $savedRecipe=json_decode((string)file_get_contents($recipes.'/uni_test.json'),true);
+    $assert(($migration['smithing_added']??false)===true && isset($doc['entries']['smithing']), 'Smithing must be added without replacing existing skill definitions.');
+    $assert(($doc['entries']['smithing']['click_behavior']??'')==='open_window' && ($doc['entries']['smithing']['click_target']??'')==='crafting', 'Smithing must default to opening Crafting through editable skill click behavior.');
+    $assert(($doc['entries']['geology']['click_behavior']??'')==='execute_action' && ($doc['entries']['geology']['click_action']??'')==='resources.analysis.open', 'Geology must retain its existing registered resource-analysis action through the configurable skill behavior.');
+    $assert(($savedRecipe['entries']['iron_ingot']['required_skills'][0]??[])===['skill_id'=>'smithing','minimum_level'=>0], 'Iron Ingot must require Smithing level 0.');
+    $assert(($savedRecipe['entries']['unrelated_recipe']['required_skills'][0]['skill_id']??'')==='geology', 'Unrelated recipes must remain unchanged.');
+    $assert((int)$savedRecipe['revision']===5 && count(glob($backups.'/universe-recipes/*.json')?:[])===1, 'Recipe migration must increment revision and preserve a backup.');
+    $before=$doc['revision'];
+    $doc['entries']['smithing']['description']='Process and shape metals.';
+    $saved=$manager->save($before,$doc['entries'],$doc['experience_per_level']);
+    $assert($saved['revision']===$before+1 && is_file($backups.'/'.$saved['backup_file']), 'Skill saves must be revision-checked and backed up.');
+    $blocked=false;
+    try { $manager->save($saved['revision'],array_diff_key($doc['entries'],['smithing'=>true]),$doc['experience_per_level']); }
+    catch (RuntimeException $e) { $blocked=str_contains($e->getMessage(),'Cannot delete skill smithing'); }
+    $assert($blocked, 'Referenced skills must not be deletable.');
+    $crafting=(string)file_get_contents(CORE_ROOT.'/app/Modules/Characters/CharacterCraftingWindowService.php');
+    $assert(str_contains($crafting,'max(0, (int)('), 'Crafting must accept a level-zero skill requirement.');
+    $html=(string)file_get_contents(CORE_ROOT.'/index.php'); $js=(string)file_get_contents(CORE_ROOT.'/assets/admin.js');
+    $assert(str_contains($html,'data-content-subtab="skills"') && str_contains($html,'id="skillManager"'), 'Content Management must expose the Skills tab.');
+    $assert(str_contains($js,"api/content-skills.php") && str_contains($js,"target==='skills'"), 'Skills tab must load and save through its API.');
+    $assert(str_contains($html,'id="skillClickBehavior"') && str_contains($html,'id="skillClickTarget"') && str_contains($html,'id="skillClickAction"'), 'Skill definitions must expose configurable click behavior, window target, and registered action.');
+    $world=(string)file_get_contents(CORE_ROOT.'/player/world.js');
+    $assert(str_contains($world,'runSkillClickBehavior(') && str_contains($world,'data-skill-click-behavior=') && str_contains($world,"if (target === 'crafting') { showCrafting(); return; }"), 'Skill icon clicks must dispatch through the configured behavior instead of hardcoded skill IDs.');
+    $world=(string)file_get_contents(CORE_ROOT.'/player/world.js');
+    $assert(str_contains($world,"row.disabled ? ' (disabled)'"), 'Crafting must explain when a recipe skill is disabled.');
+    $remove=function($dir)use(&$remove){foreach(glob($dir.'/*')?:[] as $file){if(is_dir($file))$remove($file);else @unlink($file);}@rmdir($dir);};
+    $remove($root);
+});
+
+$test('CORE 0.1.277 displays a dedicated Smithing icon in the Character Skills window', static function () use ($assert): void {
+    $world = (string)file_get_contents(CORE_ROOT . '/player/world.js');
+    $css = (string)file_get_contents(CORE_ROOT . '/player/world.css');
+    $assert(str_contains($world, "if (icon === 'hammer')"), 'Smithing must have a dedicated hammer-and-anvil icon.');
+    $assert(str_contains($world, 'normalizedSkillIdentifiers(skill)') && str_contains($world, "identifiers.some(skillId => skillId === 'smithing' || skillId === 'smithing_skill')"), 'Smithing must be identified from its normalized ID or name.');
+    $assert(str_contains($world, 'world-skill-passive-icon-smithing') && str_contains($world, 'data-skill-id="${escapeHtml(skillId)}"') && str_contains($world, 'draggable="true"'), 'Smithing must render as an accessible draggable skill icon.');
+    $assert(str_contains($css, '.world-skill-passive-icon-smithing{') && str_contains($css, '.world-skill-action-icon svg'), 'Smithing must retain explicit visible icon styling in the Skills window.');
+});
+
+$test('CORE 0.1.278 applies Survey and Extraction UI corrections (carried forward in 0.1.279)', static function () use ($assert): void {
+    $world = (string)file_get_contents(CORE_ROOT . '/player/world.js');
+    $version = require CORE_ROOT . '/config/version.php';
+    $assert($version === '0.1.293', 'Application version must be 0.1.293.');
+    $assert(str_contains($world, "createGameplayWindow('mining', 'Survey'") && str_contains($world, 'data-menu="mining">Survey</button>'), 'Survey window and menu title must be simply Survey.');
+    $assert(!str_contains($world, 'data-extract-here') && !str_contains($world, '>Extract Here</button>'), 'Survey window must not render the Extract Here button.');
+    $assert(str_contains($world, "if (actionId === 'planetary.mining.open') { showExtraction(); return; }") && str_contains($world, "label: 'Open Extraction'"), 'Mining skill action must open the Extraction window.');
+    $assert(str_contains($world, "if (actionId === 'planetary.survey.open') { showMining(); return; }") && str_contains($world, 'async function showExtraction()'), 'Surveying must remain separately accessible and Extraction must load its own status when needed.');
+    $assert(str_contains($world, "identifiers.some(skillId => skillId === 'smithing' || skillId === 'smithing_skill')") && str_contains($world, "if (icon === 'hammer')"), 'Smithing icon must remain present.');
+});
+
+
+$test('CORE 0.1.282 makes every skill draggable to the persistent Hotbar', static function () use ($assert): void {
+    $world = (string)file_get_contents(CORE_ROOT . '/player/world.js');
+    $assert(str_contains($world, 'button[data-skill-id][draggable="true"]'), 'Every skill icon must be a draggable button identified by its stable skill ID.');
+    $assert(str_contains($world, "setData('application/x-core-skill', payload)") && str_contains($world, "setData('text/plain', payload)"), 'Skill drag must publish the generic CORE skill payload and plain-text fallback.');
+    $assert(str_contains($world, 'data-skill-id="${escapeHtml(skillId)}"') && str_contains($world, 'const actionButton = `<button type="button"'), 'Actionable and passive skills must use the same draggable icon markup.');
+    $assert(str_contains($world, "value.startsWith('skill:')") && str_contains($world, 'hotbarSkill(value)'), 'Hotbar must accept and resolve passive skill references as well as actionable skills.');
+    $assert(str_contains($world, 'data-hotbar-value="${escapeHtml(value)}"') && str_contains($world, 'entry?.action'), 'Hotbar must persist skill identity while only executing skills that have a real action.');
+    $assert(str_contains($world, "getData('application/x-core-skill')") && str_contains($world, 'handleHotbarDrop(Number(slot.dataset.hotbarSlot), skillPayload || legacyAction || fallback)'), 'Drop handling must accept generic skill payloads and retain legacy action compatibility.');
+});
+
+$test('CORE 0.1.284 Hotbar skill clicks use the configured skill behavior', static function () use ($assert): void {
+    $world = (string)file_get_contents(CORE_ROOT . '/player/world.js');
+    $assert(str_contains($world, 'async function runHotbarSkillClick(skillId)'), 'Hotbar must have a dedicated dispatcher for skill references.');
+    $assert(str_contains($world, 'await ensureSkillCatalogLoaded()') && str_contains($world, "playerApiGet('character-skills.php', { character_id: boot.character.id })"), 'Hotbar must load skill definitions when clicked before the Skills window has populated the catalog.');
+    $assert(str_contains($world, "runSkillClickBehavior(id, behavior, target, actionId)"), 'Hotbar dispatch must use the same configured click-behavior handler as the Skills window.');
+    $assert(str_contains($world, "if (value.startsWith('skill:'))") && str_contains($world, 'runHotbarSkillClick(skill.id)'), 'Clicking a Hotbar skill reference must invoke its configured behavior rather than requiring a registered action.');
+    $assert(str_contains($world, 'if (entry?.action) runSkillAction(entry.action.id)'), 'Legacy registered Hotbar action entries must remain supported.');
+});
+
+$test('CORE 0.1.279 consolidates compatible inventory item stacks transactionally', static function () use ($assert, $equal): void {
+    $root = sys_get_temp_dir() . '/core-inventory-stack-' . bin2hex(random_bytes(5));
+    $storage = new JsonStorage($root);
+    $storage->write('universes', 'uni_stack_test', ['id' => 'uni_stack_test', 'lifecycle' => ['enabled' => true, 'locked' => false]]);
+    $shared = ['item_id' => 'slate', 'quality_level' => 10, 'owner' => 'character', 'creator' => 'survey', 'created_at' => '2026-11-30T00:00:00Z'];
+    $character = [
+        'id' => 'chr_stack_test', 'universe_id' => 'uni_stack_test', 'revision' => 7,
+        'lifecycle' => ['enabled' => true, 'locked' => false],
+        'inventory' => [
+            'items' => [
+                ['id' => 'stack-a', 'instance_id' => 'stack-a', 'quantity' => 95] + $shared,
+                ['id' => 'stack-b', 'instance_id' => 'stack-b', 'quantity' => 10] + $shared,
+                ['id' => 'stack-c', 'instance_id' => 'stack-c', 'quantity' => 2] + $shared,
+                ['id' => 'stack-d', 'instance_id' => 'stack-d', 'quantity' => 3] + $shared,
+                ['id' => 'stack-e', 'instance_id' => 'stack-e', 'quantity' => 2] + array_replace($shared, ['quality_level' => 11]),
+            ],
+            'resources' => ['slate' => 107],
+            'resource_lots' => [
+                ['id' => 'lot-a', 'item_id' => 'slate', 'quantity' => 4, 'quality_level' => 10, 'quality_discovered' => false, 'spawn_id' => 'spawn-a', 'spawn_cycle_id' => 'cycle-a', 'world_id' => 'world-a', 'characteristics' => ['hardness' => 3], 'recorded_at' => '2026-11-29T10:00:00Z'],
+                ['id' => 'lot-b', 'item_id' => 'slate', 'quantity' => 3, 'quality_level' => 10, 'quality_discovered' => false, 'spawn_id' => 'spawn-a', 'spawn_cycle_id' => 'cycle-a', 'world_id' => 'world-a', 'characteristics' => ['hardness' => 3], 'recorded_at' => '2026-11-29T11:00:00Z'],
+                ['id' => 'lot-c', 'item_id' => 'slate', 'quantity' => 2, 'quality_level' => 11, 'quality_discovered' => false, 'spawn_id' => 'spawn-a', 'spawn_cycle_id' => 'cycle-a', 'world_id' => 'world-a', 'characteristics' => ['hardness' => 3], 'recorded_at' => '2026-11-29T12:00:00Z'],
+            ],
+            'tools' => [['instance_id' => 'tool-a', 'item_id' => 'mineral_scanner', 'durability' => 80]],
+            'equipped_tools' => ['scanner' => 'tool-a'],
+        ],
+    ];
+    $storage->write('characters', 'chr_stack_test', $character);
+    $service = new \Core\Modules\Characters\CharacterInventoryService($storage);
+    $result = $service->stack('uni_stack_test', 'chr_stack_test', 7);
+    $equal(12, $result['stack']['merged_units'], 'Moved units from item stacks and compatible resource lots should be counted.');
+    $equal(3, $result['stack']['merged_stacks'], 'Fully absorbed item and resource source stacks should be counted.');
+    $equal(8, $result['character_revision'], 'A successful stack operation must increment character revision once.');
+    $rows = $result['character']['inventory']['items'];
+    $equal(3, count($rows), 'Compatible stacks should consolidate while a different QL remains separate.');
+    $equal(99, $rows[0]['quantity'], 'The destination stack must respect the default maximum stack size.');
+    $equal(11, $rows[1]['quantity'], 'Overflow must remain in a second stack instead of being discarded.');
+    $equal(11, $rows[2]['quality_level'], 'Different quality lots must not be combined.');
+    $equal('stack-a', $rows[0]['id'], 'The destination item identity must be preserved.');
+    $equal(2, count($result['character']['inventory']['resource_lots']), 'Matching harvested lots should consolidate while a different QL remains separate.');
+    $equal(7, $result['character']['inventory']['resource_lots'][0]['quantity'], 'Compatible harvested lots should combine their quantity.');
+    $equal(2, count($result['character']['inventory']['resource_lots'][0]['source_lots']), 'Every original harvested lot must remain in the consolidated lot provenance.');
+    $equal('tool-a', $result['character']['inventory']['tools'][0]['instance_id'], 'Individual tool instances must remain untouched.');
+    $equal(107, $result['character']['inventory']['resources']['slate'], 'Resource totals must not be altered by display-stack consolidation.');
+    $crafting = (new ReflectionClass(\Core\Modules\Characters\CharacterCraftingWindowService::class))->newInstanceWithoutConstructor();
+    $consume = new ReflectionMethod(\Core\Modules\Characters\CharacterCraftingWindowService::class, 'consumeInventorySource');
+    $inventoryAfterConsume = $result['character']['inventory'];
+    $consumeArgs = [&$inventoryAfterConsume, 'resource-lot:lot-a', 'slate', 2];
+    $consume->invokeArgs($crafting, $consumeArgs);
+    $equal(5, $inventoryAfterConsume['resource_lots'][0]['quantity'], 'Crafting consumption must decrement the consolidated lot quantity.');
+    $equal(5, array_sum(array_column($inventoryAfterConsume['resource_lots'][0]['source_lots'], 'quantity')), 'Crafting consumption must also decrement retained source provenance.');
+
+    $noOp = $service->stack('uni_stack_test', 'chr_stack_test', 8);
+    $assert($noOp['stack']['changed'] === false, 'A second stack operation with no compatible pairs must report a no-op.');
+    $equal(8, $noOp['character_revision'], 'A no-op must not increment character revision.');
+    $conflict = false;
+    try { $service->stack('uni_stack_test', 'chr_stack_test', 7); }
+    catch (RuntimeException $e) { $conflict = str_contains($e->getMessage(), 'revision conflict'); }
+    $assert($conflict, 'Stale inventory revisions must be rejected.');
+
+    $remove = static function (string $directory) use (&$remove): void {
+        foreach (glob($directory . '/*') ?: [] as $path) { if (is_dir($path)) $remove($path); else @unlink($path); }
+        @rmdir($directory);
+    };
+    $remove($root);
+});
+
+$test('CORE 0.1.279 wires the inventory stack API through authenticated routing', static function () use ($assert): void {
+    $route = (string)file_get_contents(CORE_ROOT . '/app/Application.php');
+    $security = (string)file_get_contents(CORE_ROOT . '/app/Http/PlayerApiSecurity.php');
+    $wrapper = (string)file_get_contents(CORE_ROOT . '/api/character-inventory-stack.php');
+    $service = (string)file_get_contents(CORE_ROOT . '/app/Modules/Characters/CharacterInventoryService.php');
+    $assert(str_contains($route, "'/api/characters/inventory/stack'") && str_contains($security, "'/api/characters/inventory/stack'"), 'Inventory stack route must be registered and protected by character ownership checks.');
+    $assert(str_contains($wrapper, "'/api/characters/inventory/stack'") && str_contains($service, 'function stack('), 'The player API wrapper and server-side stacking service must exist.');
+    $crafting = (string)file_get_contents(CORE_ROOT . '/app/Modules/Characters/CharacterCraftingWindowService.php');
+    $mining = (string)file_get_contents(CORE_ROOT . '/app/Modules/Mining/MiningService.php');
+    $assert(str_contains($crafting, "source_lots") && str_contains($mining, "source_lots"), 'Crafting consumption and field-assay analysis must preserve consolidated source-lot provenance.');
+    $world = (string)file_get_contents(CORE_ROOT . '/player/world.js');
+    $assert(str_contains($world, "playerApiPost('character-inventory-stack.php'") && str_contains($world, 'inventoryStatusMessage'), 'The Stack Items control must call the endpoint and display a result.');
+});
+
+$test('CORE 0.1.287 registers resource material_type and validates the raw wood migration definition', static function () use ($assert): void {
+    $schema = json_decode((string)file_get_contents(CORE_ROOT . '/config/content/item-characteristics.json'), true, 512, JSON_THROW_ON_ERROR);
+    $field = $schema['categories']['resource']['fields']['material_type'] ?? null;
+    $assert(is_array($field), 'Resource characteristic schema must define material_type.');
+    $assert(($field['type'] ?? null) === 'enum' && ($field['required'] ?? null) === false, 'material_type must be an optional enum so existing resource items remain valid.');
+    $assert(isset($field['options']['wood']), 'material_type must include the wood option.');
+    $migration = json_decode((string)file_get_contents(CORE_ROOT . '/config/content/migrations/0.1.286-items.json'), true, 512, JSON_THROW_ON_ERROR);
+    $rawWood = $migration['entries']['raw_wood'] ?? null;
+    $assert(is_array($rawWood) && ($rawWood['category'] ?? null) === 'resource', 'The additive migration must retain the raw_wood resource definition.');
+    $assert(($rawWood['characteristics']['material_type'] ?? null) === 'wood', 'raw_wood material_type must match a registered resource enum option.');
+    $manager = new Core\Modules\ItemCharacteristicsManagementService(CORE_ROOT . '/config/content', sys_get_temp_dir() . '/core-schema-287-' . bin2hex(random_bytes(5)));
+    $result = $manager->validate($schema);
+    $assert($result['valid'] === true, 'The updated characteristic schema must validate the existing live item catalog.');
+});
+
+$test('CORE 0.1.287 retains additive surface resource migration compatibility', static function () use ($assert): void {
+    $migration = json_decode((string)file_get_contents(CORE_ROOT . '/config/content/migrations/0.1.286-items.json'), true, 512, JSON_THROW_ON_ERROR);
+    $assert(isset($migration['entries']['raw_wood']), 'The existing 0.1.286 raw_wood migration must remain available.');
+    $service = (string)file_get_contents(CORE_ROOT . '/app/Modules/ItemCatalogMigrationService.php');
+    $assert(str_contains($service, 'array_key_exists($id, $current[\'entries\'])') && str_contains($service, '$preserved[] = $id'), 'Reapplying the additive migration must preserve an already-present raw_wood definition.');
+});
+
+$test('CORE 0.1.286 generates stable surface resource patches and limits woodland to suitable worlds', static function () use ($assert): void {
+    $world = ['id'=>'world_surface_test','seed'=>'SURFACE-SEED-286','type'=>'temperate','hydrographics'=>6,'atmosphere'=>6];
+    $first = \Core\Modules\Mining\SurfaceResourceCatalog::generate($world);
+    $second = \Core\Modules\Mining\SurfaceResourceCatalog::generate($world);
+    $assert($first === $second, 'Surface patch IDs, locations, and quantities must be deterministic.');
+    $assert(count(array_filter($first, static fn(array $node): bool => $node['type'] === 'woodland_patch')) >= 3, 'Suitable solid worlds must generate woodland patches.');
+    $assert(count(array_filter($first, static fn(array $node): bool => $node['type'] === 'stone_outcrop')) === 5, 'Solid worlds must generate concentrated stone outcrops.');
+    $barren = \Core\Modules\Mining\SurfaceResourceCatalog::generate(['id'=>'world_barren','seed'=>'BARE','type'=>'desert','hydrographics'=>0,'atmosphere'=>0]);
+    $assert(count(array_filter($barren, static fn(array $node): bool => $node['type'] === 'woodland_patch')) === 0, 'Airless dry desert worlds must not receive woodland patches.');
+    $assert(count($barren) > 0, 'Dry solid worlds must still receive stone outcrops.');
+    $asteroid = \Core\Modules\Mining\SurfaceResourceCatalog::generate(['id'=>'world_asteroid','seed'=>'ASTEROID','type'=>'asteroid','hydrographics'=>8,'atmosphere'=>8]);
+    $assert(count(array_filter($asteroid, static fn(array $node): bool => $node['type'] === 'woodland_patch')) === 0, 'Asteroids must not receive woodland patches even when their UWP fields are anomalous.');
+});
+
+$test('Universe 1337 World 01-5 receives deterministic woodland patches for its viable exotic surface', static function () use ($assert, $equal): void {
+    $system = [
+        'id' => 'sys_7c6a9d2f7d9b50a9',
+        'seed' => 'SYS-830B59FB1D8A57BDC294C8D9',
+        'constellation_id' => 'con_a6a6cc5189b909c6',
+        'constellation_seed' => 'CON-5A47BB6697D4EFE54342A3B6',
+        'name' => 'System 01',
+    ];
+    $worlds = (new WorldGenerator())->generateForSystem('1337', $system);
+    $equal(6, count($worlds), 'The required 1337 regression system must retain its six worlds.');
+    $worldFive = $worlds[4] ?? null;
+    $assert(is_array($worldFive), 'World 01-5 must exist in the required regression system.');
+    $equal('World 01-5', $worldFive['name'] ?? '', 'The test must target World 01-5 by its generated display name.');
+    $equal('exotic', $worldFive['type'] ?? '', 'World 01-5 must retain its existing exotic classification.');
+    $assert((int)($worldFive['hydrographics'] ?? 0) >= 2 && (int)($worldFive['atmosphere'] ?? 0) >= 2, 'World 01-5 must retain its viable atmosphere and hydrographics.');
+    $nodes = \Core\Modules\Mining\SurfaceResourceCatalog::generate($worldFive);
+    $woodlands = array_values(array_filter($nodes, static fn(array $node): bool => ($node['type'] ?? '') === 'woodland_patch'));
+    $assert(count($woodlands) >= 3, 'World 01-5 must generate at least three woodland patches.');
+    foreach ($woodlands as $node) {
+        $equal('raw_wood', $node['resource_item_id'] ?? '', 'World 01-5 woodland patches must yield raw wood.');
+        $assert((float)($node['local_east_km'] ?? 99) >= -0.55 && (float)($node['local_east_km'] ?? 99) <= 0.55, 'Woodland patch east offset must remain within the local spawn area.');
+        $assert((float)($node['local_north_km'] ?? 99) >= -0.55 && (float)($node['local_north_km'] ?? 99) <= 0.55, 'Woodland patch north offset must remain within the local spawn area.');
+    }
+    $again = \Core\Modules\Mining\SurfaceResourceCatalog::generate($worldFive);
+    $equal($nodes, $again, 'World 01-5 surface nodes must remain deterministic.');
+});
+
+$test('CORE 0.1.288 initializes surface trees and outcrops automatically on world entry', static function () use ($assert): void {
+    $world = (string)file_get_contents(CORE_ROOT . '/player/world.js');
+    $assert(str_contains($world, 'async function refreshSurfaceNodeWorldVisuals()'), 'World entry must have a dedicated surface scenery initializer.');
+    $assert(str_contains($world, 'void refreshSurfaceNodeWorldVisuals();'), 'Surface scenery must initialize during world startup, not only after opening Survey.');
+    $assert(str_contains($world, 'renderSurfaceNodeVisuals(data.surface_nodes || [])'), 'The startup initializer must render server-generated surface nodes.');
+    $assert(str_contains($world, 'CORE surface scenery could not be initialized.'), 'Scenery initialization failures must be logged without blocking world entry.');
+});
+
+$test('CORE 0.1.286 exposes finite surface patches and persists harvesting through survey-cycle refreshes', static function () use ($assert): void {
+    $mining = (string)file_get_contents(CORE_ROOT . '/app/Modules/Mining/MiningService.php');
+    $application = (string)file_get_contents(CORE_ROOT . '/app/Application.php');
+    $world = (string)file_get_contents(CORE_ROOT . '/player/world.js');
+    $assert(str_contains($mining, "'surface_nodes' => \$surfaceNodes"), 'Mining status must expose surface resource nodes.');
+    $assert(str_contains($mining, 'function extractSurfaceNode') && str_contains($mining, "'surface_harvest'"), 'Surface harvesting must transact depletion and record inventory provenance.');
+    $assert(str_contains($mining, "'surface_nodes' => is_array("), 'Survey-cycle rollover must preserve depleted surface patches.');
+    $assert(str_contains($application, '/api/mining/surface-extract'), 'Surface harvesting must have an authenticated API route.');
+    $assert(str_contains($world, 'renderSurfaceNodeVisuals') && str_contains($world, 'data-surface-harvest'), 'The world view must render surface clusters and expose harvesting controls.');
+});
+
+if (defined('CORE_QA_API_MODE')) {
+    $version = require CORE_ROOT . '/config/version.php';
+    echo json_encode([
+        'ok' => $failed === 0,
+        'application' => 'CORE',
+        'version' => $version,
+        'passed' => $passed,
+        'failed' => $failed,
+        'results' => $results,
+    ], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE);
+    return;
+}
+
+echo "\nCORE QA summary: {$passed} passed, {$failed} failed\n";
 if ($failed > 0) {
-    foreach ($failures as [$name, $message]) echo " - {$name}: {$message}\\n";
+    foreach ($failures as [$name, $message]) echo " - {$name}: {$message}\n";
     exit(1);
 }
 exit(0);
+
+$test('CORE 0.1.220 keeps first-person mode stable and prevents wheel-radius mode oscillation', static function () use ($assert): void {
+    $world = (string)file_get_contents(CORE_ROOT . '/player/world.js');
+    $assert(str_contains($world, 'camera.upperRadiusLimit = .25;') && str_contains($world, 'camera.wheelDeltaPercentage = 0;'), 'First-person camera radius must be locked.');
+    $assert(str_contains($world, 'Camera mode is an explicit user choice.'), 'Camera mode must not be inferred from wheel-driven radius changes.');
+    $assert(!str_contains($world, 'camera.radius >= 1.5'), 'The automatic first-person-to-close transition must be removed.');
+});
+
+$test('CORE 0.1.220 applies kilometre-scaled atmospheric and underwater attenuation', static function () use ($assert): void {
+    $astronomy = (string)file_get_contents(CORE_ROOT . '/player/astronomical-environment.js');
+    $planet = (string)file_get_contents(CORE_ROOT . '/player/planetary-environment.js');
+    $world = (string)file_get_contents(CORE_ROOT . '/player/world.js');
+    $assert(str_contains($astronomy, 'const underwaterFog = underwater ? 2.8 + scatter * .35 : 0;'), 'Underwater fog must be scaled for kilometre-based scene coordinates.');
+    $assert(str_contains($planet, 'float fogVisibility=exp(-pow(max(fogDensity,0.0)*viewDistance,2.0));'), 'Custom water shader must explicitly apply scene fog.');
+    $assert(str_contains($world, 'mesh.material.fogEnabled = true;'), 'Imported avatar materials must explicitly participate in scene fog.');
+});

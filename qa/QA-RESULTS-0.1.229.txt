@@ -1,0 +1,218 @@
+PASS  Constellation and System views distinguish Constellations, Star Systems, and Worlds without changing persisted keys
+PASS  CORE 0.1.127 keeps entity labels and side navigation aligned with the hierarchy
+PASS  CORE 0.1.131 orders gameplay hierarchy and resolves selected-world entry against the active System
+PASS  Constellation View opens at the character Constellation and navigation returns through contextual controls
+PASS  Request strips the CORE deployment prefix when Apache rewrites to the public front controller
+PASS  player API ownership checks isolate character and universe records by account
+PASS  player API guard rejects unauthenticated access
+PASS  player API guard blocks cross-account character reads and validates write CSRF
+PASS  account archival disables sign-in while preserving identity and ownership references
+PASS  account administration archives rather than permanently deleting account records
+PASS  PHP syntax: all project PHP files parse
+PASS  item characteristic manager validates category schema and existing item values
+PASS  item characteristic manager rejects a schema that removes a used field
+PASS  item characteristic manager rejects invalid enum defaults
+PASS  universe settings accept integer form values and reject fractional or coerced values
+PASS  same seed produces identical deterministic baseline
+PASS  seed whitespace is normalized consistently
+PASS  different seeds produce different universe identities
+PASS  generated system count and fields are internally consistent
+PASS  universe generation builds deterministic Universe to Constellation to System hierarchy
+PASS  world profiles are deterministic and stable for a universe seed and system ID
+PASS  world profiles include deterministic estimated physical data and coherent moon orbital records
+PASS  hierarchical procedural seeds are unique and deterministic at system and world levels
+PASS  universe deletion is blocked while a character from another home universe is visiting
+PASS  shared universe visit preserves home assignment and restores home location on exit
+PASS  legacy universe baselines rebuild into the full hierarchy and reconcile active and home locations
+PASS  world generation leaves the persisted universe baseline unchanged
+PASS  create then load returns same universe ID and creation timestamp
+PASS  atomic JSON storage round-trips and replaces complete records
+[CORE] {"time":"2026-11-27T03:37:20+00:00","level":"ERROR","message":"Stored JSON record is invalid","context":{"core_version":"0.1.229","request_id":null,"request_method":"CLI","request_path":"","session_fingerprint":"163c769aa5f0b75b","collection":"records","record_id":"broken","error":"Syntax error"}}
+PASS  storage rejects malformed JSON records
+PASS  storage rejects unsafe path segments
+PASS  universe lifecycle controls are reversible and revision checked
+PASS  universe lifecycle guard blocks mutations but preserves reads
+PASS  universe backup and restore preserve data and refuse conflicts
+PASS  atomic batch deletion removes related records and preserves lock-file identity
+PASS  atomic batch deletion guard failure leaves every live record intact
+[CORE] {"time":"2026-11-27T03:37:20+00:00","level":"ERROR","message":"Storage lock file could not be opened","context":{"core_version":"0.1.229","request_id":null,"request_method":"CLI","request_path":"","session_fingerprint":"163c769aa5f0b75b","collection":"universes","record_id":"qa"}}
+[CORE] {"time":"2026-11-27T03:37:20+00:00","level":"CRITICAL","message":"CRITICAL: universe deletion failed and automatic rollback could not be verified","context":{"core_version":"0.1.229","request_id":null,"request_method":"CLI","request_path":"","session_fingerprint":"163c769aa5f0b75b","universe_id":"qa","backup_id":"bkp_qa","rollback_failure":"test"}}
+PASS  focused logs receive categorized events while preserving the central log
+PASS  read-only existing record lock remains usable without changing its permissions
+PASS  storage mutation preflight validates collection write access
+PASS  game content catalogs load from editable JSON files
+PASS  JSON recipes reference known items and positive quantities
+PASS  JSON discovery rewards reference known items and valid deterministic ranges
+PASS  JSON ship modules reference known items and support multiple modules per slot
+PASS  character creation definitions are JSON-backed and extensible
+PASS  Starfinder-inspired point-buy costs are data-driven and reject over-budget ability arrays
+PASS  species ability adjustments are applied after point-buy and retained separately
+PASS  new character persists Starfinder-inspired attributes and data-driven species and role IDs
+PASS  character can be created safely without a universe association
+PASS  player-created unassigned character persists its account owner
+PASS  character universe assignment is owner-checked, revisioned, and initializes a valid starting location
+PASS  repeating the same character universe assignment is idempotent and preserves progress
+PASS  character universe assignment rejects another account and a different second universe without mutation
+PASS  character universe assignment respects universe and character lifecycle locks
+PASS  Character records cannot be permanently deleted and remain available for archival
+PASS  scan and investigation state persists in character JSON and uses JSON content
+PASS  crafting consumes JSON recipe and persists inventory changes to character JSON
+PASS  content management validates cross-catalog references before saving
+PASS  item categories are JSON-backed and reject unknown item category IDs
+PASS  item category field is a JSON-driven dropdown rather than free text
+[CORE LOGGER FAILURE] Could not write log file: /tmp/core-cli-logs-4868a04de6e31621/core.log
+PASS  content management atomically saves revisions and verifies previous catalog backup
+[CORE LOGGER FAILURE] Could not write log file: /tmp/core-cli-logs-4868a04de6e31621/core.log
+[CORE LOGGER FAILURE] Could not write log file: /tmp/core-cli-logs-4868a04de6e31621/core.log
+[CORE LOGGER FAILURE] Could not write log file: /tmp/core-cli-logs-4868a04de6e31621/security.log
+PASS  content management rejects stale revisions without overwriting newer content
+[CORE LOGGER FAILURE] Could not write log file: /tmp/core-cli-logs-4868a04de6e31621/core.log
+PASS  item characteristic values persist through content save and reload
+PASS  item characteristics are defined in JSON and exposed by the aggregate content document
+PASS  required text characteristics reject blank and whitespace-only values
+PASS  characteristic defaults and required text constraints are rendered in structured editor
+PASS  item characteristic values reject unknown enum values and unknown fields
+PASS  structured item editor renders characteristic controls from the selected category schema
+PASS  Workbench defaults to structured content editing with optional advanced JSON
+PASS  CORE runtime module provides only shared configuration and persistence
+PASS  CORE domain modules compose services in declared dependency order
+PASS  player workflows boot and reuse the standard application module services
+PASS  module registry boots a demonstration module and exposes its service
+PASS  module registry rejects duplicate module names
+PASS  module registry rejects missing dependencies before booting modules
+PASS  module registry boots dependencies before dependent modules
+PASS  module registry detects dependency cycles
+PASS  service container rejects duplicate IDs and reports missing services
+PASS  Universe assignment displays the player-entered seed instead of the internal universe ID
+PASS  Character creation includes an interactive Babylon.js primitive preview
+PASS  Character creation workspace exposes explained sections and a neutral standing preview
+PASS  Player game API root uses the public URL path, not the filesystem path
+PASS  Universe settings are deterministic, persisted in generated baseline, and affect identity
+PASS  Gameplay script only targets controls present on the game page and surfaces boot failures
+PASS  Play page boots assigned universe and selected character directly
+PASS  Universe creation exposes settings and uses server-generated Babylon preview data
+PASS  Character Selection removes disabled Play and provides separate 3D character and universe previews
+PASS  Character selection has one account navigation action and shows player workflow progress
+PASS  Gameplay does not expose redundant character creation action
+PASS  Workbench character refresh can discover all saved characters without a preselected universe
+PASS  New universe records persist the original seed and generation settings
+PASS  Signed-in account portal continues to character selection
+PASS  Account listing is non-provisioning and exposes only safe management metadata
+PASS  Player prototype QA matches authenticated boot-data architecture
+PASS  Workbench character registry uses a compact table with adjacent row actions
+PASS  Gameplay navigation keeps Character Selection in the page header
+PASS  Gameplay map toolbar has no redundant Reset view control
+PASS  Workbench styles and behavior are loaded from dedicated assets
+PASS  Player-facing copy uses universe terminology and current account security state
+PASS  Character previews rotate the complete imported GLB rig toward the camera
+PASS  System overview orbit tubes and planets share the same local orbital plane
+PASS  Character selection location preview uses shared coplanar orbital geometry
+PASS  Character creation persists the selected model tint for later views
+PASS  Active System resolution falls back when current_system_id is empty
+PASS  Universe Data is the first visible gameplay sidebar card
+PASS  Test-world entry is restricted to a generated world in the character current system
+PASS  Planetary character orientation uses supported Babylon.js quaternion APIs
+PASS  Character appearance controls persist and render consistently
+PASS  Humanoid GLB animation library selects exact Walk and exposes all imported clips
+PASS  multiplayer token grant has a direct PHP endpoint that bypasses rewrite configuration
+PASS  shared-universe API routes are rewritten to the application front controller
+PASS  CORE 0.1.180 renders upright, readable Universe and Constellation labels and keeps Back navigation out of Universe View
+PASS  CORE 0.1.180 preserves bright moon and orbital-path development visibility
+PASS  CORE 0.1.180 keeps planetary diagnostics separate away from the bottom-right connection display
+PASS  CORE 0.1.180 provides visible and hover identification for System View planets and their moons
+PASS  CORE 0.1.203 preserves jump/run controls, lands fly mode at the current dry location, and initializes authoritative spawn
+PASS  CORE 0.1.217 detects head submersion and switches to the imported swim animation
+PASS  CORE 0.1.219 improves first-person alignment, underwater visibility, water reflections, and atmospheric response
+PASS  CORE release version is centralized and matches the current release
+PASS  CORE 0.1.207 initializes the local avatar visible without an F6 toggle
+PASS  Character selection provides an account-owned CSRF-protected delete action and hides archived characters
+PASS  Test world uses the full viewport with overlay navigation and HUD
+PASS  Test world uses a full-viewport canvas without global main constraints
+PASS  Test world builds a real procedural idle animation when the GLB has no idle clip
+PASS  Character roster deletion posts to an active account-protected endpoint
+PASS  Character roster portrait selects the exact Walk animation, never Crouch_Walk
+PASS  Character selection and system view share the same coplanar orbital layout
+PASS  Borderless interface contract removes component border declarations across all shared stylesheets
+PASS  Every CORE HTML surface loads the cache-busted borderless stylesheet last
+PASS  Standalone account administration uses external CSS and preserves keyboard focus indicators
+PASS  Colyseus foundation defines isolated service and identity contracts
+PASS  Colyseus 0.16 server registers protected universe rooms with normalized location-aware matchmaking
+PASS  Babylon gameplay can request a PHP grant and join the authenticated Colyseus universe room
+PASS  Multiplayer movement bounds permit spherical planetary traversal
+PASS  Planetary test world uses a location-bound grant and sends movement intent to the server
+PASS  CORE 0.1.150 initializes eastward planetary travel and handles physical bracket keys
+PASS  CORE 0.1.115 exposes shared-universe visit controls and hierarchical seed identities
+PASS  CORE 0.1.114 renders remote humanoids and interpolates authoritative player transforms
+PASS  CORE 0.1.164 preserves browser modifier shortcuts from gameplay keybindings
+PASS  CORE 0.1.142 corrects panel toggles, non-blocking transparent map HUD, and map-centered spawn
+PASS  CORE 0.1.144 uses a Babylon.js-supported matrix constructor for character orientation
+PASS  CORE 0.1.143 preserves character heading, centers planetary coordinate frames, improves night readability, and cleans map HUD
+PASS  CORE 0.1.145 corrects avatar basis orientation, improves night visibility, and consolidates the map HUD
+PASS  CORE 0.1.133 integrates procedural Lifepath generation, age limits, profession direction, and locked background persistence
+PASS  QA results, changelogs, and release notes use dedicated documentation folders
+PASS  Planetary geography is deterministic, UWP-informed, and exposes stable hex/location records
+PASS  Planetary geography defines a physical spherical world independent of the legacy hex demo grid
+PASS  Planetary geography API persists the first baseline without overwriting established geography
+PASS  Planetary terrain definitions are deterministic, editable, and independent from climate
+PASS  Terrain and climate accept legacy geography records without rewriting them
+PASS  Persistent terrain and climate assets are created once and preserve developer edits
+PASS  Planetary terrain renderer consumes persistent fractal definitions and authored features
+PASS  Planetary terrain renderer produces visible geometric relief at adequate mesh resolution
+PASS  Planetary geography generator rejects unsafe map dimensions
+PASS  Planetary test world passes complete generated system data to the astronomical renderer
+PASS  CORE 0.1.184 passes generated system worlds to the sky renderer and simulates visible planetary positions
+PASS  astronomical renderer uses planet-fixed world-space moon orbits with elapsed-time motion
+PASS  planetary jump phases remain active in multiplayer and camera supports sky inspection
+PASS  Universe 1337 System 01 supplies deterministic test moons to its previously moonless worlds only
+PASS  Legacy binary systems receive a deterministic presentation companion without rewriting universe records
+PASS  CORE 0.1.146 uses A/D to turn the character and positions the map at the upper-right
+PASS  CORE 0.1.151 persists the authoritative simulation clock across requests and adjustments
+PASS  CORE 0.1.151 bootstraps and synchronizes the world clock through the authenticated API
+PASS  CORE 0.1.151 uses an explicit positive-longitude tangent for initial planetary travel
+PASS  CORE 0.1.152 maps world-space movement onto server east/north axes
+PASS  CORE 0.1.156 connects GLB jump animation phases
+PASS  CORE 0.1.156 retains player-facing world environmental details
+PASS  CORE 0.1.157 renders a deterministic screen-space night sky
+PASS  CORE 0.1.158 restores reliable GLB animation-group playback
+PASS  CORE 0.1.156 increases deterministic planetary terrain relief and color separation
+PASS  CORE 0.1.167 planetary moon arcs use stable planet-space coordinates rather than camera-following sky coordinates
+PASS  CORE 0.1.168 makes moons self-lit and checks actual scene render participation
+PASS  CORE 0.1.169 prevents terrain depth from suppressing geometrically clear moon meshes
+PASS  CORE 0.1.191 keeps celestial diagnostics opt-in and exposes independent developer controls
+PASS  CORE 0.1.182 renders white moon diagnostics as real planet-anchored 3D objects
+PASS  CORE 0.1.177 permanently removes the Constellation View grid
+PASS  CORE 0.1.177 renders moons around their parent planets in System View
+PASS  CORE 0.1.177 initializes the planetary moon orbit tube with the same topology used during updates
+PASS  CORE 0.1.178 captures browser and Babylon runtime diagnostics
+PASS  CORE 0.1.178 registers all primary Babylon scenes with diagnostics
+PASS  CORE 0.1.178 stores authenticated bounded diagnostic reports
+PASS  celestial sky markers use visible luminous colors
+PASS  CORE 0.1.187 renders celestial guides in white and respects the planetary horizon
+PASS  CORE 0.1.189 restores persistent full 3D lunar orbit tubes and bright white rendering
+PASS  CORE 0.1.189 keeps colored system worlds and test moons available to sky inspection
+PASS  Planetary moon orbit tubes are not rebuilt every render frame
+PASS  CORE 0.1.190 keeps celestial materials independent of planetary scene fog
+PASS  CORE 0.1.206 resolves hexadecimal UWP atmosphere digits and reports true surface clearance
+PASS  CORE 0.1.222 restores scroll-driven first-person camera transitions
+PASS  CORE 0.1.222 differentiates the primary star and fades background stars by solar altitude
+PASS  CORE 0.1.222 preserves animated swell and wave-dependent reflections without broken avatar ripples
+PASS  CORE 0.1.223 renders wave-driven shoreline run-up on the detailed beach and opens planetary visibility distance
+PASS  CORE 0.1.224 loads the data-driven skill catalogue and provides non-mutating default skill sheets
+PASS  CORE 0.1.224 surveys deterministic world deposits and atomically persists mining rewards, skill XP, and depletion
+PASS  CORE 0.1.226 returns zero yield and makes no gameplay mutation from a 0-percent survey square
+PASS  CORE 0.1.224 identifies gas giants as non-mineable before survey and leaves character state unchanged
+PASS  CORE 0.1.224 wires skills and mining into player APIs and the game menu without 3D-node claims
+PASS  CORE 0.1.225 creates a deterministic spherical surface heat field with skill-scaled scan radius
+PASS  CORE 0.1.225 persists new survey regions and prevents repeat-scan XP farming
+PASS  CORE 0.1.225 docks compact Skills, Mining, and Inventory panels and exposes survey/gameplay animation wiring
+PASS  CORE 0.1.226 applies saved survey-square heat to extraction and preserves the action disclosure state
+PASS  CORE 0.1.226 provides movable/resizable persistent gameplay windows and inventory item details
+PASS  CORE 0.1.227 requires explicit resource selection and creates time-varying resource-specific spawns with hidden QL
+PASS  CORE 0.1.227 gives different resource types and spawn cycles independent heat fields
+PASS  CORE 0.1.227 enforces explicit resource choice, keeps QL out of yield, and preserves separate hidden-quality lots
+PASS  CORE 0.1.227 keeps first-person wheel transition until the camera is close to the avatar and uses a hand-sampling animation fallback
+PASS  CORE 0.1.228 registers every configured mining resource as a valid inventory item before module boot
+PASS  CORE 0.1.229 analyzes a raw sample to reveal spawn QL and material properties across all lots from that spawn
+PASS  CORE 0.1.229 exposes protected resource-analysis API and a sample-analysis action in the independent item details window
+
+CORE QA summary: 208 passed, 0 failed

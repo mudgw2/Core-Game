@@ -1,0 +1,13 @@
+CORE 0.1.274 — Item SVG thumbnails and GLB inspection
+
+This update makes item asset display follow the agreed rules for every item:
+
+- Inventory cells use the Content Management SVG thumbnail when one is assigned.
+- If no SVG is assigned, inventory keeps its existing generic item icon. A GLB never replaces the inventory thumbnail.
+- Item Inspection uses the GLB as its interactive 3D preview when one is assigned.
+- If no GLB exists, Item Inspection shows the SVG when available; if neither asset exists, it shows the existing generic item icon.
+- When both assets exist, the SVG remains the 2D item artwork and the GLB is used only for 3D inspection.
+- Uploaded GLBs are fetched through the existing stable-item asset endpoint and loaded by Babylon.js as GLB data. Legacy bundled model paths remain supported.
+- The 3D preview and larger viewer now work for any item with a model, not only the Mineral Scanner.
+
+No item definitions, uploaded assets, stable IDs, inventory records, or character data are modified by this patch. The existing Content Management catalog remains the source of truth.

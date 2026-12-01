@@ -1,0 +1,34 @@
+CORE 0.1.225 QA RESULTS
+Date: 2026-11-27
+
+AUTOMATED REGRESSION
+198 PASS
+0 FAIL
+Command: php tests/run.php
+
+STATIC CHECKS
+JavaScript: PASS — node --check player/world.js
+PHP: PASS — 118 PHP files linted with php -l
+Project JSON: PASS — 66 application/project JSON files parsed successfully; third-party multiplayer/node_modules TypeScript config files excluded because they use JSONC syntax.
+ZIP integrity: PASS — verified after packaging; stored file paths are CORE-relative with no wrapper directory.
+
+SURVEY GENERATOR SMOKE TEST
+81 heatmap cells generated at Surveying level 3.
+Configured range: 510 m.
+Local CLI elapsed time: approximately 2.34 ms (single-run indicative measurement, not a performance guarantee).
+
+NOT BROWSER-VERIFIED
+- Right-side dock dimensions, readability and avatar visibility.
+- K/Esc navigation and movement while docked panels are open.
+- Survey heat-map colours and whether the scan footprint reads clearly in-game.
+- Scan position accuracy on different latitudes and near the longitude seam/poles.
+- Survey and extraction animations on the actual avatar.
+- Inventory visual layout and population.
+- API behavior in the user's Apache/PHP browser session.
+
+KNOWN DEFERRED
+- First-person horizontal mouse panning.
+- Physical ore deposits, equipment/tool models and tool requirements.
+- Resource catalogue/economy, refined materials and crafting integration.
+- Containers and authoritative inventory slot/stack capacity rules.
+- Shared/global depletion and multiplayer mining.

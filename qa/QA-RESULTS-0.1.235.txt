@@ -1,0 +1,27 @@
+CORE 0.1.235 QA RESULTS
+
+Focused Workbench selection tests: PASS
+- A disabled and locked universe can be selected for Workbench administration.
+- Selection is read-only; saved universe records remain byte-equivalent at the stored-record level.
+- Dedicated Manage button and API route are present.
+- Existing player lifecycle controls remain separate from Workbench selection.
+
+HTTP integration: PASS
+- GET api/universe-manage.php returned HTTP 200 for a universe with enabled=false and locked=true.
+- Response reported administrative_selection=true, player_access.enabled=false, player_access.locked=true, and data_changed=false.
+- Stored test-universe SHA-256 checksum was unchanged after selection.
+
+Syntax and data validation: PASS
+- PHP lint: 125 files.
+- JavaScript syntax: assets/admin.js and 13 player JavaScript files.
+- Project JSON: 67 files validated (excluding third-party node_modules JSONC tsconfig files).
+- New service and API wrapper syntax checks passed.
+
+Full legacy suite comparison:
+- CORE 0.1.234 reconstructed baseline: 203 PASS, 14 FAIL.
+- CORE 0.1.235: 205 PASS, 14 FAIL.
+- The same 14 legacy source-string assertion failures reproduce on 0.1.234 and remain unchanged; the two new 0.1.235 selection tests pass.
+- No claim of a fully clean legacy suite is made. Failure details remain in the output of tests/run.php.
+
+Browser QA: NOT PERFORMED
+- Actual visual placement and interactive tab activation should be verified in the user's Apache/browser installation.

@@ -25,6 +25,7 @@ final class CharacterCraftingService
         if ($expectedRevision < 0) throw new RuntimeException('Expected character revision must be zero or greater.');
         $recipes = ContentCatalog::entries('recipes');
         $items = ContentCatalog::entries('items');
+        if ($recipes === []) throw new RuntimeException('No crafting recipes are currently configured; no crafting action was performed.');
         if (!isset($recipes[$recipeId])) throw new RuntimeException('Unknown crafting recipe.');
         $universe = $this->storage->read('universes', $universeId);
         if ($universe === null || ($universe['id'] ?? null) !== $universeId) throw new RuntimeException('The selected universe does not exist.');
@@ -40,6 +41,7 @@ final class CharacterCraftingService
             $inventory = is_array($character['inventory'] ?? null) ? $character['inventory'] : [];
             $resources = is_array($inventory['resources'] ?? null) ? $inventory['resources'] : [];
             foreach ($definition['inputs'] as $resource => $perCraft) {
+                if (!isset($items[$resource])) throw new RuntimeException('Crafting recipe requires an item that is disabled or unavailable: ' . $resource);
                 $needed = $perCraft * $quantity;
                 if ((int)($resources[$resource] ?? 0) < $needed) throw new RuntimeException('Insufficient ' . (string)($items[$resource]['label'] ?? str_replace('_', ' ', $resource)) . ': need ' . $needed . ', have ' . (int)($resources[$resource] ?? 0) . '.');
             }
@@ -75,6 +77,8 @@ final class CharacterCraftingService
         $recipes = [];
         foreach (ContentCatalog::entries('recipes') as $id => $recipe) {
             $outputId = (string)($recipe['output']['resource'] ?? '');
+            if ($outputId === '' || !isset($items[$outputId])) continue;
+            $validInputs=true; foreach(($recipe['inputs']??[]) as $inputId=>$quantity) if(!isset($items[$inputId])){$validInputs=false;break;} if(!$validInputs)continue;
             $recipes[] = [
                 'id' => $id,
                 'label' => (string)($recipe['label'] ?? $id),

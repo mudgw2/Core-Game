@@ -1,0 +1,22 @@
+CORE 0.1.224 QA RESULTS
+Date: 2026-11-26
+Scope: Skills & Mining initial vertical slice
+
+Assistant-run checks
+- php tests/run.php: 195 PASS, 0 FAIL.
+- PHP syntax: 118 PHP files linted, 0 failures (excluding multiplayer/node_modules and vendor dependencies).
+- JavaScript syntax: player/world.js PASS (node --check).
+- JSON parsing: 66 project JSON files checked, 0 failures.
+- Skills progression service: tested default level sheet, read-only behavior for existing characters, XP awards, level thresholds, and unknown-skill rejection.
+- Mining service: tested deterministic deposit generation, survey persistence, repeat-survey idempotency, survey XP, extraction, inventory/ledger reward, mining XP, depletion, stale revision rejection, and character-scoped deposit state, and gas-giant mining rejection.
+- Static API/UI tests: route registration, player API security policy presence, direct API wrappers, Skills/Mining menu wiring, and character revision in boot payload.
+
+User-reported baseline
+- CORE 0.1.223: user reported PASS — 165 tests passed.
+- Planetary environment accepted as a provisional baseline. First-person horizontal mouse panning remains deferred.
+
+Not verified in this environment
+- Browser rendering and interaction of the Skills and Mining panels.
+- End-to-end API calls through Apache/session/CSRF.
+- User-visible persistence after a browser reload.
+- Physical 3D mining nodes, proximity mining, tools/equipment, global shared deposit depletion, or multiplayer mining; these are not implemented in this release.

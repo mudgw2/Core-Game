@@ -1,0 +1,11 @@
+Extract the ZIP directly into /var/www/html/core-game/ (the active CORE web root), preserving folder paths and allowing overwrite.
+
+Then run:
+  cd /var/www/html/core-game
+  cat config/version.php
+
+Expected version: 0.1.234
+
+Reload the Universe Workbench with Ctrl+F5.
+
+Universe Management note: existing share-code plaintext cannot be recovered from stored hashes. The listing shows whether a code exists; Generate / Rotate issues a new one-time code. The advanced Universe State API editor is now in Operations & QA.

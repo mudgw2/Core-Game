@@ -1,0 +1,15 @@
+CORE 0.1.227 — Resource-Specific Surveying & Hidden Raw-Material Quality
+
+- Added explicit selection of the resource to survey and collect.
+- Added deterministic resource-specific spherical concentration maps. World seed, world identity, resource identity and spawn cycle are part of the field seed.
+- Added configurable timed planetary resource spawns. Default cadence is 14 days as a provisional setting; it can be adjusted in config/content/mining.json.
+- Added spawn-level hidden Quality Level (QL) and initial material properties: overall quality, conductivity, shock resistance and unit toughness.
+- Preserved each extracted raw resource lot separately with spawn and world provenance. QL and characteristics are not exposed in normal player-facing records until a future analysis mechanic discovers them.
+- Extraction quantity continues to depend only on the selected survey cell's concentration. QL is independent of heat and does not influence quantity. Zero concentration yields zero and no gameplay mutation.
+- Kept current collection classified as hand sampling. The avatar uses a generic hand-interaction fallback, not a pickaxe/chopping animation; bespoke panning motion and tool props are future work.
+- Ensured inventory item double-click opens a separate draggable/resizable Item Details window attached independently of the Inventory window.
+- Delayed wheel-driven first-person entry until the third-person camera reaches a closer zoom stop.
+- Preserved flexible gameplay windows, extraction disclosure behavior, ordinary water waves/reflections, and the removal of broken swimming ripple effects.
+- First-person horizontal mouse panning remains deferred.
+
+Verification: 205 CLI tests PASS; 168 browser/API QA checks PASS; PHP lint 118 files PASS; JavaScript syntax 13 files PASS; project JSON validation 66 files PASS. Runtime browser QA is outstanding.

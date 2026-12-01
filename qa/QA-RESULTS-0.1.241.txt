@@ -1,0 +1,8 @@
+CORE 0.1.241 local QA
+
+PASS — php tests/run.php: 227 passed, 0 failed.
+PASS — node --check player/world.js.
+PASS — PHP syntax checks across app/ and api/.
+PASS — ZIP integrity checked after packaging.
+PASS — dedicated service regression test covers starter scanner ownership, unequipped 2×2/60 m hand survey, equipped 9×9 scanner survey, equip/unequip, GLB reference, and duplicate-safe legacy-character migration.
+NOT RUN — browser/Apache visual and interaction QA.

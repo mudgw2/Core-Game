@@ -1,0 +1,7 @@
+CORE 0.1.240 QA
+
+- `node --check assets/admin.js`: PASS.
+- PHP syntax checks for all changed PHP files: PASS.
+- `php tests/run.php`: 226 PASS, 0 FAIL.
+- ZIP integrity: PASS.
+- Apache/browser QA: not performed; requires installation in the user's environment.

@@ -1,0 +1,26 @@
+CORE 0.1.270
+
+Fix: spawn-relative multiplayer movement coordinate chart
+
+The 0.1.269 update allowed verified development sessions to initialize their
+server position, but movement still used a mismatched coordinate basis. The
+client projected movement onto the avatar's current local east/north tangents,
+while the server integrated X/Z in a fixed chart centered on the planet's
+arbitrary global +X axis. Away from that origin, those values are not the
+coordinate derivatives of the server's map chart, so the first authoritative
+movement transform could move the avatar in a different geographic direction.
+
+Changes:
+- Center multiplayer X/Z coordinates on the deterministic dry spawn selected
+  for the world.
+- Derive the chart's east/north basis from that spawn so clients in the same
+  world independently calculate the same coordinate frame.
+- Use matching spherical exponential-map conversions in both directions.
+- Derive movement input from the local coordinate-chart differential by
+  sampling a short surface step, rather than assuming current east/north tangent
+  components equal fixed server X/Z coordinate changes.
+- Preserve the existing terrain sampling, surface support offset, server-side
+  directional input protocol, and persistent world data.
+
+No world regeneration is required. No universe/world records, terrain JSON,
+character records, inventories, item catalogs, or runtime storage are included.

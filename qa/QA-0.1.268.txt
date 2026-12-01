@@ -1,0 +1,18 @@
+CORE 0.1.268 QA
+
+Automated suite: 259 PASS, 0 FAIL.
+PHP syntax checks: PASS for modified PHP files; the canonical suite also includes the project-wide PHP syntax test.
+JavaScript syntax checks: PASS (`node --check assets/admin.js`; `node --check player/planetary-environment.js`).
+
+Coverage added:
+- Deterministic starter-island generation for hydrographics-10 worlds.
+- Planetary surface sampling and initial spawn selection consume the generated starter-island definition.
+- Terrain generator version is incremented to 2 for the changed generated definition.
+- Inspection treats a hydrographics-10 terrain record without spawn-land support as incomplete.
+- Repair reports the selected target and selected-world-only scope.
+- Repair leaves a sibling world's stored terrain record unchanged.
+- Workbench confirmation explicitly states that only the selected world is targeted.
+- Workbench retains the operation result alongside the refreshed inspection and reports repaired assets instead of overwriting the completion status.
+- Existing stale-revision, snapshot/history, authored-modification preservation, and player-data preservation tests remain active.
+
+Live Apache/browser verification: pending user installation and QA. Automated tests do not establish live browser behavior.

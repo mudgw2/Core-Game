@@ -1,0 +1,17 @@
+CORE 0.1.274 QA
+
+Automated test suite: 266 PASS, 0 FAIL.
+PHP syntax scan: PASS across app/, api/, config/, and player/ PHP files.
+JavaScript syntax: PASS (node --check player/world.js).
+
+Regression coverage added for:
+- SVG thumbnails remain the inventory display asset.
+- Items without SVGs retain the generic inventory/inspection icon.
+- Uploaded GLB references resolve from the current item definition through the existing item asset endpoint.
+- GLBs are loaded by Babylon.js as binary glTF using the GLB plugin extension.
+- Item inspection previews and larger 3D viewer are generic across item IDs, not Mineral-Scanner-specific.
+- Release version is 0.1.274.
+
+Not verified by automated tests: live Apache/browser rendering of the user's uploaded Mineral Scanner GLB and other custom models. That requires browser QA after installation.
+
+Patch scope: player/world.js, player/world.css, config/version.php, tests/run.php, release notes, and this QA report. No mutable content catalogs, uploaded assets, or player data are included.

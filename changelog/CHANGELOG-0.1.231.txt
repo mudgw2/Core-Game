@@ -1,0 +1,6 @@
+CORE 0.1.231
+- Added six approved native SVG resource icons (Iron, Copper, Aluminum, Silicate, Crystalline Gemstone, Radioactive Mineral).
+- Added icon references to item definitions and propagated them to planetary mining resource options.
+- Rendered resource artwork in Inventory, Item Details, and Mining resource selection.
+- Added cache-busted asset URLs and safe path validation in the gameplay client.
+- Preserved the white monochrome icons used by Skills and the Gameplay Hotbar.

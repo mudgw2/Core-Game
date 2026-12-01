@@ -1,0 +1,52 @@
+{
+    "schema_version": 1,
+    "universe_id": "uni_61825461bd7155d0c191d01e",
+    "revision": 6,
+    "updated_at": "2026-11-28T23:00:33+00:00",
+    "entries": {
+        "refine_ore": {
+            "label": "Refine raw ore",
+            "description": "Refine raw mineral into usable alloy.",
+            "inputs": {
+                "raw_ore": 3
+            },
+            "output": {
+                "resource": "refined_alloy",
+                "quantity": 1
+            },
+            "enabled": false,
+            "deleted_at": "2026-11-27T23:00:17.771Z"
+        },
+        "assemble_components": {
+            "label": "Assemble ship components",
+            "description": "Recoverable salvage is assembled into ship components.",
+            "inputs": {
+                "salvage_parts": 2
+            },
+            "output": {
+                "resource": "ship_components",
+                "quantity": 1
+            },
+            "enabled": false,
+            "deleted_at": "2026-11-27T23:00:13.926Z"
+        },
+        "iron_ingot": {
+            "label": "Iron Ingot",
+            "description": "An Iron Ingot",
+            "inputs": [
+                {
+                    "item_id": "iron_ore",
+                    "quantity": 2
+                }
+            ],
+            "outputs": [
+                {
+                    "item_id": "iron_ingot",
+                    "quantity": 1
+                }
+            ],
+            "enabled": true,
+            "deleted_at": null
+        }
+    }
+}

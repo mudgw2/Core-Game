@@ -1,0 +1,12 @@
+CORE 0.1.248 — Content Management access and universal item metadata foundation
+
+- Content Management is now locked until an administrator selects a universe with Manage, matching the Characters and Crafting tab access pattern.
+- Content catalog loading is deferred until a managed universe is selected.
+- Item editor now has a clear Edit Content Item heading and displays the item's stable ID.
+- Added shared item definition fields: Tech Level (TL), Quality Level (QL), Cost, Weight, Durability, Creator, Owner, and Creation Date.
+- Creation Date is assigned server-side on the first successful save and preserved on later edits.
+- Existing item definitions remain compatible; missing universal metadata fields are treated as optional until populated.
+
+Scope note:
+- This is the first metadata/access foundation only. Content catalogs are still stored in the existing shared config/content location; true per-universe content catalog storage and shared/global scope semantics are not implemented in this release.
+- SVG upload/validation/preview, complete dependency-aware deletion, and the remaining Content Management redesign requirements are not implemented in this release.

@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  
+  <g id="slate-stone">
+    
+    <polygon points="54,14 82,22 64,46 34,36" fill="#7c8a99" />
+    <polygon points="82,22 106,36 86,52 64,46" fill="#687685" />
+    <polygon points="34,36 64,46 52,66 20,56" fill="#6f7d8c" />
+
+    
+    <polygon points="64,46 86,52 74,78 52,66" fill="#546170" />
+    <polygon points="86,52 106,36 112,68 74,78" fill="#434f5c" />
+    <polygon points="20,56 52,66 44,90 14,80" fill="#5a6776" />
+
+    
+    <polygon points="52,66 74,78 62,108 44,90" fill="#37424e" />
+    <polygon points="74,78 112,68 96,98 62,108" fill="#2c3540" />
+    <polygon points="14,80 44,90 62,108 32,104" fill="#3d4956" />
+  </g>
+</svg>

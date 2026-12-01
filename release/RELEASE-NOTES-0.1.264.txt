@@ -1,0 +1,37 @@
+CORE 0.1.264 — Character inventory administration and GLB upload capacity
+
+Character inventory
+- Added a Character Inventory panel to the managed-universe Characters Workbench.
+- Administrators can inspect a selected character's resources, tools, other item
+  instances, and recent inventory ledger entries.
+- Administrators can grant or remove catalog items with a quantity from 1 to 100.
+- Resource quantities continue to use inventory.resources so existing discovery
+  and crafting behavior remains compatible. Tool instances are stored in
+  inventory.tools; other item instances are stored in inventory.items.
+- Granted item instances copy stable item IDs, labels, universal TL/QL/cost/weight/
+  durability fields, creator/owner metadata, characteristics, optional asset refs,
+  and an automatic instance creation/acquisition timestamp.
+- Every successful grant/removal is revision-checked, increments the character
+  revision, and appends an inventory ledger event. Existing character fields,
+  inventory entries, starter tools, and prior ledger records are preserved.
+- Added universe-scoped direct PHP API wrapper and regression coverage.
+
+GLB uploads
+- Increased the application GLB limit from 25 MB to 100 MiB.
+- Added Apache mod_php per-directory upload_max_filesize (110M), post_max_size
+  (115M), memory_limit (512M), max_execution_time (180), and max_input_time (180)
+  settings in .htaccess.
+- Upload endpoint now detects requests rejected by post_max_size and returns a
+  clear HTTP 413 response. Browser upload handling now reports non-JSON/server
+  failures instead of failing silently while parsing JSON.
+- Existing self-contained glTF 2.0 validation remains in place.
+
+Data safety
+- No mutable content catalog, recipe document, character record, or storage data
+  file is included or modified by this patch.
+- No migration, catalog replacement, record deletion, or bulk data rewrite occurs.
+
+Validation
+- See QA-0.1.264.txt. Automated checks validate source behavior and the inventory
+  transaction against isolated temporary storage. A live Apache upload of the
+  user's 70.3 MiB GLB and browser inventory grant/reload test remain required.

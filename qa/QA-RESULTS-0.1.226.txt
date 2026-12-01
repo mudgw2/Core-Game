@@ -1,0 +1,34 @@
+CORE 0.1.226 QA RESULTS
+Date: 2026-11-26
+
+AUTOMATED REGRESSION
+201 PASS
+0 FAIL
+Command: php tests/run.php
+
+TARGETED COVERAGE
+- Positive extraction uses the concentration percent of the selected row/column in the character's latest persisted survey map.
+- Heat-adjusted yield uses requested quantity multiplied by concentration percent.
+- Mining skill bonus applies only after a non-zero heat-adjusted base yield.
+- 0% heat returns no_concentration and zero quantity; revision, vein depletion, inventory, ledger, and Mining XP remain unchanged.
+- The API accepts an optional survey_row/survey_column pair; server-side saved heat data remains authoritative.
+- Mining UI renders selectable survey cells and preserves the Prototype extraction actions disclosure's open state after panel refresh.
+- Skills/Mining/Inventory gameplay panels have drag and resize handlers, per-character browser-local layout persistence, and a resize grip.
+- Inventory supports selectable occupied cells, double-click details, an alternate Details action, and read-only item-catalogue metadata.
+- Broken avatar-generated ripple rings and avatar-driven ripple shader disturbance are removed; standard wave shader behavior remains.
+
+STATIC CHECKS
+- JavaScript syntax: PASS (`node --check player/world.js` and `node --check player/planetary-environment.js`).
+- PHP syntax: PASS (118 project PHP files; see PHP-LINT-0.1.226.txt).
+- Project JSON parsing: PASS (66 project JSON files; see JSON-VALIDATION-0.1.226.txt).
+
+NOT BROWSER-VERIFIED
+- Window dragging/resizing, local layout restore and mobile viewport behavior.
+- Inventory label readability, double-click behavior and item details in the live browser.
+- Heat-map selection and extraction yield in the Apache/session/CSRF browser flow.
+- Confirmation that removal of avatar ripple effects produces the desired clean swimming-water appearance on the user's target system.
+
+PRESERVED / DEFERRED
+- Accepted 0.1.223 planetary environment baseline and 0.1.225 survey heatmap remain in place.
+- First-person horizontal mouse panning remains deferred.
+- Physical resource deposits, proximity/tool requirements, resource economy and containers remain future work.

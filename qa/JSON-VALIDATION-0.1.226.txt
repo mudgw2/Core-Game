@@ -1,0 +1,6 @@
+CORE 0.1.226 project JSON validation
+
+Result: PASS
+JSON files checked: 66
+Method: Python json.loads applied to every project .json file, excluding vendor and node_modules directories.
+Failures: 0

@@ -1,0 +1,10 @@
+CORE 0.1.259 — Populated item catalog correction
+
+- Restores a populated config/content/items.json based on the latest supplied pre-0.1.257 catalog (revision 13), retaining its ten active item definitions and adding the seven 0.1.257 definitions.
+- Includes the universal item fields on every definition: TL, QL, Cost, Weight, Durability, Creator, Owner, and Creation Date.
+- Preserves the Stone material-category assignments, Stone Mortar & Pestle, Silicate Powder, and Primitive Reduction Furnace definitions.
+- Does not resurrect definitions removed in earlier Content Management deletion history.
+- The file is a reconstructed catalog snapshot from the latest supplied source archive. It cannot include administrator-created catalog entries made after that archive if they are absent from the supplied source.
+- The 0.1.258 additive migration remains safe and idempotent: all seven new IDs are already present in this catalog, so it will not overwrite them.
+
+Validation: full automated suite, PHP syntax, JSON validity, and ZIP integrity checked. Live Apache/browser QA has not been performed.

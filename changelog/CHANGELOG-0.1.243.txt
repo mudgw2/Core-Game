@@ -1,0 +1,8 @@
+CORE 0.1.243 — Structured universe recipe editor
+- Replaced raw Inputs/Output JSON textareas in the per-universe Crafting editor with repeatable form rows.
+- Item dropdowns are populated from Content Management > Items through the existing read-only content API.
+- Inputs support item, quantity, and optional Minimum QL; multiple rows can be added, edited, and removed.
+- Outputs support multiple item/quantity rows that can be added, edited, and removed.
+- Existing legacy recipes using an input item-to-quantity map and a single output object are converted into form rows when edited.
+- Added a generated JSON preview and Copy JSON action; JSON remains the stored representation, but routine recipe creation no longer requires editing it.
+- No changes to player crafting execution or global Content Management recipe catalogues in this update.

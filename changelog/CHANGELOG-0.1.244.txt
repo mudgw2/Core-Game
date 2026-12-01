@@ -1,0 +1,7 @@
+CORE 0.1.244 — Crafting Item Catalogue Refresh
+
+- Removed the one-time cached Content Management Items catalogue from the recipe editor.
+- Crafting now reloads the persisted Items catalogue whenever the Crafting tab is opened.
+- New and existing recipe editors refresh the Items catalogue immediately before opening, so newly saved Content Management items are available in both Input and Output selectors.
+- Added clearer diagnostics when the Content Items endpoint returns non-JSON content.
+- Preserved recipe structures, generated JSON preview, input/output rows, and optional Minimum QL.

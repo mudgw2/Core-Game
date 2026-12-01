@@ -1,0 +1,7 @@
+CORE 0.1.242
+- Moved Mineral Scanner equipment changes into the Inventory right-click context menu; removed Equip/Unequip from Planetary Survey.
+- Equipped inventory item instances now receive a yellow outline, driven by the character's equipped_tools state.
+- Mineral Scanner Item Details now renders the supplied mineral_scanner_tool.glb in an interactive Babylon.js preview; clicking the preview opens a larger movable/resizable 3D viewer with orbit and zoom.
+- Planetary Survey automatically uses hand-survey defaults when no scanner is equipped and scanner attributes when equipped.
+- Replaced Prototype extraction actions with Extract Here, opening a separate movable/resizable Extraction window with selected resource, square, concentration, remaining quantity, survey method, and an Extract action.
+- Preserved the existing server-side survey, inventory, revision, and extraction mechanics; no character data migration is required for this UI refinement.

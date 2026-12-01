@@ -1,0 +1,14 @@
+CORE 0.1.225 — Surveying, Inventory and Avatar Actions
+
+- Dock Skills, Mining/Surveying, and Inventory panels in a compact right-side gameplay layout.
+- Preserve visibility of the planetary world and avatar while these gameplay panels are open; movement remains enabled.
+- Replace the inventory list with a 60-cell starting grid (6 columns x 10 rows). This is a presentation capacity only; container expansion and authoritative stack/slot rules remain deferred.
+- Add a deterministic, seed-derived spherical resource concentration field sampled over a 9x9 local survey grid centered on the avatar's current position.
+- Surveying skill increases scan radius from 180 m at level 0 to 920 m at level 5.
+- Persist newly surveyed regions and the latest local heat map with the character. Repeated scans within the same quantized region do not award duplicate experience.
+- Award the existing configured Surveying and Geology experience when a new survey region is recorded.
+- Play the imported humanoid Interact animation for surveying and an imported tool-work animation for the legacy prototype extraction action.
+- Retain the existing 0.1.224 deposit/extraction flow in a collapsed compatibility section. Physical deposits, equipment/tool requirements, extraction economics and crafting integration are deferred for design.
+- No persistent world baseline, terrain definition or procedural world seed is modified.
+
+Known deferred item: first-person horizontal mouse panning from 0.1.223 remains unresolved and is not changed in this release.

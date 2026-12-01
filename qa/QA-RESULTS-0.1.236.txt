@@ -1,0 +1,12 @@
+CORE 0.1.236 QA RESULTS
+
+CLI regression tests: 220 PASS, 0 FAIL.
+PHP syntax: 128 files PASS.
+JavaScript syntax: assets/admin.js PASS (`node --check`).
+
+Local HTTP smoke tests using PHP's built-in server:
+- GET /api/universe-modules.php -> HTTP 400, application/json, expected missing-universe-id validation response.
+- POST /api/universe-modules-preview.php with empty JSON -> HTTP 400, application/json, expected input-validation response.
+- POST /api/universe-modules-apply.php with empty JSON -> HTTP 400, application/json, expected input-validation response.
+
+The three HTTP tests deliberately omit required input to confirm that each wrapper reaches the CORE router and returns JSON rather than an Apache HTML page. Successful selection-bound configuration read/preview/apply still requires browser QA against the target Apache installation and a real selected universe.

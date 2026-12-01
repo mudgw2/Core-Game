@@ -1,0 +1,18 @@
+CORE 0.1.239 — Crafting Workbench Foundation
+
+Extract this patch into the existing CORE web root, preserving paths and allowing overwrites.
+Do not overwrite storage/data or config/content files.
+
+Changed files:
+- index.php
+- assets/admin.js
+- app/Application.php
+- app/Modules/UniverseRecipeManagementService.php (new)
+- api/admin-universe-recipes.php (new)
+- config/version.php
+- tests/run.php
+- release/RELEASE-NOTES-0.1.239.md
+- install/INSTALL-0.1.239.txt
+
+After installation, hard-refresh the Workbench (Ctrl+F5), select a universe using Manage, then open Crafting.
+Each universe's recipe catalogue is created on first access by copying the current starter recipe definitions. Changes are stored separately per universe. Existing global content catalogues and gameplay records are not overwritten.

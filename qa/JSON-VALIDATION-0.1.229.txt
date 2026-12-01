@@ -1,0 +1,2 @@
+Project JSON validation: 66 files PASS, 0 FAIL.
+Node.js dependency tsconfig files are excluded because some use JSONC syntax.

@@ -1,0 +1,6 @@
+CORE 0.1.221
+- Restored direct first-/third-person switching and eye-camera tracking.
+- Faded background starfield in daylight while retaining actual stellar objects.
+- Added mouseover labels for pickable celestial objects.
+- Increased wave speed and displacement; lowered water opacity.
+- Added localized avatar swimming ripples.

@@ -1,0 +1,11 @@
+CORE 0.1.222 — 2026-11-26
+
+- Restored scroll-wheel entry into first-person and scroll-wheel exit through close view to third-person.
+- Added a stronger primary-star photosphere and additive corona.
+- Changed background starfield fade to use actual stellar altitude above the local horizon.
+- Reworked close-range water displacement into larger, traveling, overlapping swell and choppy wave components.
+- Updated the close-range water shader every frame while retaining throttled distant-ocean CPU updates.
+- Derived water normals from the displaced surface so reflected sky and celestial highlights follow wave slopes.
+- Supplied visible moons, system planets, and stars to the water reflection-highlight path.
+- Added avatar-driven localized water-surface displacement and expanding surface ripple rings.
+- Preserved existing terrain/world data and 0.1.218 seabed collision behaviour.

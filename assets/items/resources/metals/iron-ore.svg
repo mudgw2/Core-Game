@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <g id="iron-ore-specimen">
+    
+    <polygon points="34,94 64,115 96,97 86,74 52,78" fill="#1e2229" />
+    <polygon points="64,115 96,97 110,69 86,74" fill="#171a20" />
+    <polygon points="34,94 52,78 25,62 19,79" fill="#252220" />
+    <polygon points="52,78 86,74 72,56 44,58" fill="#2d2723" />
+
+    
+    <polygon points="86,74 110,69 102,42 78,44" fill="#363c46" />
+    <polygon points="78,44 102,42 84,22 65,29" fill="#464e5a" />
+    <polygon points="65,29 84,22 57,13 48,26" fill="#555f6e" />
+
+    
+    <polygon points="48,26 57,13 33,23 24,41" fill="#6b7687" />
+    <polygon points="24,41 33,23 16,44 25,62" fill="#596270" />
+    <polygon points="24,41 48,26 44,58 25,62" fill="#778294" />
+    <polygon points="48,26 65,29 72,56 44,58" fill="#636d7d" />
+
+    
+    <polygon points="25,62 44,58 52,78 34,94" fill="#47382e" />
+    <polygon points="72,56 86,74 68,84 52,78" fill="#3b2f27" />
+    <polygon points="84,22 102,42 88,53 78,44" fill="#3a312b" />
+
+    
+    <polygon points="33,23 57,13 48,26 24,41" fill="#8b97aa" />
+    <polygon points="16,44 33,23 24,41" fill="#788496" />
+    <polygon points="48,26 65,29 56,41 44,58" fill="#7c8799" />
+
+    
+    <polyline points="33,23 48,26 65,29 84,22" fill="none" stroke="#9aa6b8" stroke-width="1.2" stroke-linejoin="round" opacity="0.65" />
+    <polyline points="24,41 44,58 72,56 86,74 64,115" fill="none" stroke="#121418" stroke-width="1.4" stroke-linejoin="round" opacity="0.7" />
+  </g>
+</svg>

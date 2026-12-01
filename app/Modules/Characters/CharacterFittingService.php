@@ -26,6 +26,7 @@ final class CharacterFittingService
         if ($universe === null || ($universe['id'] ?? null) !== $universeId) throw new RuntimeException('The selected universe does not exist.');
         UniverseLifecycleGuard::assertCanPerformGameplayAction($universe);
         $module = $moduleCatalog[$moduleId];
+        foreach(($module['inputs']??[]) as $itemId=>$amount) if(!isset($items[$itemId])) throw new RuntimeException('Ship module requires an item that is disabled or unavailable: '.$itemId);
         $result = [];
         $character = $this->storage->transact('characters', $characterId, static function (array $character) use ($universeId, $expectedRevision, $moduleId, $module, $items, &$result): array {
             if (CharacterUniverseContext::activeUniverseId($character) !== $universeId) throw new RuntimeException('Character does not belong to the selected universe.');
@@ -59,6 +60,7 @@ final class CharacterFittingService
 
     public static function catalog(): array
     {
-        return ContentCatalog::listEntries('ship_modules');
+        $document=ContentCatalog::clientDocument('ship_modules');
+        $rows=[]; foreach($document['entries'] as $id=>$entry)$rows[]=['id'=>$id]+$entry; return $rows;
     }
 }

@@ -1,0 +1,321 @@
+{
+    "schema_version": 1,
+    "content_version": "0.1.260",
+    "description": "Authoritative item definitions. Every item includes universal TL, QL, cost, weight, durability, creator, owner, and creation-date metadata.",
+    "entries": {
+        "refined_alloy": {
+            "label": "Refined alloy",
+            "category": "material",
+            "description": "Refined metal alloy used in ship construction.",
+            "stackable": true,
+            "characteristics": {
+                "rarity": "common"
+            },
+            "created_at": "2026-11-28T23:07:23+00:00",
+            "creator": "",
+            "owner": "",
+            "tl": 0.0,
+            "ql": 0.0,
+            "cost": 0.0,
+            "weight": null,
+            "durability": null
+        },
+        "iron_ore": {
+            "label": "Iron Ore",
+            "category": "resource",
+            "description": "Raw ferrous mineral material recovered through planetary hand sampling; used as feedstock for ferrous metals and alloys.",
+            "stackable": true,
+            "characteristics": {
+                "rarity": "common"
+            },
+            "icon": "assets/items/resources/metals/iron-ore.svg",
+            "created_at": "2026-11-28T23:07:23+00:00",
+            "creator": "",
+            "owner": "",
+            "tl": 0.0,
+            "ql": 0.0,
+            "cost": 0.0,
+            "weight": null,
+            "durability": null
+        },
+        "copper_ore": {
+            "label": "Copper Ore",
+            "category": "resource",
+            "description": "Raw non-ferrous mineral material recovered through planetary hand sampling; used as feedstock for conductive metals and alloys.",
+            "stackable": true,
+            "characteristics": {
+                "rarity": "common"
+            },
+            "icon": "assets/items/resources/metals/copper-ore.svg",
+            "created_at": "2026-11-28T23:07:23+00:00",
+            "creator": "",
+            "owner": "",
+            "tl": 0.0,
+            "ql": 0.0,
+            "cost": 0.0,
+            "weight": null,
+            "durability": null
+        },
+        "aluminum_ore": {
+            "label": "Aluminum Ore",
+            "category": "resource",
+            "description": "Raw lightweight non-ferrous mineral material recovered through planetary hand sampling; used as feedstock for structural alloys.",
+            "stackable": true,
+            "characteristics": {
+                "rarity": "common"
+            },
+            "icon": "assets/items/resources/metals/aluminum-ore.svg",
+            "created_at": "2026-11-28T23:07:23+00:00",
+            "creator": "",
+            "owner": "",
+            "tl": 0.0,
+            "ql": 0.0,
+            "cost": 0.0,
+            "weight": null,
+            "durability": null
+        },
+        "silicate_ore": {
+            "label": "Silicate Ore",
+            "category": "resource",
+            "description": "Raw silicate-rich mineral material recovered through planetary hand sampling; used as a base mineral feedstock.",
+            "stackable": true,
+            "characteristics": {
+                "rarity": "common"
+            },
+            "icon": "assets/items/resources/minerals/silicate-ore.svg",
+            "created_at": "2026-11-28T23:07:23+00:00",
+            "creator": "",
+            "owner": "",
+            "tl": 0.0,
+            "ql": 0.0,
+            "cost": 0.0,
+            "weight": null,
+            "durability": null
+        },
+        "crystalline_gemstone": {
+            "label": "Crystalline Gemstone",
+            "category": "resource",
+            "description": "Raw crystalline mineral material recovered through planetary hand sampling; used in specialist optical and high-value manufacturing.",
+            "stackable": true,
+            "characteristics": {
+                "rarity": "rare"
+            },
+            "icon": "assets/items/resources/gemstones/crystalline-gemstone.svg",
+            "created_at": "2026-11-28T23:07:23+00:00",
+            "creator": "",
+            "owner": "",
+            "tl": 0.0,
+            "ql": 0.0,
+            "cost": 0.0,
+            "weight": null,
+            "durability": null
+        },
+        "radioactive_mineral": {
+            "label": "Radioactive Mineral",
+            "category": "resource",
+            "description": "Raw radioactive mineral feedstock recovered through planetary hand sampling for specialized industrial and energy applications.",
+            "stackable": true,
+            "characteristics": {
+                "rarity": "rare"
+            },
+            "icon": "assets/items/resources/radioactive/radioactive-mineral.svg",
+            "created_at": "2026-11-28T23:07:23+00:00",
+            "creator": "",
+            "owner": "",
+            "tl": 0.0,
+            "ql": 0.0,
+            "cost": 0.0,
+            "weight": null,
+            "durability": null
+        },
+        "mineral_scanner": {
+            "label": "Mineral Scanner",
+            "category": "tool",
+            "description": "Portable geological scanning instrument. Reveals a broader, more detailed resource concentration field when equipped.",
+            "stackable": false,
+            "model": "assets/models/tools/mineral_scanner_tool.glb",
+            "characteristics": {
+                "tool_type": "survey"
+            },
+            "created_at": "2026-11-28T23:07:23+00:00",
+            "creator": "",
+            "owner": "",
+            "tl": 0.0,
+            "ql": 0.0,
+            "cost": 0.0,
+            "weight": null,
+            "durability": null
+        },
+        "iron_ingot": {
+            "label": "Iron Ingot",
+            "category": "material",
+            "description": "An Iron Ingot",
+            "stackable": true,
+            "characteristics": {
+                "rarity": "common"
+            },
+            "created_at": "2026-11-28T23:07:23+00:00",
+            "creator": "",
+            "owner": "",
+            "tl": 0.0,
+            "ql": 0.0,
+            "cost": 0.0,
+            "weight": null,
+            "durability": null
+        },
+        "mortar_pestle": {
+            "label": "Stone Mortar & Pestle",
+            "enabled": true,
+            "category": "tool",
+            "description": "A simple hand tool made from two stones, used to crush and grind suitable materials.",
+            "stackable": false,
+            "characteristics": {
+                "tool_type": "processing"
+            },
+            "tl": 1.0,
+            "ql": 0.0,
+            "cost": 0.0,
+            "weight": null,
+            "durability": null,
+            "creator": "",
+            "owner": "",
+            "created_at": "2026-11-28T23:07:23+00:00",
+            "icon_asset": "items/mortar_pestle/icon-ab167a69532ea414e5ba-3a6b0b7a.svg"
+        },
+        "granite": {
+            "label": "Granite",
+            "category": "resource",
+            "description": "Hard, durable igneous stone suitable for durable tools and construction.",
+            "stackable": true,
+            "characteristics": {
+                "rarity": "common"
+            },
+            "material_category_id": "stone",
+            "created_at": "2026-11-28T00:00:00+00:00",
+            "creator": "",
+            "owner": "",
+            "tl": 0.0,
+            "ql": 0.0,
+            "cost": 0.0,
+            "weight": null,
+            "durability": null,
+            "icon_asset": "items/granite/icon-6a0c446ef22aae5bcacf-f9e9dda6.svg",
+            "enabled": true
+        },
+        "limestone": {
+            "label": "Limestone",
+            "category": "resource",
+            "description": "Sedimentary stone used for construction and basic crafting.",
+            "stackable": true,
+            "characteristics": {
+                "rarity": "common"
+            },
+            "material_category_id": "stone",
+            "created_at": "2026-11-28T00:00:00+00:00",
+            "creator": "",
+            "owner": "",
+            "tl": 0.0,
+            "ql": 0.0,
+            "cost": 0.0,
+            "weight": null,
+            "durability": null,
+            "icon_asset": "items/limestone/icon-780f937359ed15cf483b-69f7b587.svg",
+            "enabled": true
+        },
+        "marble": {
+            "label": "Marble",
+            "category": "resource",
+            "description": "Metamorphic stone that is relatively workable and suitable for shaping.",
+            "stackable": true,
+            "characteristics": {
+                "rarity": "common"
+            },
+            "material_category_id": "stone",
+            "created_at": "2026-11-28T00:00:00+00:00",
+            "creator": "",
+            "owner": "",
+            "tl": 0.0,
+            "ql": 0.0,
+            "cost": 0.0,
+            "weight": null,
+            "durability": null,
+            "icon_asset": "items/marble/icon-2a6fec8ac9916e70d4c8-d02592da.svg",
+            "enabled": true
+        },
+        "sandstone": {
+            "label": "Sandstone",
+            "category": "resource",
+            "description": "Relatively soft stone suitable for basic shaping and grinding.",
+            "stackable": true,
+            "characteristics": {
+                "rarity": "common"
+            },
+            "material_category_id": "stone",
+            "created_at": "2026-11-28T00:00:00+00:00",
+            "creator": "",
+            "owner": "",
+            "tl": 0.0,
+            "ql": 0.0,
+            "cost": 0.0,
+            "weight": null,
+            "durability": null,
+            "icon_asset": "items/sandstone/icon-3d50d5fdf37e877f93a6-a33b1b2b.svg"
+        },
+        "slate": {
+            "label": "Slate",
+            "category": "resource",
+            "description": "Fine-grained stone that splits into workable sheets and fragments.",
+            "stackable": true,
+            "characteristics": {
+                "rarity": "common"
+            },
+            "material_category_id": "stone",
+            "created_at": "2026-11-28T00:00:00+00:00",
+            "creator": "",
+            "owner": "",
+            "tl": 0.0,
+            "ql": 0.0,
+            "cost": 0.0,
+            "weight": null,
+            "durability": null,
+            "enabled": true,
+            "icon_asset": "items/slate/icon-e887a41649cc2f82f40b-bd9a8cc9.svg"
+        },
+        "silicate_powder": {
+            "label": "Silicate Powder",
+            "category": "material",
+            "description": "Silicate ore mechanically ground into a usable powder.",
+            "stackable": true,
+            "characteristics": {
+                "rarity": "common"
+            },
+            "created_at": "2026-11-28T00:00:00+00:00",
+            "creator": "",
+            "owner": "",
+            "tl": 1.0,
+            "ql": 0.0,
+            "cost": 0.0,
+            "weight": null,
+            "durability": null
+        },
+        "reduction_furnace": {
+            "label": "Primitive Reduction Furnace",
+            "category": "tool",
+            "description": "A basic stationary furnace used to reduce suitable metal ores into crude metal. Requires a prepared heat source and a work site.",
+            "stackable": false,
+            "characteristics": {
+                "tool_type": "processing"
+            },
+            "tl": 1.0,
+            "ql": 0.0,
+            "cost": 0.0,
+            "weight": null,
+            "durability": null,
+            "creator": "",
+            "owner": "",
+            "created_at": "2026-11-28T00:00:00+00:00"
+        }
+    },
+    "revision": 29,
+    "updated_at": "2026-11-30T05:04:18+00:00"
+}

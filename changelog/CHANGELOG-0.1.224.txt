@@ -1,0 +1,23 @@
+CORE 0.1.224 — Skills & Mining initial vertical slice
+
+Added
+- JSON-defined initial skills: Surveying, Geology, and Mining.
+- Character skill sheets with levels, experience, max levels, and progression display.
+- A revision-safe skill XP award method designed to run inside the gameplay character transaction.
+- Deterministic planetary resource deposits derived from generated world seeds and stable world IDs.
+- Planetary survey and resource extraction services and player API endpoints.
+- Mining rewards persisted to character inventory and ledger together with deposit depletion and Mining XP.
+- Skills and Planetary Mining panels in the test-world menu.
+
+Preserved
+- 0.1.223 planetary environment behavior and user-accepted visuals.
+- The 0.1.223 startup clamp hotfix in player/world.js.
+- Existing character records: reading a skill sheet does not write or migrate old character data.
+- Existing world/universe generation and persistent world data.
+
+Scope limitations
+- Deposits are world-region records, not rendered 3D nodes.
+- Extraction is world-wide and is not proximity-gated.
+- Deposit depletion is per character, not globally shared across all players.
+- Equipment/tool requirements, active skill checks, scan integration, asteroid-space mining, and multiplayer mining are future work.
+- First-person horizontal mouse panning remains deferred and was not changed in this update.

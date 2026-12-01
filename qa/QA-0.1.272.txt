@@ -1,0 +1,17 @@
+CORE 0.1.272 QA REPORT
+
+Scope
+- Refresh the already-open Inventory window after successful planetary resource extraction.
+- No changes to server-side extraction transactions or persisted character/world data.
+
+Automated QA
+- PHP automated test suite: 265 PASS, 0 FAIL.
+- PHP syntax scan: PASS (included in the automated suite).
+- config/version.php syntax: PASS.
+- player/world.js syntax: PASS (node --check).
+- Regression test: verifies the successful extraction handler accepts the authoritative character mutation, invokes the inventory refresh, rebuilds the stack cache, redraws an existing Inventory window, and uses current Content Item labels/icons.
+
+Verification boundary
+- Tests were run against the merged source tree reconstructed from the available CORE source snapshot and update overlays through 0.1.271, plus the 0.1.272 changes.
+- Live Apache/browser verification has not been performed.
+- The patch does not alter the extraction service, inventory persistence format, resource lots, deposit quantities, or world data.

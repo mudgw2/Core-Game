@@ -24,8 +24,9 @@ final class UniverseBackupService
         $universe = $this->storage->read('universes', $universeId);
         if ($universe === null || ($universe['id'] ?? null) !== $universeId) throw new RuntimeException('Universe does not exist.');
         $characters = array_values(array_filter($this->storage->all('characters'), static fn(array $c): bool => ($c['universe_id'] ?? null) === $universeId));
-        $payload = ['universe' => $universe, 'characters' => $characters];
-        $canonical = json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+        $moduleConfiguration = $this->storage->read('universe_modules', $universeId);
+        $payload = ['universe' => $universe, 'characters' => $characters, 'module_configuration' => $moduleConfiguration];
+        $canonical = $this->canonicalPayload($payload);
         $id = 'bkp_' . gmdate('YmdHis') . '_' . bin2hex(random_bytes(5));
         $record = [
             'schema_version' => 1, 'backup_id' => $id, 'created_at' => gmdate('c'),
@@ -74,8 +75,9 @@ final class UniverseBackupService
         $payload = $record['payload'];
         $universe = $payload['universe'] ?? null;
         $characters = $payload['characters'] ?? null;
-        if (!is_array($universe) || !is_string($universe['id'] ?? null) || !is_array($characters)) throw new RuntimeException('Backup payload structure is invalid.');
-        $canonical = json_encode(['universe' => $universe, 'characters' => $characters], JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+        $moduleConfiguration = $payload['module_configuration'] ?? null;
+        if (!is_array($universe) || !is_string($universe['id'] ?? null) || !is_array($characters) || ($moduleConfiguration !== null && !is_array($moduleConfiguration))) throw new RuntimeException('Backup payload structure is invalid.');
+        $canonical = $this->canonicalPayload($payload);
         if (!hash_equals((string)($record['checksum_sha256'] ?? ''), hash('sha256', $canonical))) throw new RuntimeException('Backup checksum validation failed. The backup was not restored.');
         foreach ([['universes', $universe['id'], $universe]] as [$collection, $id, $expected]) {
             $existing = $this->storage->read($collection, $id);
@@ -86,13 +88,21 @@ final class UniverseBackupService
             $existing = $this->storage->read('characters', $character['id']);
             if ($existing !== null && $existing !== $character) throw new RuntimeException('Restore conflict: a different character record already exists for ' . $character['id'] . '. No records were overwritten.');
         }
+        if (is_array($moduleConfiguration)) {
+            if ((string)($moduleConfiguration['universe_id'] ?? $moduleConfiguration['id'] ?? '') !== (string)$universe['id']) throw new RuntimeException('Backup contains a mismatched universe module configuration.');
+            $existingModules = $this->storage->read('universe_modules', (string)$universe['id']);
+            if ($existingModules !== null && $existingModules !== $moduleConfiguration) throw new RuntimeException('Restore conflict: a different module configuration already exists for universe ' . $universe['id'] . '. No records were overwritten.');
+        }
         $this->storage->createIfAbsent('universes', $universe['id'], $universe);
         foreach ($characters as $character) $this->storage->createIfAbsent('characters', $character['id'], $character);
+        if (is_array($moduleConfiguration)) $this->storage->createIfAbsent('universe_modules', (string)$universe['id'], $moduleConfiguration);
         $restoredUniverse = $this->storage->read('universes', $universe['id']);
         if ($restoredUniverse !== $universe) throw new RuntimeException('Restore verification failed for universe record.');
         foreach ($characters as $character) if ($this->storage->read('characters', $character['id']) !== $character) throw new RuntimeException('Restore verification failed for character ' . $character['id'] . '.');
-        Logger::warning('Universe backup restored', ['backup_id' => $record['backup_id'], 'universe_id' => $universe['id'], 'characters' => count($characters)]);
-        return ['backup_id' => $record['backup_id'], 'universe_id' => $universe['id'], 'universe_name' => (string)($universe['name'] ?? $universe['seed'] ?? $universe['id']), 'characters_restored_or_verified' => count($characters), 'verified' => true];
+        $modulesVerified = !is_array($moduleConfiguration) || $this->storage->read('universe_modules', (string)$universe['id']) === $moduleConfiguration;
+        if (!$modulesVerified) throw new RuntimeException('Restore verification failed for universe module configuration.');
+        Logger::warning('Universe backup restored', ['backup_id' => $record['backup_id'], 'universe_id' => $universe['id'], 'characters' => count($characters), 'module_configuration' => is_array($moduleConfiguration)]);
+        return ['backup_id' => $record['backup_id'], 'universe_id' => $universe['id'], 'universe_name' => (string)($universe['name'] ?? $universe['seed'] ?? $universe['id']), 'characters_restored_or_verified' => count($characters), 'module_configuration_restored_or_verified' => $modulesVerified, 'verified' => true];
     }
 
     private function decode(string $path): array
@@ -104,9 +114,17 @@ final class UniverseBackupService
         catch (\JsonException $e) { Logger::error('Backup JSON is invalid', ['file' => basename($path), 'message' => $e->getMessage()]); throw new RuntimeException('Backup JSON is invalid.'); }
         if (!is_array($record) || ($record['schema_version'] ?? null) !== 1 || !is_string($record['backup_id'] ?? null) || !is_array($record['payload'] ?? null)) throw new RuntimeException('Backup format is unsupported.');
         $payload = $record['payload'];
-        $canonical = json_encode(['universe' => $payload['universe'] ?? null, 'characters' => $payload['characters'] ?? null], JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+        $canonical = $this->canonicalPayload($payload);
         if (!hash_equals((string)($record['checksum_sha256'] ?? ''), hash('sha256', $canonical))) throw new RuntimeException('Backup checksum validation failed.');
         return $record;
+    }
+
+    /** Old schema-v1 snapshots omit module_configuration; preserve their original checksum shape. */
+    private function canonicalPayload(array $payload): string
+    {
+        $canonical = ['universe' => $payload['universe'] ?? null, 'characters' => $payload['characters'] ?? null];
+        if (array_key_exists('module_configuration', $payload)) $canonical['module_configuration'] = $payload['module_configuration'];
+        return json_encode($canonical, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
     }
 
     private function summary(array $record): array

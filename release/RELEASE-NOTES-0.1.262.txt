@@ -1,0 +1,15 @@
+CORE 0.1.262 — Content Management Catalog Loading Repair
+
+Critical fix
+- Removed the unsupported api/content/material-categories request from the primary Content Management catalog-loading sequence.
+- The previous request failed because no matching backend route exists in the supplied application source. Its exception aborted loadContentEditor() before refreshContentEntryList(), leaving the Entries table empty even when api/content.php had returned the catalog successfully.
+- Primary global catalogs now proceed directly from the successful api/content.php response to draft initialization and entry-list rendering. Optional material-category administration is initialized independently and cannot block item visibility.
+- Added a regression assertion that the primary loader renders entries without depending on the unavailable endpoint.
+
+Data safety
+- No content JSON files are included or replaced.
+- No catalog records are migrated, deleted, renamed, or rewritten by this patch.
+- No backend storage or deletion behavior is changed.
+
+Validation scope
+- See the accompanying QA run results for syntax and regression checks. A live Apache/browser test still requires installation in the user's environment.

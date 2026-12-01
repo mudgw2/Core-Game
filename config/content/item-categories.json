@@ -14,6 +14,10 @@
     "component": {
       "label": "Component",
       "description": "Constructed parts used to assemble ship modules and equipment."
+    },
+    "tool": {
+      "label": "Tool",
+      "description": "Reusable equipment used to perform or improve character activities."
     }
   }
 }

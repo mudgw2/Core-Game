@@ -33,7 +33,7 @@
   let localPatchBuildScheduled = false;
   let localPatchRequestCenter = null;
   const localPatchBatchSize = 4096;
-  let localPatchSizeKm = 512;
+  let localPatchSizeKm = 64;
   const localPatchSegments = 512;
   let surfaceSeed = 'CORE';
   let hydrographics = 0.5;
@@ -258,19 +258,19 @@
       // local patch. The patch width is derived from the planetary horizon and
       // is normally tens of kilometres, not hundreds; these frequencies keep
       // relief continuous at the same samples used by collision and placement.
-      const broadDetail = valueNoise3D(normal.x * 150 + 41.7, normal.y * 150 + 8.2, normal.z * 150 + 17.9) - 0.5;
-      const regionalDetail = valueNoise3D(normal.x * 330 + 7.4, normal.y * 330 + 53.1, normal.z * 330 + 29.6) - 0.5;
-      const fineDetail = valueNoise3D(normal.x * 700 + 18.6, normal.y * 700 + 4.7, normal.z * 700 + 61.2) - 0.5;
-      const microDetail = valueNoise3D(normal.x * 1250 + 32.8, normal.y * 1250 + 16.4, normal.z * 1250 + 73.5) - 0.5;
+      const broadDetail = valueNoise3D(normal.x * 3000 + 41.7, normal.y * 3000 + 8.2, normal.z * 3000 + 17.9) - 0.5;
+      const regionalDetail = valueNoise3D(normal.x * 12000 + 7.4, normal.y * 12000 + 53.1, normal.z * 12000 + 29.6) - 0.5;
+      const fineDetail = valueNoise3D(normal.x * 42000 + 18.6, normal.y * 42000 + 4.7, normal.z * 42000 + 61.2) - 0.5;
+      const microDetail = valueNoise3D(normal.x * 120000 + 32.8, normal.y * 120000 + 16.4, normal.z * 120000 + 73.5) - 0.5;
       // Plains retain gentle undulation; hills receive clearly visible rolling
       // rises and shallow valleys; mountain belts gain stronger but still
       // continuous ridges. Centering the field around zero is important: the
       // previous positive-only landform lifted every sample and produced a
       // plateau rather than alternating rises and depressions.
-      const detailStrength = terrain === 'mountains' ? 3.0 : (terrain === 'hills' ? 2.1 : 1.15);
-      const atmosphereReliefMultiplier = surfaceAtmosphereCode >= 10 && terrain === 'mountains' ? 1.25 : 1.0;
+      const detailStrength = terrain === 'mountains' ? 1.7 : (terrain === 'hills' ? 1.2 : 0.75);
+      const atmosphereReliefMultiplier = surfaceAtmosphereCode >= 10 && terrain === 'mountains' ? 1.2 : 1.0;
       const coastalDetailDamping = smooth(clamp(normalizedLand / 0.50, 0, 1)) * atmosphereReliefMultiplier;
-      const landform = broadDetail * 3.2 + regionalDetail * 2.1 + fineDetail * 0.85 + microDetail * 0.30;
+      const landform = broadDetail * 1.2 + regionalDetail * 0.8 + fineDetail * 0.35 + microDetail * 0.12;
       elevation += landform * detailStrength * clamp(localReliefWeight, 0, 1) * coastalFade * coastalDetailDamping;
     }
     // Elevation and close-range landforms share the same bounded kilometre
@@ -697,11 +697,11 @@
   }
 
   function updateLocalPatch(position, force = false) {
-    // The high-resolution terrain patch is a fixed planetary surface region,
-    // anchored once at the validated spawn location. Re-centering this tangent
-    // grid on the moving player changes its sampled vertices and makes hills
-    // and the coastline appear to slide while moving.
-    // Build it only once; movement must never alter its planetary coordinates.
+    // Keep a compact, high-resolution near-field patch around the initial
+    // settlement. The previous 512 km patch spread 512 grid cells across an
+    // enormous area (1 km per triangle edge), so first-person terrain looked
+    // like a flat low-poly sheet. At 64 km the same grid resolves 125 m cells.
+    // The patch remains fixed in planetary coordinates so terrain does not slide.
     if (!localPatchMesh || !localPatchOffsets || !localPatchTriangleIndices || !position) return;
     if (localPatchCenter || localPatchBuild || localPatchBuildScheduled) return;
     const center = normalFromPosition(position);

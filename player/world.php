@@ -170,10 +170,10 @@ $boot = [
   <!-- Load a pinned Babylon.js build synchronously before any deferred CORE renderer scripts. -->
   <script
     src="https://cdn.babylonjs.com/9.40.0/babylon.js"
-    onerror="this.onerror=null;document.write('<script src=&quot;https://cdn.jsdelivr.net/npm/babylonjs@9.40.0/babylon.js&quot;><\\/script>')"></script>
+    onerror="this.onerror=null;document.write('<script src=&quot;https://cdn.jsdelivr.net/npm/babylonjs@9.40.0/babylon.js&quot;><\/script>')"></script>
   <script
     src="https://cdn.babylonjs.com/9.40.0/loaders/babylonjs.loaders.min.js"
-    onerror="this.onerror=null;document.write('<script src=&quot;https://cdn.jsdelivr.net/npm/babylonjs-loaders@9.40.0/babylonjs.loaders.min.js&quot;><\\/script>')"></script>
+    onerror="this.onerror=null;document.write('<script src=&quot;https://cdn.jsdelivr.net/npm/babylonjs-loaders@9.40.0/babylonjs.loaders.min.js&quot;><\/script>')"></script>
   <script>
     window.CORE_BABYLON_EXPECTED_VERSION = '9.40.0';
     if (!window.BABYLON || !window.BABYLON.Engine || !window.BABYLON.Scene) {

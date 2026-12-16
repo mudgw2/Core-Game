@@ -167,9 +167,22 @@ $boot = [
   <link rel="stylesheet" href="<?=world_h($base)?>/player.css?v=<?=rawurlencode((string)$releaseVersion)?>">
   <link rel="stylesheet" href="<?=world_h($base)?>/world.css?v=<?=rawurlencode((string)$releaseVersion)?>">
   <link rel="stylesheet" href="<?=world_h($base)?>/../assets/borderless.css?v=<?=rawurlencode((string)$releaseVersion)?>">
-  <script src="https://cdn.babylonjs.com/9.40.0/babylon.js"></script>
-  <script src="https://cdn.babylonjs.com/9.40.0/loaders/babylonjs.loaders.min.js"></script>
-  <script>window.CORE_BABYLON_EXPECTED_VERSION = '9.40.0';</script>
+  <!-- Load a pinned Babylon.js build synchronously before any deferred CORE renderer scripts. -->
+  <script
+    src="https://cdn.babylonjs.com/9.40.0/babylon.js"
+    onerror="this.onerror=null;document.write('<script src=&quot;https://cdn.jsdelivr.net/npm/babylonjs@9.40.0/babylon.js&quot;><\\/script>')"></script>
+  <script
+    src="https://cdn.babylonjs.com/9.40.0/loaders/babylonjs.loaders.min.js"
+    onerror="this.onerror=null;document.write('<script src=&quot;https://cdn.jsdelivr.net/npm/babylonjs-loaders@9.40.0/babylonjs.loaders.min.js&quot;><\\/script>')"></script>
+  <script>
+    window.CORE_BABYLON_EXPECTED_VERSION = '9.40.0';
+    if (!window.BABYLON || !window.BABYLON.Engine || !window.BABYLON.Scene) {
+      throw new Error('CORE could not load Babylon.js 9.40.0 from the primary CDN or its version-pinned fallback.');
+    }
+    if (String(window.BABYLON.Engine.Version || '') !== window.CORE_BABYLON_EXPECTED_VERSION) {
+      throw new Error('CORE loaded an unexpected Babylon.js version: ' + String(window.BABYLON.Engine.Version || 'unknown'));
+    }
+  </script>
   <script defer src="https://unpkg.com/colyseus.js@0.16.22/dist/colyseus.js" onerror="window.CORE_COLYSEUS_SDK_ERROR=true"></script>
   <script>window.CORE_WORLD_BOOT = <?=json_encode($boot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES)?>;</script>
   <script defer src="<?=world_h($base)?>/diagnostics.js?v=<?=rawurlencode((string)$releaseVersion)?>"></script>

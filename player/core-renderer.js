@@ -2,6 +2,7 @@
   'use strict';
 
   /**
+   * CORE Babylon renderer rebuild — stage 1.
    * New CORE renderer lifecycle boundary.
    *
    * This module deliberately owns only Babylon engine/scene lifecycle.

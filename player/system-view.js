@@ -326,36 +326,14 @@
         }
       });
 
+      // Hover highlighting/tooltips are intentionally disabled until pointer
+      // picking is reliable across canvas sizing and overlays. Click selection
+      // remains available so the system view keeps its primary interaction.
       const hoverLabel = byId('systemViewHoverLabel');
-      const canvasRect = () => canvas.getBoundingClientRect();
-      canvas.addEventListener('pointerleave', () => { hoverLabel?.classList.add('hidden'); view.hoveredWorldId = null; });
+      hoverLabel?.classList.add('hidden');
+      view.hoveredWorldId = null;
+      canvas.addEventListener('pointerleave', () => hoverLabel?.classList.add('hidden'));
       view.scene.onPointerObservable.add(pointerInfo => {
-        if (pointerInfo.type === BABYLON.PointerEventTypes.POINTERMOVE) {
-          const pick = view.scene.pick(view.scene.pointerX, view.scene.pointerY, mesh => !!(mesh?.metadata?.world || mesh?.metadata?.parentWorld));
-          const picked = pick?.hit ? pick.pickedMesh : null;
-          const world = picked?.metadata?.world || picked?.metadata?.parentWorld || null;
-          if (!hoverLabel) return;
-          if (!world) {
-            hoverLabel.classList.add('hidden');
-            if (view.hoveredWorldId) { const previous = view.planetMeshes.get(view.hoveredWorldId); if (previous?.material) previous.material.emissiveColor = window.CORE_SELECTED_WORLD?.id === view.hoveredWorldId ? new BABYLON.Color3(.22, .19, .06) : new BABYLON.Color3(.025, .035, .045); }
-            view.hoveredWorldId = null;
-            return;
-          }
-          const isMoon = !!picked?.metadata?.parentWorld;
-          const label = isMoon
-            ? `${picked.metadata.moon?.name || `Moon ${Number(picked.metadata.moonIndex) + 1}`} · Moon of ${world.name || world.id} (${world.id})`
-            : `${world.name || 'World'} · ${world.id}`;
-          hoverLabel.textContent = label;
-          hoverLabel.classList.remove('hidden');
-          const rect = canvasRect();
-          const event = pointerInfo.event;
-          hoverLabel.style.left = `${Math.max(8, Math.min(rect.width - 260, event.clientX - rect.left + 14))}px`;
-          hoverLabel.style.top = `${Math.max(8, Math.min(rect.height - 48, event.clientY - rect.top + 14))}px`;
-          if (view.hoveredWorldId && view.hoveredWorldId !== world.id) { const previous = view.planetMeshes.get(view.hoveredWorldId); if (previous?.material) previous.material.emissiveColor = window.CORE_SELECTED_WORLD?.id === view.hoveredWorldId ? new BABYLON.Color3(.22, .19, .06) : new BABYLON.Color3(.025, .035, .045); }
-          view.hoveredWorldId = world.id;
-          if (view.planetMeshes.get(world.id)?.material) view.planetMeshes.get(world.id).material.emissiveColor = new BABYLON.Color3(.18, .24, .12);
-          return;
-        }
         if (pointerInfo.type !== BABYLON.PointerEventTypes.POINTERPICK) return;
         const picked = pointerInfo.pickInfo?.pickedMesh;
         const world = picked?.metadata?.world || picked?.metadata?.parentWorld;

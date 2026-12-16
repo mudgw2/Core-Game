@@ -55,7 +55,7 @@ if (!is_dir($dir) && !@mkdir($dir, 0770, true) && !is_dir($dir)) {
 }
 // Retain a bounded rolling set of reports; never prune the current submission.
 $existing = glob($dir . '/*.json') ?: [];
-if (count($existing) > 100) {
+if (count($existing) >= 100) {
     usort($existing, static fn(string $a, string $b): int => (filemtime($a) ?: 0) <=> (filemtime($b) ?: 0));
     foreach (array_slice($existing, 0, count($existing) - 99) as $oldReport) @unlink($oldReport);
 }

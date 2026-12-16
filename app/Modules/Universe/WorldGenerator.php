@@ -71,6 +71,13 @@ final class WorldGenerator
                 $type = 'temperate';
             }
 
+            // UWP atmosphere 0 is vacuum: hydrographics cannot describe exposed
+            // surface liquid water on an airless world. Preserve geological
+            // resources, but normalize the UWP itself before it becomes identity.
+            if ($atmosphere === 0 && $type !== 'gas_giant') {
+                $hydrographics = 0;
+            }
+
             $uwp = $starport
                 . self::HEX[$size]
                 . self::HEX[$atmosphere]

@@ -1,0 +1,11 @@
+CORE 0.1.293 World 01-5 deterministic sampler run
+World: wld_ba73d5460bd35b120ff7
+Hydrographics: 9 / 10
+Runtime starter island: 73.125, -153.000; radius 420 km
+Local sample: 399 land / 0 water
+Local elevation range: 2.150246 km to 2.464701 km
+Local relief: 314 m
+Broader sample: 1,476 land / 0 water
+Broader elevation range: 0.793295 km to 2.481440 km
+Broader terrain classes: 289 plains, 1,187 hills
+No persistent files were written.

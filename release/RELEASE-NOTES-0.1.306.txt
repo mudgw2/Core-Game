@@ -1,0 +1,30 @@
+CORE 0.1.306 — Terrain support and shoreline correction
+
+Updated file:
+- player/planetary-environment.js
+
+Changes:
+1. Local rendered terrain sampling is now preferred for sampleHeight(),
+   fromLocalCoordinates(), and all moveOnSurface() calls whenever the local
+   mesh can be raycast. The legacy matchRenderedMesh argument remains accepted
+   for compatibility, but no longer permits analytic-only movement support.
+2. Removed the inland water-wash geometry band. The local water mesh is now
+   clipped at the exact hydrographics boundary, preventing a raised cosmetic
+   water sheet from extending across walkable land.
+3. Terrain diagnostics now report local patch dimensions, segment count, and
+   actual grid spacing so terrain sampling resolution can be evaluated rather
+   than assuming a fixed 1 km interval.
+
+Preserved:
+- Existing outward-face correction and two-sided local terrain material.
+- World identity, UWP, starter-island derivation, elevations, resource nodes,
+  mining records, character data, inventory, and multiplayer code.
+
+Known limitations:
+- The local patch remains anchored at its original center. Streaming/recentering
+  requires coordinated changes to player/world.js and is deliberately not
+  attempted in this one-file patch.
+- Outside the local mesh, support still falls back to the analytic terrain
+  field. Water locomotion/underwater movement also remains governed by the
+  existing player/world.js behavior.
+- No live browser/in-game QA was performed. JavaScript syntax check passed.

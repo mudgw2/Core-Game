@@ -1,0 +1,11 @@
+{
+  "source_version": "0.1.324",
+  "target_version": "0.1.325",
+  "files": {
+    "config/version.php": "74f49ca04a82b6e12e045b808dd7e268b83b5291eade1177f6799e869eb59781",
+    "player/planetary-environment.js": "d2f269278bc9b8a2a16b8dc1bdbb0e4d4ee558f0e3b92e45f200c6508d819506",
+    "tests/run.php": "fba45d71dc4ff179687c02c105b2d9161bf491e1785914ac6104d776f66a3225",
+    "PROJECT_STATE.md": "a8cb22b89612d5f87fba52ade9c0dc43446c1b309f155d73b0b125e8c3545249",
+    "docs/CORE-0.1.325-PATCH-NOTES.md": "35bff304f9278a2faf3ceb9c60f25ef004670839e5fcb8b63699f2fea1144ea4"
+  }
+}

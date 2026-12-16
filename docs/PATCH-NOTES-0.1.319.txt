@@ -1,0 +1,29 @@
+CORE 0.1.319 — QA corrections: world multiplayer authorization, inventory routing, and surface controls
+
+Updated files
+- app/Application.php
+- player/world.js
+- tests/run.php
+- config/version.php
+
+Implementation
+- Planetary world multiplayer now requests a short-lived PHP HMAC grant through the direct api/multiplayer-token.php endpoint, sends the CSRF token, applies the grant to Colyseus client authentication, and joins the authenticated universe room scoped to the selected generated world via locationId.
+- Registered the revision-checked CharacterInventoryService stack transaction at POST /api/characters/inventory/stack. The route is covered by the existing PlayerApiSecurity character-ownership and CSRF policy and returns conflict/not-found/validation errors distinctly.
+- Player movement explicitly calls CORE_PLANETARY_ENVIRONMENT.moveOnSurface and retains the metres-per-second to kilometres-per-frame conversion before requesting rendered-mesh support.
+- Developer flight supports Page Up / Page Down vertical movement. Leaving flight resolves the avatar to the current camera surface location and sends the landing position to the authoritative multiplayer room.
+- Underwater state is determined from the avatar head's radial distance against the local water datum, with 0.10 km entry and 0.16 km exit hysteresis. Swim idle/movement clips are updated while submerged.
+- C, I, K, R and V controls use independent floating-window toggles; browser modifier shortcuts and editable controls are excluded from gameplay key handling.
+- Server-authoritative avatar interpolation now resolves the target against the rendered terrain mesh before blending.
+- Camera far clipping is extended for astronomical visibility, the initial avatar heading uses the local east tangent, and the astronomy renderer receives a named entry camera heading.
+- QA expectations were corrected where they were demonstrably stale: release version is validated as centralized, raw_wood remains in the additive item catalog, and rendered-mesh movement checks the actual kilometre-converted movement expression.
+
+Validation
+- php tests/run.php: 269 PASS / 20 FAIL.
+- node --check player/world.js: PASS.
+- php -l app/Application.php: PASS.
+- php -l tests/run.php: PASS.
+- Live Apache/browser rendering and multiplayer service integration were not available for verification.
+
+Not claimed fixed
+- The remaining 20 QA failures are not represented as resolved. They include first-person camera transitions/pitch, remote humanoid presentation, terrain-grid continuity, and several movement/animation contracts that still need implementation or a contract-level review.
+- No persistent universe, character, world, item catalog, or player data is included in this patch.

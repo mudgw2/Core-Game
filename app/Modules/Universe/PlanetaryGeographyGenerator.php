@@ -49,7 +49,9 @@ final class PlanetaryGeographyGenerator
         if ($worldId === '' || $seed === '') throw new \InvalidArgumentException('World ID and world seed are required.');
 
         $size = $this->digit($world, 'size', 0, 10);
-        $hydro = $this->digit($world, 'hydrographics', 0, 10);
+        $environment = WorldEnvironmentProfile::fromWorld($world);
+        $hydro = (int)$environment['hydrographics_code'];
+        $surfaceHydro = (float)$environment['surface_hydrographics_fraction'];
         $population = $this->digit($world, 'population', 0, 10);
         $starport = strtoupper((string)($world['starport'] ?? 'X'));
         $uwp = strtoupper((string)($world['uwp'] ?? ''));
@@ -58,7 +60,7 @@ final class PlanetaryGeographyGenerator
         // CORE uses a minimum physical body radius for size-zero/asteroid test worlds.
         $radiusKm = $size === 0 ? 80 : $size * 800;
         $total = $columns * $rows;
-        $waterTarget = (int)round($total * ($hydro / 10));
+        $waterTarget = (int)round($total * $surfaceHydro);
         $cells = [];
 
         // Rank deterministic cell scores to meet the world hydrographics ratio
@@ -79,7 +81,8 @@ final class PlanetaryGeographyGenerator
                 $isWater = isset($waterKeys[$key]);
                 $mountainScore = $this->field($rootSeed, $q, $r, 'mountain');
                 $hillScore = $this->field($rootSeed, $q, $r, 'hill');
-                $terrain = $isWater ? 'water' : ($mountainScore >= 59 ? 'mountains' : ($hillScore >= 49 ? 'hills' : 'plains'));
+                $mountainThreshold = (int)$environment['atmosphere_code'] >= 10 ? 48 : 59;
+                $terrain = $isWater ? 'water' : ($mountainScore >= $mountainThreshold ? 'mountains' : ($hillScore >= 49 ? 'hills' : 'plains'));
                 $features = [];
                 if ($isWater) $features[] = 'water';
                 elseif ($terrain === 'mountains') $features[] = 'mountains';
@@ -151,13 +154,16 @@ final class PlanetaryGeographyGenerator
             'global_surface' => [
                 'model' => 'seeded_spherical_field',
                 'generator_version' => self::GENERATOR_VERSION,
-                'hydrographics_fraction' => $hydro / 10,
+                'hydrographics_fraction' => $surfaceHydro,
+                'surface_water_allowed' => (bool)$environment['surface_water_allowed'],
                 'legacy_hex_grid' => true,
             ],
             'generator' => ['name' => 'CORE Planetary Geography', 'version' => self::GENERATOR_VERSION],
             'world' => [
                 'id' => $worldId, 'seed' => $seed, 'uwp' => $uwp,
-                'size' => $size, 'hydrographics' => $hydro, 'population' => $population,
+                'size' => $size, 'atmosphere' => (int)$environment['atmosphere_code'],
+                'atmosphere_code' => (int)$environment['atmosphere_code'],
+                'hydrographics' => $hydro, 'population' => $population,
                 'starport' => $starport,
             ],
             'map' => [

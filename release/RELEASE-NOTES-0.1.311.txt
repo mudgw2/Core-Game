@@ -1,0 +1,9 @@
+CORE 0.1.311 — Babylon.js 9 quaternion compatibility fix
+
+Fixed planetary character orientation and movement failing during the render loop because BABYLON.Matrix.FromQuaternion is not available in the deployed Babylon.js 9.38.1 build.
+
+The world client now rotates heading vectors directly from normalized quaternions. Surface-normal transport is applied to the actual character heading before rebuilding the surface-aligned orientation. This removes the unsupported Matrix.FromQuaternion calls from the render loop.
+
+Scope: player/world.js and config/version.php only. No world, character, inventory, catalog, or persistent storage data is changed.
+
+Validation: JavaScript syntax check and PHP syntax check passed. Browser runtime validation remains required.

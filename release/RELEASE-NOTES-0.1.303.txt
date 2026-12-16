@@ -1,0 +1,27 @@
+CORE 0.1.303 — Rendered-ground reconciliation and terrain diagnostics
+
+Purpose
+- This is a targeted grounding/debugging update after repeated reports of avatar sinking and map/terrain mismatch.
+- It does not claim to solve every visual terrain issue without live in-game verification.
+
+Changes
+- Local single-player avatar support is reconciled against the actual rendered terrain mesh every grounded frame, including while stationary after the asynchronous terrain mesh finishes building.
+- Multiplayer movement remains server-authoritative; airborne/jumping motion is not snapped to the ground.
+- Added getTerrainDiagnostics() and the browser-console helper CORE_TERRAIN_DIAGNOSTICS(). The report includes mesh readiness, vertex/triangle counts, local mesh bounds, analytic terrain elevation, rendered surface radius, analytic-versus-rendered height delta, avatar clearance, terrain/water classification, and sampled map/material colors.
+- The diagnostics allow the next report to distinguish a bad height field, a mesh sampling mismatch, a missing local mesh, and a map/material color mismatch rather than guessing.
+
+Preservation
+- No UWP, geography, world identity, mining records, character records, inventory, or persistent JSON data is changed.
+- No grass, multiplayer server, or unrelated systems are changed.
+
+Validation
+- JavaScript syntax checks: PASS (both changed JavaScript files).
+- PHP syntax checks: PASS (version and test files).
+- Automated test suite: 286 passed, 3 failed. The same three pre-existing failures remain: item-catalog expected count, inventory-stack API exposure, and authenticated inventory-stack route. No new terrain diagnostic or grounding test failed.
+- No live browser/in-game QA was available during patch construction.
+
+After installation
+1. Load World 01-5.
+2. Stand still for several seconds so the local terrain mesh can finish building.
+3. Open the browser developer console and run: CORE_TERRAIN_DIAGNOSTICS()
+4. Copy the returned object into the next message. It will show whether the avatar root is below the rendered surface and whether sampled map/material colors differ.

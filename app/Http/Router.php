@@ -44,13 +44,9 @@ final class Router
                 ? $response
                 : Response::json(['ok' => false, 'error' => ['code' => 'invalid_handler_response']], 500);
         } catch (Throwable $e) {
-            Logger::error('Unhandled request exception', [
-                'exception' => $e::class,
-                'message' => $e->getMessage(),
-                'path' => $request->path(),
-            ]);
+            Logger::exception('Unhandled request exception', $e, ['path' => $request->path(), 'execution_stage' => 'route_dispatch']);
             return Response::json(['ok' => false, 'error' => [
-                'code' => 'internal_error', 'message' => 'An unexpected error occurred.',
+                'code' => 'internal_error', 'message' => 'An unexpected server error occurred.', 'request_id' => defined('CORE_REQUEST_ID') ? CORE_REQUEST_ID : null,
             ]], 500);
         }
     }

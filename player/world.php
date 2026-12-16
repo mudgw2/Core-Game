@@ -98,7 +98,28 @@ $isDeveloperSession = ($config['app']['environment'] ?? 'production') === 'devel
         || str_starts_with(strtolower($remoteAddress), 'fc')
         || str_starts_with(strtolower($remoteAddress), 'fd'));
 $releaseVersion = require $root . '/config/version.php';
-$initialClock = \Core\Simulation\SimulationClock::update((string)$config['storage']['path'], $activeUniverseId, $worldId);
+$clockAvailable = true;
+$clockWarning = '';
+try {
+    $initialClock = \Core\Simulation\SimulationClock::update((string)$config['storage']['path'], $activeUniverseId, $worldId);
+} catch (\Throwable $clockException) {
+    // Clock persistence is a degraded gameplay service, not a prerequisite for
+    // rendering the selected world. Preserve the page and report the failure.
+    $clockAvailable = false;
+    $initialClock = [
+        'elapsedSeconds' => 0.0,
+        'serverTime' => microtime(true),
+        'dayLengthSeconds' => null,
+        'available' => false,
+    ];
+    $clockWarning = 'Simulation time is temporarily unavailable. World rendering can continue, but time progression and time adjustments are paused.';
+    \Core\Core\Logger::error('World entry continued without simulation clock', [
+        'universe_id' => $activeUniverseId,
+        'world_id' => $worldId,
+        'exception' => $clockException::class,
+        'message' => $clockException->getMessage(),
+    ]);
+}
 $urlRoot = rtrim(str_replace('\\', '/', dirname($base)), '/');
 $multiplayerPublicUrl = trim((string)(getenv('CORE_MULTIPLAYER_PUBLIC_URL') ?: ''));
 if ($multiplayerPublicUrl !== '') {
@@ -127,6 +148,7 @@ $boot = [
     'version' => (string)$releaseVersion,
     'csrfToken' => (string)($_SESSION['core_csrf'] ?? ''),
     'clock' => $initialClock,
+    'clockAvailable' => $clockAvailable,
     'multiplayerUrl' => $multiplayerPublicUrl,
     'universe' => ['id' => $activeUniverseId, 'name' => $universeName, 'seed' => $seed],
     'constellation' => ['id' => (string)($system['constellation_id'] ?? ''), 'name' => $constellationName],
@@ -145,14 +167,17 @@ $boot = [
   <link rel="stylesheet" href="<?=world_h($base)?>/player.css?v=<?=rawurlencode((string)$releaseVersion)?>">
   <link rel="stylesheet" href="<?=world_h($base)?>/world.css?v=<?=rawurlencode((string)$releaseVersion)?>">
   <link rel="stylesheet" href="<?=world_h($base)?>/../assets/borderless.css?v=<?=rawurlencode((string)$releaseVersion)?>">
-  <script src="https://cdn.babylonjs.com/babylon.js"></script>
-  <script src="https://cdn.babylonjs.com/loaders/babylonjs.loaders.min.js"></script>
+  <script src="https://cdn.babylonjs.com/9.40.0/babylon.js"></script>
+  <script src="https://cdn.babylonjs.com/9.40.0/loaders/babylonjs.loaders.min.js"></script>
+  <script>window.CORE_BABYLON_EXPECTED_VERSION = '9.40.0';</script>
   <script defer src="https://unpkg.com/colyseus.js@0.16.22/dist/colyseus.js" onerror="window.CORE_COLYSEUS_SDK_ERROR=true"></script>
   <script>window.CORE_WORLD_BOOT = <?=json_encode($boot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES)?>;</script>
   <script defer src="<?=world_h($base)?>/diagnostics.js?v=<?=rawurlencode((string)$releaseVersion)?>"></script>
   <script defer src="<?=world_h($base)?>/appearance.js?v=<?=rawurlencode((string)$releaseVersion)?>"></script>
+  <script defer src="<?=world_h($base)?>/terrain-system.js?v=<?=rawurlencode((string)$releaseVersion)?>"></script>
   <script defer src="<?=world_h($base)?>/planetary-environment.js?v=<?=rawurlencode((string)$releaseVersion)?>"></script>
   <script defer src="<?=world_h($base)?>/astronomical-environment.js?v=<?=rawurlencode((string)$releaseVersion)?>"></script>
+  <script defer src="<?=world_h($base)?>/core-scene.js?v=<?=rawurlencode((string)$releaseVersion)?>"></script>
   <script defer src="<?=world_h($base)?>/world.js?v=<?=rawurlencode((string)$releaseVersion)?>"></script>
 </head>
 <body class="world-page" data-csrf-token="<?=world_h((string)($_SESSION['core_csrf'] ?? ''))?>" data-api-root="<?=world_h($base)?>" data-character-id="<?=world_h($characterId)?>">
@@ -162,6 +187,7 @@ $boot = [
     <a class="character-selection-link" href="<?=world_h($base)?>/game.php?character_id=<?=rawurlencode($characterId)?>&amp;system_id=<?=rawurlencode($systemId)?>">← System Overview</a>
   </header>
   <main class="world-stage">
+    <?php if (!$clockAvailable): ?><div class="world-service-warning" role="status" style="position:absolute;z-index:8;top:12px;left:50%;transform:translateX(-50%);max-width:calc(100% - 32px);padding:10px 14px;background:#4a3517ee;color:#ffe6b5;border:1px solid #a77b35;font:12px/1.45 system-ui;text-align:center"><?=world_h($clockWarning)?></div><?php endif; ?>
     <canvas id="worldCanvas" aria-label="Interactive test world"></canvas>
     <div id="worldLocationIndicator" class="world-location-indicator" aria-live="off"><div class="world-location-coordinates" id="worldCoordinates">0.000° · 0.000°</div><div class="world-local-time"><span id="worldDayIcon" aria-hidden="true">☀</span><strong id="worldLocalTime">00:00:00</strong><span id="worldDayCount">Day 1</span></div></div>
     <div id="worldLoading" class="world-loading" role="status">Preparing test world and spawning <?=world_h($character['name'] ?? 'character')?>…</div>

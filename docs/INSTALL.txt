@@ -1,0 +1,34 @@
+CORE 0.1.318 lock-permission fix — specifically for installed CORE 0.1.317
+
+The previous installer was incorrectly targeted at 0.1.322. It correctly refused
+to modify your 0.1.317 installation; no files were changed by that attempt.
+
+This replacement installer explicitly requires 0.1.317 and upgrades it to
+0.1.318. It preflights every source change before writing, makes an automatic
+code-only backup, and rolls back changed files if activation fails.
+
+Fixes the permission failure for:
+- Simulation clock lock
+- Additive item catalog migration lock
+- Content management lock
+- Content deletion lock
+- Content integrity repair lock
+
+Existing lock files are opened read-only and then flock()-locked. Existing
+lock files are not chmodded, deleted, or replaced. Missing lock files are
+created atomically. The ocean shader duplicate declaration was already fixed
+in 0.1.317 and is regression-checked, not modified again.
+
+Install:
+1. Extract the ZIP into the CORE application root.
+2. Run: php apply-0.1.318.php
+3. Run: php tests/lockfile-regression.php
+
+Validation against a copy of the available 0.1.317 source:
+- Installer simulation: PASS
+- PHP syntax checks: PASS
+- Lock regression checks: PASS
+- Full automated QA: 290 PASS, 0 FAIL
+
+No world records, player records, content JSON, or generated universe data are
+modified.

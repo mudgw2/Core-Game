@@ -25,6 +25,7 @@
   let spawnEast = new BABYLON.Vector3(0, 0, 1);
   let spawnNorth = new BABYLON.Vector3(0, 1, 0);
   let localPatchMesh = null;
+  let localPatchScene = null;
   let localPatchOffsets = null;
   let localPatchTriangleIndices = null;
   let localPatchCenter = null;
@@ -33,15 +34,17 @@
   let localPatchRequestCenter = null;
   const localPatchBatchSize = 4096;
   let localPatchSizeKm = 512;
-  const localPatchSegments = 320;
+  const localPatchSegments = 512;
   let surfaceSeed = 'CORE';
   let hydrographics = 0.5;
+  let surfaceAtmosphereCode = 0;
   let terrainSeedNumber = 0;
   let terrainParameters = {};
   let terrainModifications = [];
-  // The rendered local terrain patch is lifted 25 m above its sampled radial
-  // surface to prevent z-fighting with the coarse planetary shell. Every
-  // character placement and altitude calculation must use the same datum.
+  // The rendered local terrain patch and character support share a 60 m
+  // radial clearance above the coarse planetary shell. The slightly larger
+  // clearance accommodates interpolation/quantization at terrain triangles.
+  // Match the local terrain mesh's +0.025 km radial datum; 0.060 km caused a 35 m hover gap.
   const SURFACE_SUPPORT_OFFSET_KM = 0.025;
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
@@ -204,20 +207,38 @@
     // boundaries, which the coarse local mesh rendered as near-vertical spikes.
     const elevationScale = clamp(Number(terrainParameters.elevation_scale_km) || 12, 4, 18) * (hydrographicsFraction >= 0.9 && spawnIslandProgress > 0 ? 0.75 : 1);
     const oceanDepthScale = clamp(Number(terrainParameters.ocean_depth_scale_km) || 8, 1, 20);
-    const mountainThreshold = Math.max(Number(terrainParameters.mountain_threshold) || 0.82, 0.80);
-    const hillThreshold = Math.max(Number(terrainParameters.hill_threshold) || 0.58, 0.56);
+    const mountainThreshold = clamp(Number(terrainParameters.mountain_threshold) || 0.82, 0.58, 0.90);
     const regional = fieldData.regional;
     const ridge = fieldData.ridge;
-    let terrain = water ? 'water' : (normalizedLand > mountainThreshold && ridge > 0.52 ? 'mountains' : (normalizedLand > hillThreshold ? 'hills' : 'plains'));
+    // High-hydrographics starter islands often have a deliberately narrow
+    // normalized land range. A strict 0.82 mountain threshold therefore made
+    // their entire playable surface classify as plains/hills. Let strong ridge
+    // systems form mountain belts on substantial dry land without changing
+    // the shoreline or the planet-wide water fraction.
+    const mountainPotential = smooth(clamp((normalizedLand - 0.38) / 0.28, 0, 1))
+      * smooth(clamp((ridge - 0.30) / 0.55, 0, 1));
+    const hillThreshold = Math.max(Number(terrainParameters.hill_threshold) || 0.58, 0.56);
+    let terrain = water ? 'water' : ((normalizedLand > mountainThreshold && ridge > (surfaceAtmosphereCode >= 10 ? 0.38 : 0.52)) || mountainPotential > 0.34 ? 'mountains' : (normalizedLand > hillThreshold ? 'hills' : 'plains'));
     // Elevation transitions are blended rather than switching abruptly at
     // the hill/mountain classification thresholds. This prevents adjacent
     // samples from becoming vertical walls when the rendered mesh interpolates
     // between its fixed grid vertices.
     const plainsElevation = elevationScale * (0.0015 + regional * 0.010);
     const hillElevation = elevationScale * (0.025 + regional * 0.105);
-    const mountainElevation = elevationScale * (0.16 + normalizedLand * 0.30) * (0.72 + ridge * 0.28);
+    // Do not let the high-hydrographics starter-island floor push every
+    // nearby sample into the global elevation ceiling. The previous formula
+    // combined a 48 km authored scale, a 2.5x authored exaggeration and a
+    // large additive mountain term; after runtime clamps this produced a
+    // broad 12 km mesa (the exact same elevation at every local vertex).
+    // Keep the mountain field continuous and reserve the upper range for
+    // actual ridge peaks instead of clipping an entire landmass to 12 km.
+    const mountainElevation = elevationScale * (0.10 + normalizedLand * 0.24) * (0.68 + ridge * 0.32)
+      + mountainPotential * (0.45 + ridge * 1.10);
     const hillBlend = smooth(clamp((normalizedLand - hillThreshold) / 0.18, 0, 1));
-    const mountainBlend = smooth(clamp((normalizedLand - mountainThreshold) / 0.14, 0, 1));
+    const mountainBlend = Math.max(
+      smooth(clamp((normalizedLand - mountainThreshold) / 0.14, 0, 1)),
+      mountainPotential * 0.82
+    );
     const oceanDepthFraction = clamp((hydrographicsFraction - field) / Math.max(0.001, hydrographicsFraction), 0, 1);
     let elevation = water
       ? -oceanDepthScale * smooth(oceanDepthFraction)
@@ -233,35 +254,33 @@
     // terrain detail. Add deterministic kilometer-scale relief to sampled
     // surface positions; the close-range patch below renders these samples.
     if (includeLocalRelief && !water) {
-      // Three smooth, geographically broad scales create actual relief on the
-      // player-centered mesh. These are single-octave value-noise fields (not
-      // fractal stacks), keeping patch rebuilds affordable while avoiding the
-      // needle-like peaks caused by high-frequency ridged noise.
-      // Frequencies correspond to roughly 500 km, 200 km, and 85 km features
-      // on an Earth-sized world: broad plains, rolling regions, and restrained
-      // surface breakup respectively.
-      const broadDetail = valueNoise3D(normal.x * 80 + 41.7, normal.y * 80 + 8.2, normal.z * 80 + 17.9) - 0.5;
-      const regionalDetail = valueNoise3D(normal.x * 200 + 7.4, normal.y * 200 + 53.1, normal.z * 200 + 29.6) - 0.5;
-      const fineDetail = valueNoise3D(normal.x * 470 + 18.6, normal.y * 470 + 4.7, normal.z * 470 + 61.2) - 0.5;
-      const detailStrength = terrain === 'mountains' ? 1.8 : (terrain === 'hills' ? 1.2 : 0.7);
-      const coastalDetailDamping = smooth(clamp(normalizedLand / 0.50, 0, 1));
-      // Keep the detailed patch on or above the coarse planet mesh. Without
-      // this small positive datum, negative local relief falls behind the
-      // underlying sphere; the sphere then visually covers the patch while
-      // movement still samples the lower height, making the avatar sink. The
-      // edge fade returns this lift smoothly to zero at the patch boundary.
-      const landform = 0.8 + broadDetail * 0.85 + regionalDetail * 0.5 + fineDetail * 0.2;
+      // Four deterministic scales put visible relief inside the camera-sized
+      // local patch. The patch width is derived from the planetary horizon and
+      // is normally tens of kilometres, not hundreds; these frequencies keep
+      // relief continuous at the same samples used by collision and placement.
+      const broadDetail = valueNoise3D(normal.x * 150 + 41.7, normal.y * 150 + 8.2, normal.z * 150 + 17.9) - 0.5;
+      const regionalDetail = valueNoise3D(normal.x * 330 + 7.4, normal.y * 330 + 53.1, normal.z * 330 + 29.6) - 0.5;
+      const fineDetail = valueNoise3D(normal.x * 700 + 18.6, normal.y * 700 + 4.7, normal.z * 700 + 61.2) - 0.5;
+      const microDetail = valueNoise3D(normal.x * 1250 + 32.8, normal.y * 1250 + 16.4, normal.z * 1250 + 73.5) - 0.5;
+      // Plains retain gentle undulation; hills receive clearly visible rolling
+      // rises and shallow valleys; mountain belts gain stronger but still
+      // continuous ridges. Centering the field around zero is important: the
+      // previous positive-only landform lifted every sample and produced a
+      // plateau rather than alternating rises and depressions.
+      const detailStrength = terrain === 'mountains' ? 3.0 : (terrain === 'hills' ? 2.1 : 1.15);
+      const atmosphereReliefMultiplier = surfaceAtmosphereCode >= 10 && terrain === 'mountains' ? 1.25 : 1.0;
+      const coastalDetailDamping = smooth(clamp(normalizedLand / 0.50, 0, 1)) * atmosphereReliefMultiplier;
+      const landform = broadDetail * 3.2 + regionalDetail * 2.1 + fineDetail * 0.85 + microDetail * 0.30;
       elevation += landform * detailStrength * clamp(localReliefWeight, 0, 1) * coastalFade * coastalDetailDamping;
     }
-    // The persisted elevation remains in kilometers. The relief multiplier is
-    // deliberately kept moderate; visible close-range relief comes from the
-    // multi-scale landform field above, not from amplifying every planetary
-    // elevation category into extreme mountain walls.
-    const reliefExaggeration = clamp(Number(terrainParameters.relief_exaggeration) || 1.5, 1.0, 1.75);
+    // Elevation and close-range landforms share the same bounded kilometre
+    // datum. Mountain belts are intentionally more pronounced on the narrow
+    // starter island so the playable area is not a featureless low plateau.
+    const reliefExaggeration = clamp(Number(terrainParameters.relief_exaggeration) || 1.5, 1.0, 2.0);
     // Relief exaggeration is a landform presentation control, not a bathymetry
     // control. Bound generated elevation before adding authored modifications;
     // player-created terrain features retain their stored dimensions.
-    if (!water) elevation = Math.min(elevation * reliefExaggeration, 8.0);
+    if (!water) elevation = clamp(elevation * reliefExaggeration, -0.35, 12.0);
     elevation += modificationElevation(normal);
     let color;
     if (water) {
@@ -269,6 +288,13 @@
       const shallow = [0.035, 0.42, 0.43];
       const deep = [0.012, 0.055, 0.19];
       color = shallow.map((value, index) => value * (1 - depth) + deep[index] * depth);
+    } else if (surfaceAtmosphereCode >= 10) {
+      // Exotic-atmosphere worlds use mineral/volcanic surface coloration rather
+      // than Earth-like greens. Water remains controlled independently by UWP.
+      if (terrain === 'mountains') color = [.39, .27, .34];
+      else if (terrain === 'hills') color = [.43, .34, .31];
+      else if (normalizedLand < .13) color = [.57, .43, .32];
+      else color = [.34, .31, .39];
     } else if (terrain === 'mountains') {
       color = [.48, .46, .42];
     } else if (terrain === 'hills') {
@@ -305,36 +331,93 @@
       if (!response.ok || payload.ok !== true) throw new Error(payload.error?.message || payload.error?.code || `${label} could not be loaded (HTTP ${response.status}).`);
       return payload;
     }
+    const expectedWorldId = String(boot.world?.id || '');
+    const expectedWorldSeed = String(boot.world?.seed || '');
+    if (!expectedWorldId || !expectedWorldSeed) throw new Error('Selected world identity is incomplete; terrain loading was stopped before rendering.');
     const geographyPayload = await readPayload(geographyEndpoint, 'Planetary geography');
     const geography = geographyPayload.geography;
+    const geographyWorldId = String(geography?.world?.id || '');
+    const geographyWorldSeed = String(geography?.world?.seed || '');
+    if (geographyWorldId && geographyWorldId !== expectedWorldId) {
+      throw new Error(`World identity mismatch: page selected ${expectedWorldId}, but saved geography belongs to ${geographyWorldId}. No world data was changed.`);
+    }
+    if (geographyWorldSeed && geographyWorldSeed !== expectedWorldSeed) {
+      throw new Error(`World seed mismatch for ${expectedWorldId}: saved geography does not belong to the selected world. No world data was changed.`);
+    }
     if (!geography?.map?.hexes?.length) throw new Error('The saved planetary geography contains no usable legacy reference hexes.');
     const terrainPayload = await readPayload(terrainEndpoint, 'Planetary terrain');
-    if (!terrainPayload.terrain?.generator?.parameters || !Array.isArray(terrainPayload.terrain.modifications)) {
+    const terrainDefinition = terrainPayload.terrain;
+    const terrainWorldId = String(terrainDefinition?.world?.id || '');
+    const terrainWorldSeed = String(terrainDefinition?.world?.seed || '');
+    if (terrainWorldId && terrainWorldId !== expectedWorldId) {
+      throw new Error(`World identity mismatch: page selected ${expectedWorldId}, but saved terrain belongs to ${terrainWorldId}. No world data was changed.`);
+    }
+    if (terrainWorldSeed && terrainWorldSeed !== expectedWorldSeed) {
+      throw new Error(`World seed mismatch for ${expectedWorldId}: saved terrain does not belong to the selected world. No world data was changed.`);
+    }
+    if (!terrainDefinition?.generator?.parameters || !Array.isArray(terrainDefinition.modifications)) {
       throw new Error('The saved planetary terrain definition is incomplete or unsupported.');
     }
+    console.info('CORE planetary world identity verified.', {
+      universeId: String(boot.universeId || ''),
+      systemId: String(boot.system?.id || ''),
+      selectedWorldId: expectedWorldId,
+      selectedWorldName: String(boot.world?.name || ''),
+      geographyWorldId: geographyWorldId || expectedWorldId,
+      terrainWorldId: terrainWorldId || expectedWorldId,
+      worldSeedFingerprint: expectedWorldSeed.slice(0, 12)
+    });
     const hexes = geography.map.hexes.filter(hex => Number.isFinite(Number(hex.q)) && Number.isFinite(Number(hex.r)));
     if (!hexes.length) throw new Error('The saved planetary geography contains no usable legacy reference hexes.');
     const byId = new Map(hexes.map(hex => [String(hex.id), hex]));
     const preferredId = geography.locations?.population_centers?.find(site => site.type === 'primary')?.hex_id
       || geography.locations?.spaceports?.[0]?.hex_id;
     spawnHex = byId.get(String(preferredId || '')) || hexes[0];
-    planetaryGeography = { ...geography, map: { ...geography.map, hexes }, hexById: byId };
-    planetaryTerrain = terrainPayload.terrain;
+    planetaryGeography = {
+      ...geography,
+      world: { ...(geography.world || {}), id: expectedWorldId, name: String(boot.world?.name || geography.world?.name || ''), seed: expectedWorldSeed },
+      map: { ...geography.map, hexes },
+      hexById: byId
+    };
+    planetaryTerrain = terrainDefinition;
     planetaryClimate = terrainPayload.climate || null;
     surfaceSeed = String(geography.world?.seed || boot.world?.seed || boot.world?.id || 'CORE');
-    hydrographics = clamp(Number(geography.world?.hydrographics ?? boot.world?.hydrographics ?? 5), 0, 10) / 10;
+    const uwp = String(geography.world?.uwp || boot.world?.uwp || '').toUpperCase();
+    const uwpAtmosphere = /^[0-9A-F]$/.test(uwp[2] || '') ? parseInt(uwp[2], 16) : null;
+    const uwpHydrographics = /^[0-9A-F]$/.test(uwp[3] || '') ? parseInt(uwp[3], 16) : null;
+    const atmosphereCode = Number(uwpAtmosphere ?? geography.world?.atmosphere_code ?? geography.world?.atmosphere ?? boot.world?.atmosphere ?? 0);
+    surfaceAtmosphereCode = Number.isFinite(atmosphereCode) ? atmosphereCode : 0;
+    hydrographics = clamp(Number(uwpHydrographics ?? geography.world?.hydrographics ?? boot.world?.hydrographics ?? 0), 0, 10) / 10;
+    // Vacuum cannot support exposed liquid water. Enforce the UWP rule at
+    // runtime too, so legacy saved geography/terrain cannot render oceans.
+    if (atmosphereCode === 0) hydrographics = 0;
     const storedRadius = Number(geography.planet?.radius_km);
     const size = Number(geography.world?.size ?? boot.world?.size ?? 8);
     planetRadius = Number.isFinite(storedRadius) && storedRadius > 0 ? storedRadius : Math.max(80, size * 800);
-    // Size the local surface mesh to extend beyond the geometric horizon at
-    // the camera's maximum third-person zoom (24 km), with a 100 km margin.
-    // This prevents the player-centered patch edge from appearing as a nearby
-    // straight horizon when the camera is pulled back.
-    const expectedHorizonKm = Math.sqrt(2 * planetRadius * 26);
-    // Extend the detailed surface well beyond the maximum third-person horizon.
-    // The added margin keeps the square patch edge outside the visible skyline.
-    localPatchSizeKm = Math.max(512, Math.ceil((2 * (expectedHorizonKm + 260)) / 100) * 100);
+    // Camera distances in world.js are expressed in kilometres. The maximum
+    // third-person camera radius is 0.024 km (24 metres), not 24 km. The old
+    // horizon assumption therefore made a 420 km world build a roughly
+    // 900 km-wide local patch: 512 segments across that area meant terrain
+    // vertices about 1.76 km apart. That is far too coarse for metre-scale
+    // character movement, ground contact, rocks, and vegetation placement.
+    // Size the patch from the actual camera radius and retain a 4 km margin
+    // beyond the geometric horizon so the patch edge remains outside view.
+    const maximumThirdPersonCameraRadiusKm = 0.024;
+    const expectedHorizonKm = Math.sqrt(
+      Math.pow(planetRadius + maximumThirdPersonCameraRadiusKm, 2) - Math.pow(planetRadius, 2)
+    );
+    const terrainEdgeMarginKm = 4;
+    localPatchSizeKm = Math.max(12,
+      Math.ceil((2 * (expectedHorizonKm + terrainEdgeMarginKm)) / 2) * 2
+    );
     initializeTerrain();
+    if (atmosphereCode === 0) {
+      terrainParameters = { ...terrainParameters, hydrographics_fraction: 0, surface_water_allowed: false, spawn_land: null };
+      planetaryTerrain = {
+        ...planetaryTerrain,
+        generator: { ...planetaryTerrain.generator, parameters: terrainParameters }
+      };
+    }
     const primarySite = geography.locations?.population_centers?.find(site => site.type === 'primary')
       || geography.locations?.spaceports?.[0] || null;
     const primaryHex = primarySite?.hex_id ? byId.get(String(primarySite.hex_id)) : null;
@@ -446,6 +529,78 @@
     return radial.scale(planetRadius + surfaceAtNormal(radial).elevation + SURFACE_SUPPORT_OFFSET_KM);
   }
 
+  // Resolve the player against the actual triangulated local land mesh. The
+  // analytic height field is continuous, but the renderer interpolates
+  // between fixed mesh vertices; on fine relief those two heights can differ
+  // enough for the avatar to clip below a rendered triangle. A short radial
+  // ray gives the exact surface point used by Babylon for the visible ground.
+  function sampleRenderedGround(position) {
+    if (!position || !localPatchScene || !localPatchMesh || !localPatchMesh.isVisible
+      || !localPatchMesh.isEnabled() || !localPatchMesh.isPickable) return null;
+    const normal = normalFromPosition(position);
+    const ray = new BABYLON.Ray(
+      normal.scale(planetRadius + 30),
+      normal.scale(-1),
+      60
+    );
+    const hit = localPatchScene.pickWithRay(ray, mesh => mesh === localPatchMesh, false);
+    return hit?.hit && hit.pickedPoint ? hit.pickedPoint.clone() : null;
+  }
+
+  function getTerrainDiagnostics(position = null) {
+    const probePosition = position || spawnNormal.scale(planetRadius + surfaceAtNormal(spawnNormal, true).elevation + SURFACE_SUPPORT_OFFSET_KM);
+    const normal = normalFromPosition(probePosition);
+    const analytic = surfaceAtNormal(normal, true);
+    const renderedHit = sampleRenderedGround(probePosition);
+    const analyticRadius = planetRadius + analytic.elevation + 0.025;
+    const renderedRadius = renderedHit ? renderedHit.length() : null;
+    let renderedColor = null;
+    let renderedFaceId = null;
+    if (renderedHit && localPatchMesh) {
+      const ray = new BABYLON.Ray(normal.scale(planetRadius + 30), normal.scale(-1), 60);
+      const pick = localPatchScene.pickWithRay(ray, mesh => mesh === localPatchMesh, false);
+      if (pick?.hit && Number.isInteger(pick.faceId)) {
+        renderedFaceId = pick.faceId;
+        const indices = localPatchMesh.getIndices() || [];
+        const colors = localPatchMesh.getVerticesData(BABYLON.VertexBuffer.ColorKind) || [];
+        const offset = pick.faceId * 3;
+        const ids = [indices[offset], indices[offset + 1], indices[offset + 2]];
+        if (ids.every(Number.isInteger) && colors.length) {
+          const weights = [1 - (pick.bu || 0) - (pick.bv || 0), pick.bu || 0, pick.bv || 0];
+          renderedColor = [0, 1, 2].map(channel => ids.reduce((sum, id, index) => sum + (colors[id * 4 + channel] || 0) * weights[index], 0));
+        }
+      }
+    }
+    const bounds = localPatchMesh?.getBoundingInfo?.()?.boundingBox || null;
+    return {
+      worldId: String(planetaryGeography?.world?.id || planetaryTerrain?.world?.id || ''),
+      localMeshReady: Boolean(localPatchCenter && localPatchMesh?.isEnabled() && localPatchMesh?.isVisible),
+      localMeshPickable: Boolean(localPatchMesh?.isPickable),
+      localMeshVertices: localPatchMesh?.getTotalVertices?.() || 0,
+      localMeshTriangles: (localPatchMesh?.getIndices?.()?.length || 0) / 3,
+      localMeshBounds: bounds ? { minimum: bounds.minimumWorld.asArray(), maximum: bounds.maximumWorld.asArray() } : null,
+      terrainClass: analytic.terrain,
+      water: analytic.water,
+      analyticElevationMeters: Math.round(analytic.elevation * 1000),
+      analyticSupportRadiusKm: analyticRadius,
+      renderedSurfaceRadiusKm: renderedRadius,
+      analyticVsRenderedMeters: renderedRadius === null ? null : Math.round((renderedRadius - analyticRadius) * 1000),
+      avatarRadialRadiusKm: probePosition.length(),
+      avatarClearanceAboveRenderedMeters: renderedRadius === null ? null : Math.round((probePosition.length() - renderedRadius) * 1000),
+      mapSamplerColor: analytic.color.map(value => Number(value.toFixed(4))),
+      renderedMeshColor: renderedColor?.map(value => Number(value.toFixed(4))) || null,
+      renderedFaceId
+    };
+  }
+
+  function getRenderedSurfacePosition(position) {
+    const rendered = sampleRenderedGround(position);
+    if (rendered) return rendered;
+    const normal = normalFromPosition(position);
+    const sample = surfaceAtNormal(normal, true);
+    return normal.scale(planetRadius + sample.elevation + SURFACE_SUPPORT_OFFSET_KM);
+  }
+
   function toLocalCoordinates(position) {
     const normal = normalFromPosition(position);
     const cosine = clamp(BABYLON.Vector3.Dot(spawnNormal, normal), -1, 1);
@@ -465,11 +620,11 @@
     const normal = normalFromPosition(position);
     const coordinates = getCoordinates(normal);
     const dryNormal = findDrySpawnNormal(coordinates.latitude, coordinates.longitude);
-    const sample = surfaceAtNormal(dryNormal, true);
-    return dryNormal.scale(planetRadius + sample.elevation + SURFACE_SUPPORT_OFFSET_KM);
+    const dryPosition = dryNormal.scale(planetRadius + surfaceAtNormal(dryNormal, true).elevation + SURFACE_SUPPORT_OFFSET_KM);
+    return sampleRenderedGround(dryPosition) || dryPosition;
   }
 
-  function moveOnSurface(position, direction, distance) {
+  function moveOnSurface(position, direction, distance, matchRenderedMesh = false) {
     const radial = normalFromPosition(position);
     const tangent = direction.clone().subtract(radial.scale(BABYLON.Vector3.Dot(direction, radial)));
     if (tangent.lengthSquared() < .000001 || distance <= 0) return position.clone();
@@ -482,7 +637,8 @@
     // The small matching offset keeps the player root aligned with the visible
     // local land patch, whose vertices use the same 0.025 km support datum.
     const ground = surfaceAtNormal(moved, true);
-    return moved.scale(planetRadius + ground.elevation + SURFACE_SUPPORT_OFFSET_KM);
+    const analyticPosition = moved.scale(planetRadius + ground.elevation + SURFACE_SUPPORT_OFFSET_KM);
+    return matchRenderedMesh ? (sampleRenderedGround(analyticPosition) || analyticPosition) : analyticPosition;
   }
 
   function getSurfaceNormal(position) { return normalFromPosition(position); }
@@ -585,7 +741,7 @@
         build.cursor = end;
         if (end < vertexCount) { requestAnimationFrame(processBatch); return; }
 
-        const positions = [], colors = [], indices = [];
+        const positions = [], colors = [];
         const waterPositions = [], waterColors = [], waterIndices = [], waterNormals = [], waterWeights = [], waterFoamWeights = [];
         let minimumLandElevationKm = Infinity;
         let maximumLandElevationKm = -Infinity;
@@ -654,6 +810,24 @@
           waterVertexCache.set(cacheKey, vertexIndex);
           return vertexIndex;
         };
+        // Keep the local ground as one uninterrupted height-displaced grid.
+        // Earlier versions clipped every source triangle at the coastline and
+        // rebuilt land polygons independently. That produced thousands of
+        // tiny polygon boundaries and could leave visible cracks/overlaps as
+        // the relief and shoreline crossed the same triangles. The seabed is
+        // part of this same continuous mesh; the water surface naturally
+        // covers it offshore.
+        for (let vertex = 0; vertex < vertexCount; vertex++) {
+          const offset = vertex * 3;
+          const normal = new BABYLON.Vector3(
+            build.vertexNormals[offset],
+            build.vertexNormals[offset + 1],
+            build.vertexNormals[offset + 2]
+          );
+          const distance = Math.acos(clamp(BABYLON.Vector3.Dot(build.center, normal), -1, 1)) * planetRadius;
+          const edgeFade = 1 - smooth(clamp(distance / (localPatchSizeKm / 2), 0, 1));
+          appendLandVertex(normal, false);
+        }
         for (let triangleIndex = 0; triangleIndex < localPatchTriangleIndices.length; triangleIndex += 3) {
           const triangle = [];
           for (let corner = 0; corner < 3; corner++) {
@@ -684,54 +858,110 @@
             }
             return polygon;
           };
-          const landPolygon = clipTriangle(true);
-          if (landPolygon.length >= 3) {
-            const polygonIndices = landPolygon.map(vertex => appendLandVertex(vertex.normal, vertex.shoreline));
-            for (let corner = 1; corner < polygonIndices.length - 1; corner++) indices.push(polygonIndices[0], polygonIndices[corner], polygonIndices[corner + 1]);
-          }
+          // Land topology is intentionally not clipped at the shoreline:
+          // all original grid vertices and triangles remain connected.
+          // Water is independently clipped for its coastal wash effect.
           const waterPolygon = clipTriangle(false, waterClipThreshold);
           if (waterPolygon.length >= 3) {
             const polygonIndices = waterPolygon.map(vertex => appendWaterVertex(vertex.normal, vertex.shoreline));
             for (let corner = 1; corner < polygonIndices.length - 1; corner++) waterIndices.push(polygonIndices[0], polygonIndices[corner], polygonIndices[corner + 1]);
           }
         }
-        // Tangent-frame orientation can differ from the source ground's
-        // world-up orientation. Guarantee outward-facing triangles so the
-        // default Babylon back-face culling cannot hide the entire land patch.
-        if (indices.length >= 3) {
-          const aIndex = indices[0] * 3, bIndex = indices[1] * 3, cIndex = indices[2] * 3;
-          const a = new BABYLON.Vector3(positions[aIndex], positions[aIndex + 1], positions[aIndex + 2]);
-          const b = new BABYLON.Vector3(positions[bIndex], positions[bIndex + 1], positions[bIndex + 2]);
-          const c = new BABYLON.Vector3(positions[cIndex], positions[cIndex + 1], positions[cIndex + 2]);
-          const face = BABYLON.Vector3.Cross(b.subtract(a), c.subtract(a));
-          const radial = a.add(b).add(c).normalize();
-          if (BABYLON.Vector3.Dot(face, radial) < 0) {
-            for (let index = 0; index < indices.length; index += 3) {
-              const swap = indices[index + 1];
-              indices[index + 1] = indices[index + 2];
-              indices[index + 2] = swap;
-            }
+        // Validate every continuous-grid face against its own radial
+        // direction. This is robust across the curved planetary patch and
+        // prevents inward-facing faces from exposing the terrain interior.
+        // Validate each triangle against its own radial direction and discard
+        // only genuinely degenerate triangles.
+        // Do not spread this large typed/ordinary index array into push().
+        // A full terrain grid contains hundreds of thousands of indices, and
+        // JavaScript engines throw RangeError when spread arguments exceed the
+        // call argument limit. Iterate the source array directly instead.
+        // Keep the local terrain as one continuous mesh and one full-range
+        // submesh. The 0.1.324 row-band bounds added a second layer of index
+        // and vertex-range bookkeeping to this planet-centred surface. That
+        // optimization is removed; face winding is still validated for every
+        // triangle before Babylon back-face culling and rendered-ground picking.
+        const sourceIndices = localPatchTriangleIndices;
+        const outwardIndices = [];
+        let correctedFaceCount = 0;
+        let discardedFaceCount = 0;
+        for (let index = 0; index + 2 < sourceIndices.length; index += 3) {
+          const ia = sourceIndices[index], ib = sourceIndices[index + 1], ic = sourceIndices[index + 2];
+          const aOffset = ia * 3, bOffset = ib * 3, cOffset = ic * 3;
+          const ax = positions[aOffset], ay = positions[aOffset + 1], az = positions[aOffset + 2];
+          const bx = positions[bOffset], by = positions[bOffset + 1], bz = positions[bOffset + 2];
+          const cx = positions[cOffset], cy = positions[cOffset + 1], cz = positions[cOffset + 2];
+          const abx = bx - ax, aby = by - ay, abz = bz - az;
+          const acx = cx - ax, acy = cy - ay, acz = cz - az;
+          const faceX = aby * acz - abz * acy;
+          const faceY = abz * acx - abx * acz;
+          const faceZ = abx * acy - aby * acx;
+          const areaSquared = faceX * faceX + faceY * faceY + faceZ * faceZ;
+          if (!Number.isFinite(areaSquared) || areaSquared < 1e-16) {
+            discardedFaceCount++;
+            continue;
+          }
+          const radialX = ax + bx + cx;
+          const radialY = ay + by + cy;
+          const radialZ = az + bz + cz;
+          if (faceX * radialX + faceY * radialY + faceZ * radialZ < 0) {
+            outwardIndices.push(ia, ic, ib);
+            correctedFaceCount++;
+          } else {
+            outwardIndices.push(ia, ib, ic);
           }
         }
-        localPatchMesh.setVerticesData(BABYLON.VertexBuffer.PositionKind, positions, true);
-        localPatchMesh.setVerticesData(BABYLON.VertexBuffer.ColorKind, colors, true);
-        localPatchMesh.setIndices(indices);
-        localPatchMesh.isVisible = true;
-        localPatchMesh.visibility = 1;
-        localPatchMesh.setEnabled(true);
+        // Commit the complete land buffer through the shared terrain pipeline.
+        // It validates all attributes and index bounds before touching GPU buffers,
+        // then refreshes the world matrix and world-space bounds as one operation.
         const normals = [];
-        BABYLON.VertexData.ComputeNormals(positions, indices, normals);
+        BABYLON.VertexData.ComputeNormals(positions, outwardIndices, normals);
+        const terrainGeometryStats = window.CORE_TERRAIN_SYSTEM.commit(localPatchMesh, {
+          positions, indices: outwardIndices, colors, normals
+        }, { isPickable: true, layerMask: 0x0FFFFFFF });
+        // The low-poly terrain uses vertex colours as its primary surface
+        // language. Add a deterministic radial-slope contrast pass so broad
+        // mineral plains do not collapse into a visually featureless colour
+        // sheet under the extreme camera near/far range used by planetary play.
+        for (let vertex = 0; vertex < positions.length / 3; vertex++) {
+          const offset = vertex * 3;
+          const radialLength = Math.hypot(positions[offset], positions[offset + 1], positions[offset + 2]) || 1;
+          const radialDot = Math.max(0, Math.min(1,
+            (normals[offset] * positions[offset] + normals[offset + 1] * positions[offset + 1] + normals[offset + 2] * positions[offset + 2]) / radialLength
+          ));
+          const slopeShade = 0.62 + radialDot * 0.38;
+          const colorOffset = vertex * 4;
+          colors[colorOffset] *= slopeShade;
+          colors[colorOffset + 1] *= slopeShade;
+          colors[colorOffset + 2] *= slopeShade;
+        }
+        localPatchMesh.setVerticesData(BABYLON.VertexBuffer.ColorKind, colors, true);
         localPatchMesh.setVerticesData(BABYLON.VertexBuffer.NormalKind, normals, true);
         localPatchMesh.refreshBoundingInfo(true);
 
         if (localWaterMesh) {
-          localWaterMesh.setVerticesData(BABYLON.VertexBuffer.PositionKind, waterPositions, true);
-          localWaterMesh.setVerticesData(BABYLON.VertexBuffer.ColorKind, waterColors, true);
-          localWaterMesh.setIndices(waterIndices);
-          const localWaterNormals = [];
-          BABYLON.VertexData.ComputeNormals(waterPositions, waterIndices, localWaterNormals);
-          localWaterMesh.setVerticesData(BABYLON.VertexBuffer.NormalKind, localWaterNormals, true);
-          localWaterMesh.refreshBoundingInfo(true);
+          // A dry local patch (or a patch with no clipped water triangles) is
+          // valid. Babylon rejects an empty position buffer, so do not upload
+          // empty geometry or attempt to compute normals from it.
+          const hasWaterGeometry = waterPositions.length >= 9 && waterIndices.length >= 3;
+          if (hasWaterGeometry) {
+            try {
+              const localWaterNormals = [];
+              BABYLON.VertexData.ComputeNormals(waterPositions, waterIndices, localWaterNormals);
+              window.CORE_TERRAIN_SYSTEM.commit(localWaterMesh, {
+                positions: waterPositions, indices: waterIndices, colors: waterColors, normals: localWaterNormals
+              }, { isPickable: false, layerMask: 0x0FFFFFFF });
+            } catch (geometryError) {
+              localWaterMesh.setEnabled(false);
+              console.error('CORE local water geometry rejected before GPU commit.', geometryError);
+            }
+          } else {
+            localWaterMesh.setEnabled(false);
+            console.info('CORE local water mesh skipped: no water polygons in this terrain patch.', {
+              positionCount: waterPositions.length, indexCount: waterIndices.length,
+              hydrographicsFraction, waterClipThreshold
+            });
+          }
           localWaterBaseNormals = new Float32Array(waterNormals);
           localWaterWaveWeights = new Float32Array(waterWeights);
           localWaterFoamWeights = new Float32Array(waterFoamWeights);
@@ -743,7 +973,17 @@
         console.info('CORE planetary terrain mesh built.', {
           worldId: String(planetaryGeography?.world?.id || planetaryTerrain?.world?.id || ''),
           landVertexCount: positions.length / 3,
-          triangleCount: indices.length / 3,
+          landPositionValueCount: positions.length,
+          landColorValueCount: colors.length,
+          landNormalValueCount: normals.length,
+          triangleCount: outwardIndices.length / 3,
+          waterVertexCount: waterPositions.length / 3,
+          waterIndexCount: waterIndices.length,
+          waterMeshEnabled: Boolean(localWaterMesh?.isEnabled?.()),
+          terrainSubmeshCount: localPatchMesh.subMeshes?.length || 0,
+          terrainGeometry: terrainGeometryStats,
+          correctedFaceCount,
+          discardedFaceCount,
           landElevationRangeMeters: Number.isFinite(minimumLandElevationKm) && Number.isFinite(maximumLandElevationKm)
             ? { minimum: Math.round(minimumLandElevationKm * 1000), maximum: Math.round(maximumLandElevationKm * 1000) }
             : null,
@@ -762,9 +1002,29 @@
     localPatchTriangleIndices = source.getIndices().slice();
     source.dispose();
     const patch = new BABYLON.Mesh('core-local-terrain-relief', scene);
-    patch.material = surfaceMesh.material;
-    patch.isPickable = false;
+    // Give the near-field terrain its own robust two-sided vertex-colour
+    // material. Sharing a material with the distant globe made visibility
+    // depend on global material state and made diagnosis ambiguous.
+    patch.material = surfaceMesh.material?.clone
+      ? surfaceMesh.material.clone('core-local-terrain-material')
+      : surfaceMesh.material;
+    if (patch.material) {
+      patch.material.useVertexColors = true;
+      patch.material.vertexColor = true;
+      patch.material.diffuseColor = BABYLON.Color3.White();
+      patch.material.emissiveColor = BABYLON.Color3.White();
+      patch.material.specularColor = BABYLON.Color3.Black();
+      patch.material.disableLighting = true;
+      patch.material.backFaceCulling = false;
+      patch.material.disableDepthWrite = false;
+    }
+    patch.isPickable = true;
+    patch.isVisible = true;
+    patch.visibility = 1;
+    patch.setEnabled(true);
+    localPatchScene = scene;
     patch.alwaysSelectAsActiveMesh = true;
+    patch.layerMask = 0x0FFFFFFF;
     localPatchMesh = patch;
 
     // Close-range water uses the same fixed tangent grid as the land patch,
@@ -1194,21 +1454,43 @@
     material.specularPower = 24;
     material.vertexColor = true;
     material.useVertexColors = true;
+    material.backFaceCulling = false;
+    material.disableDepthWrite = false;
     mesh.material = material;
     mesh.isPickable = false;
+    mesh.isVisible = true;
+    mesh.visibility = 1;
+    mesh.setEnabled(true);
+    mesh.alwaysSelectAsActiveMesh = true;
     mesh.freezeWorldMatrix();
     surfaceMesh = mesh;
     createWaterSurface(scene);
 
     const spawnSurface = surfaceAtNormal(spawnNormal, true);
-    if (spawnSurface.water || spawnSurface.elevation <= 0) throw new Error('The selected character spawn is not on dry land.');
-    const spawn = spawnNormal.scale(planetRadius + spawnSurface.elevation);
+    // Dry land is determined by the world water mask, not by elevation above
+    // the planet datum. Airless worlds have no liquid-water mask, and valid
+    // exposed terrain can sit below datum (negative elevation). Rejecting all
+    // non-positive elevations incorrectly aborts terrain construction and
+    // leaves the player looking at the skybox with no surface mesh.
+    if (spawnSurface.water) {
+      throw new Error('The selected character spawn is classified as water; refusing to place the character underwater.');
+    }
+    const spawnRadius = planetRadius + spawnSurface.elevation;
+    if (!Number.isFinite(spawnRadius) || spawnRadius <= 0) {
+      throw new Error('The selected character spawn produced an invalid planetary radius.');
+    }
+    const spawn = spawnNormal.scale(spawnRadius);
     createLocalPatch(scene, spawn);
+    // Start the fixed local terrain build as part of scene construction.
+    // world.js waits for this mesh before starting the main render loop, so
+    // relying on the render-loop movement update to request the first build
+    // deadlocks startup and leaves the canvas showing only its sky clear color.
+    updateLocalPatch(spawn, true);
     return { mesh, localPatch: localPatchMesh, spawnHeight: spawn.y, centerHex: spawnHex, radius: planetRadius, bounds: null };
   }
 
   window.CORE_PLANETARY_ENVIRONMENT = {
-    load, create, updateLocalPatch, updateWater, sampleHeight, moveOnSurface, fromLocalCoordinates, toLocalCoordinates, getSurfacePosition, getSurfaceNormal, getEastTangent, getNorthTangent, getLocalMovementComponents, getCoordinates, sampleAtCoordinates, getHexAt,
+    load, create, updateLocalPatch, updateWater, sampleHeight, moveOnSurface, fromLocalCoordinates, toLocalCoordinates, getSurfacePosition, getRenderedSurfacePosition, getTerrainDiagnostics, getSurfaceNormal, getEastTangent, getNorthTangent, getLocalMovementComponents, getCoordinates, sampleAtCoordinates, getHexAt,
     setWaterSkyTexture(texture) {
       waterSkyTexture = texture || null;
       if (localWaterMesh?.material && waterSkyTexture) localWaterMesh.material.setTexture('skyTexture', waterSkyTexture);
@@ -1226,7 +1508,8 @@
     },
     getGroundSurfaceRadius(position) {
       const normal = normalFromPosition(position);
-      return planetRadius + surfaceAtNormal(normal, true).elevation + SURFACE_SUPPORT_OFFSET_KM;
+      const rendered = sampleRenderedGround(position);
+      return rendered ? rendered.length() : planetRadius + surfaceAtNormal(normal, true).elevation + SURFACE_SUPPORT_OFFSET_KM;
     },
     getWaterSurfaceRadius(position) {
       const normal = normalFromPosition(position);
@@ -1239,11 +1522,31 @@
       // Report the character's actual radial clearance above the sampled
       // terrain, not the terrain's elevation above the planet datum.
       const normal = normalFromPosition(position);
-      const terrainRadius = planetRadius + surfaceAtNormal(normal, true).elevation + SURFACE_SUPPORT_OFFSET_KM;
+      const rendered = sampleRenderedGround(position);
+      const terrainRadius = rendered ? rendered.length() : planetRadius + surfaceAtNormal(normal, true).elevation + SURFACE_SUPPORT_OFFSET_KM;
       const radialDistance = Math.sqrt(position.x * position.x + position.y * position.y + position.z * position.z);
       return radialDistance - terrainRadius;
     },
     get radius() { return planetRadius; },
+    async waitForLocalTerrainReady(timeoutMs = 30000) {
+      const startedAt = performance.now();
+      return new Promise((resolve, reject) => {
+        const check = () => {
+          const ready = Boolean(localPatchCenter && localPatchMesh?.isEnabled() && localPatchMesh?.isVisible
+            && (localPatchMesh.getTotalVertices?.() || 0) > 0
+            && (localPatchMesh.getIndices?.()?.length || 0) >= 3);
+          if (ready) { resolve({ vertices: localPatchMesh.getTotalVertices(), triangles: localPatchMesh.getIndices().length / 3 }); return; }
+          if (performance.now() - startedAt >= timeoutMs) {
+            reject(new Error('Detailed planetary terrain did not become render-ready before the startup timeout.'));
+            return;
+          }
+          requestAnimationFrame(check);
+        };
+        check();
+      });
+    },
+    get isLocalTerrainReady() { return Boolean(localPatchCenter && localPatchMesh?.isEnabled() && localPatchMesh?.isVisible
+      && (localPatchMesh.getTotalVertices?.() || 0) > 0 && (localPatchMesh.getIndices?.()?.length || 0) >= 3); },
     get spawnPosition() { const surface = surfaceAtNormal(spawnNormal, true); return spawnNormal.scale(planetRadius + surface.elevation + SURFACE_SUPPORT_OFFSET_KM); },
     get spawnHex() { return spawnHex; },
     get geography() { return planetaryGeography; },

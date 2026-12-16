@@ -26,8 +26,23 @@ final class SimulationClock
         }
         $id = hash('sha256', $universeId . "\0" . $worldId);
         $path = $directory . '/' . $id . '.json';
-        $lock = @fopen($path . '.clock-lock', 'c');
-        if ($lock === false) throw new RuntimeException('Could not open simulation clock lock.');
+        $lockPath = $path . '.clock-lock';
+        $lock = \Core\Storage\LockFile::open($lockPath);
+        if ($lock === false) {
+            $lastError = error_get_last();
+            $lockPermissions = is_file($lockPath) ? @fileperms($lockPath) : false;
+            $directoryPermissions = @fileperms($directory);
+            $detail = is_array($lastError) ? (string)($lastError['message'] ?? '') : '';
+            throw new RuntimeException(sprintf(
+                'Could not open simulation clock lock (lock_exists=%s, lock_writable=%s, lock_mode=%s, directory_writable=%s, directory_mode=%s%s).',
+                is_file($lockPath) ? 'yes' : 'no',
+                is_writable($lockPath) ? 'yes' : 'no',
+                $lockPermissions === false ? 'unknown' : substr(sprintf('%o', $lockPermissions), -4),
+                is_writable($directory) ? 'yes' : 'no',
+                $directoryPermissions === false ? 'unknown' : substr(sprintf('%o', $directoryPermissions), -4),
+                $detail !== '' ? ', php_error=' . $detail : ''
+            ));
+        }
         try {
             if (!flock($lock, LOCK_EX)) throw new RuntimeException('Could not lock simulation clock.');
             $now = microtime(true);

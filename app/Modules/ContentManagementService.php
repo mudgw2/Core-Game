@@ -43,7 +43,7 @@ final class ContentManagementService
         $dir = $this->contentDir;
         if (!is_dir($dir) || !is_writable($dir)) throw new RuntimeException('Content directory is not writable by PHP: ' . $dir);
         $lockPath = $dir . '/.content-management.lock';
-        $lock = @fopen($lockPath, 'c+');
+        $lock = \Core\Storage\LockFile::open($lockPath);
         if ($lock === false) throw new RuntimeException('Could not open the content management lock file: ' . $lockPath);
         try {
             if (!flock($lock, LOCK_EX)) throw new RuntimeException('Could not acquire the content management lock.');

@@ -76,7 +76,7 @@ final class ContentIntegrityRepairService
     {
         if (!preg_match('/^[a-z][a-z0-9_]{1,63}$/',$missingItemId)) throw new RuntimeException('Invalid missing item ID.');
         $catalogDir=$this->root.'/config/content'; $dataDir=$this->root.'/storage/data';
-        $catalogLock=@fopen($catalogDir.'/.content-management.lock','c+'); if(!$catalogLock)throw new RuntimeException('Cannot open content catalog lock.');
+        $catalogLock=\Core\Storage\LockFile::open($catalogDir.'/.content-management.lock'); if(!$catalogLock)throw new RuntimeException('Cannot open content catalog lock.');
         if(!is_dir($dataDir))@mkdir($dataDir,0770,true);
         $lock=@fopen($dataDir.'/.content-integrity-repair.lock','c+'); if(!$lock){fclose($catalogLock);throw new RuntimeException('Cannot open integrity repair lock.');}
         $recordLocks=[];

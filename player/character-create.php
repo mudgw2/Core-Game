@@ -22,8 +22,8 @@ $rulesJson = json_encode($options, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS |
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Create Character · CORE</title><link rel="stylesheet" href="<?=$base?>/player.css?v=<?=rawurlencode($releaseVersion)?>"><link rel="stylesheet" href="<?=$base?>/../assets/borderless.css?v=<?=rawurlencode($releaseVersion)?>">
-  <script src="https://cdn.babylonjs.com/babylon.js"></script>
-  <script src="https://cdn.babylonjs.com/loaders/babylonjs.loaders.min.js"></script>
+  <script src="https://cdn.babylonjs.com/9.40.0/babylon.js"></script>
+  <script src="https://cdn.babylonjs.com/9.40.0/loaders/babylonjs.loaders.min.js"></script>
 </head>
 <body>
 <header class="topbar"><a class="brand" href="<?=$base?>/selection.php"><span class="brand-mark">C</span><span>CORE <small>CHARACTER CREATION</small></span></a><span class="build-tag"><?=h($releaseVersion)?></span></header>

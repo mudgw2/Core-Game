@@ -1,0 +1,22 @@
+<!-- Replace the existing Babylon.js and Babylon loaders script tags in player/world.php with these. -->
+<script
+  src="https://cdn.babylonjs.com/v9.40.0/babylon.js"
+  onerror="if (!this.dataset.coreFallback) { this.dataset.coreFallback='1'; this.src='https://cdn.babylonjs.com/babylon.js'; } else { window.CORE_BABYLON_LOAD_ERROR=true; console.error('CORE: Babylon.js failed to load from both the pinned and fallback CDN URLs.'); }">
+</script>
+<script
+  src="https://cdn.babylonjs.com/v9.40.0/loaders/babylonjs.loaders.min.js"
+  onerror="if (!this.dataset.coreFallback) { this.dataset.coreFallback='1'; this.src='https://cdn.babylonjs.com/loaders/babylonjs.loaders.min.js'; } else { console.error('CORE: Babylon.js loaders failed to load from both CDN URLs.'); }">
+</script>
+<script>
+  if (!window.BABYLON) {
+    window.CORE_BABYLON_LOAD_ERROR = true;
+    console.error('CORE: Babylon.js is not available before gameplay scripts execute.');
+    window.addEventListener('DOMContentLoaded', function () {
+      const error = document.getElementById('worldError');
+      if (error) {
+        error.textContent = 'Babylon.js could not load. Check the browser network connection and refresh this page.';
+        error.classList.remove('hidden');
+      }
+    }, { once: true });
+  }
+</script>

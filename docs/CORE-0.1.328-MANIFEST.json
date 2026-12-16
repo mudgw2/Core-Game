@@ -1,0 +1,35 @@
+{
+  "release": "0.1.328",
+  "requires": "0.1.327",
+  "type": "updated-files-only",
+  "files": {
+    "app/Http/PlayerApiSecurity.php": {
+      "new_sha256": "15b6a192b43de6184cd72b9803c861bff830e18666bd0d2f8be7ab526c7b2b85",
+      "expected_previous_sha256": "8f0bde811812cf4975699f00e10e846f8d71fed8a3996d1cf04548e56e6447de"
+    },
+    "config/version.php": {
+      "new_sha256": "1ffa5fc01a278e92de4150baead0d6cb736c5508c7a3f28f69727b5e5c3dbdef",
+      "expected_previous_sha256": "b85a709e92e892a2cc02be91644d96d5a9395c919164154f23718ecf1ed7117d"
+    },
+    "tests/run.php": {
+      "new_sha256": "072593392257a4b2c0b40ece35bea3c07737a472e46c946f16403467a26fd88b",
+      "expected_previous_sha256": "1727c161d64912b4fe22e2c59c1029fa611a5d254a77a605f70bcc0682110b0b"
+    },
+    "tests/README.md": {
+      "new_sha256": "e814483bf31b054e4059f20adea5dfc19d8a18b625bcbda9466b61ea3ed99fbd",
+      "expected_previous_sha256": "caca66e9c7e29855e05d1cc93bef2508ebec6feba0bdbe833d734a2ef6fe5559"
+    },
+    "PROJECT_STATE.md": {
+      "new_sha256": "146be0999f8c0f91ab17a38a3083fc153fe369d0476e7ef226d0668296fa5d35",
+      "expected_previous_sha256": "eaff09df7cee75a17f49855d1b2d36f7f492d57ffa747f161158b7d7fe4cabbe"
+    },
+    "docs/CORE-CODEBASE-AUDIT-0.1.327.md": {
+      "new_sha256": "332bca80c14e0e7607b0324d96f9c7c338ddad6c6f4729a20ded63bc02e958dd"
+    },
+    "docs/CORE-0.1.328-PATCH-NOTES.md": {
+      "new_sha256": "475a74d0e9b581eb271cf528410b3eddf70e1a1f3e1f0dcc1e0e10593c2d7d14"
+    }
+  },
+  "persistent_data_modified": false,
+  "browser_verification": false
+}

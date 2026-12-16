@@ -489,34 +489,10 @@
       this.starLayer.alpha = 0;
       this.starLayer.color = new BABYLON.Color4(1, 1, 1, 1);
 
-      // Lightweight DOM tooltip for the actual celestial meshes. The
-      // background starfield intentionally has no pick target.
-      const canvas = scene.getEngine().getRenderingCanvas();
-      let tooltip = document.getElementById('core-celestial-hover-label');
-      if (!tooltip && canvas?.parentElement) {
-        tooltip = document.createElement('div');
-        tooltip.id = 'core-celestial-hover-label';
-        tooltip.style.cssText = 'position:absolute;display:none;z-index:30;pointer-events:none;padding:6px 9px;border:1px solid rgba(130,190,220,.65);border-radius:4px;background:rgba(5,15,25,.88);color:#e8f6ff;font:12px/1.35 sans-serif;white-space:nowrap;box-shadow:0 2px 12px rgba(0,0,0,.4)';
-        const parent = canvas.parentElement;
-        if (getComputedStyle(parent).position === 'static') parent.style.position = 'relative';
-        parent.appendChild(tooltip);
-      }
-      if (scene.onPointerObservable) {
-        scene.onPointerObservable.add(pointerInfo => {
-          if (!tooltip || pointerInfo.type !== BABYLON.PointerEventTypes.POINTERMOVE) return;
-          const pick = scene.pick(scene.pointerX, scene.pointerY, mesh => !!mesh?.metadata?.coreCelestial);
-          if (pick?.hit && pick.pickedMesh?.metadata?.coreCelestial) {
-            const meta = pick.pickedMesh.metadata;
-            tooltip.textContent = `${meta.kind}: ${meta.name}`;
-            tooltip.style.display = 'block';
-            tooltip.style.left = `${Math.max(4, pointerInfo.event.offsetX + 14)}px`;
-            tooltip.style.top = `${Math.max(4, pointerInfo.event.offsetY + 14)}px`;
-          } else tooltip.style.display = 'none';
-        });
-        scene.onPointerObservable.add(pointerInfo => {
-          if (tooltip && pointerInfo.type === BABYLON.PointerEventTypes.POINTERUP) tooltip.style.display = 'none';
-        });
-      }
+      // Celestial hover tooltips are disabled while pointer interaction is
+      // being stabilized. Remove any stale tooltip left by an earlier scene.
+      const staleCelestialTooltip = document.getElementById('core-celestial-hover-label');
+      staleCelestialTooltip?.remove();
 
       // Moon visibility is provided by the actual 3D meshes and orbit tubes.
       // No screen-space markers or camera-following overlay is created.
@@ -724,7 +700,10 @@
         // A restrained 2.5 px visibility floor avoids vanishing points without
         // inflating every distant world to the same billboard size.
         const desiredPixels = clamp(pixelDiameter, 2.5, 220);
-        const markerWorldDiameter = 2 * Math.tan((desiredPixels / renderHeight) * fov) * SKY_RADIUS;
+        // Invert the perspective projection exactly. The previous expression
+        // used tan(pixelFraction * fov), making every distant world almost
+        // twice its intended screen diameter.
+        const markerWorldDiameter = 2 * (desiredPixels / renderHeight) * Math.tan(fov / 2) * SKY_RADIUS;
         entry.apparentDiameter = markerWorldDiameter;
         entry.mesh.scaling.setAll(markerWorldDiameter / 10);
         const brightness = clamp(1.25 / Math.max(.35, distance / SYSTEM_PLANET_SCALE), .8, 2.0);

@@ -1,0 +1,21 @@
+{
+  "application": "CORE",
+  "release": "0.1.326",
+  "required_source_release": "0.1.325",
+  "source_provenance": "Uploaded CORE 0.1.324 source archive with the exact 0.1.325 terrain patch carried forward before this change.",
+  "patch_type": "updated-files-only",
+  "changed_files": [
+    {"path": "config/version.php", "sha256": "ab466c582ba25d07b4687618a35eee25319286fa909a9ae21726b68947078a33"},
+    {"path": "player/planetary-environment.js", "sha256": "624e6f0b9a57ff55f105d1e649c5b716dcc4444379b8025f84525af07f56c76c"},
+    {"path": "tests/run.php", "sha256": "1727c161d64912b4fe22e2e59c1029fa611a5d254a77a605f70bcc0682110b0b"},
+    {"path": "PROJECT_STATE.md", "sha256": "2de98262dabbcbc6d235651af9cc28e8dcf5726d8d499473b52495809dac853d"}
+  ],
+  "verification": {
+    "php_qa": "293 passed, 0 failed",
+    "php_syntax": "190 files passed",
+    "javascript_syntax": "13 files passed",
+    "zip_integrity": "passed",
+    "live_browser_webgl": "not performed"
+  },
+  "persistent_data_included": false
+}

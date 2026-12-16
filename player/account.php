@@ -1,6 +1,8 @@
 <?php
 declare(strict_types=1);
 $base = rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/player/account.php')), '/');
+if (!defined('CORE_ROOT')) define('CORE_ROOT', dirname(__DIR__));
+require_once CORE_ROOT . '/bootstrap.php';
 $root = preg_replace('#/player$#', '', $base) ?? '';
 $storeDir = dirname(__DIR__) . '/storage/data';
 $storeFile = $storeDir . '/player-accounts.json';
@@ -10,8 +12,6 @@ if (session_status() !== PHP_SESSION_ACTIVE) {
     session_start();
 }
 if (empty($_SESSION['core_csrf'])) $_SESSION['core_csrf'] = bin2hex(random_bytes(32));
-function account_read(string $file): array { if (!is_file($file)) return []; $raw = file_get_contents($file); $data = is_string($raw) ? json_decode($raw, true) : null; return is_array($data) ? $data : []; }
-function account_write(string $file, array $data): void { $tmp=$file.'.tmp'; $json=json_encode($data, JSON_PRETTY_PRINT|JSON_UNESCAPED_SLASHES); if ($json===false || file_put_contents($tmp,$json,LOCK_EX)===false || !rename($tmp,$file)) throw new RuntimeException('Could not persist account data. Check storage/data permissions.'); }
 $error = ''; $success = '';
 $releaseVersion = require dirname(__DIR__) . '/config/version.php';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -21,21 +21,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($action==='logout') { $_SESSION=[]; session_regenerate_id(true); $_SESSION['core_csrf']=bin2hex(random_bytes(32)); $success='You have signed out.'; }
         elseif (!filter_var($email,FILTER_VALIDATE_EMAIL) || strlen($email)>254 || $password==='' || strlen($password)>4096 || ($action==='register' && strlen($password)<10)) { $error = $action==='register' ? 'Enter a valid email and a password between 10 and 4096 characters.' : 'Enter a valid email and password.'; }
         else {
-            if (!is_dir($storeDir) && !mkdir($storeDir,0750,true) && !is_dir($storeDir)) $error='Account storage is unavailable.';
-            else {
-                $lock=fopen($storeFile.'.lock','c');
-                if (!$lock || !flock($lock,LOCK_EX)) $error='Account storage is busy; please retry.';
-                else try {
-                    $accounts=account_read($storeFile); $found=null;
+            try {
+                $store = new \Core\Modules\Accounts\PlayerAccountStore($storeFile);
+                $store->transact(function (array $accounts, callable $save) use ($action, $email, $password, $base, &$error): void {
+                    $found=null;
                     foreach ($accounts as $id=>$row) if (is_array($row) && strtolower((string)($row['email']??''))===$email) { $found=(string)$id; break; }
                     if ($action==='register') {
-                        if ($found!==null) $error='An account with that email already exists.';
-                        else { $id='usr_'.bin2hex(random_bytes(12)); $accounts[$id]=['id'=>$id,'email'=>$email,'password_hash'=>password_hash($password,PASSWORD_DEFAULT),'created_at'=>gmdate('c'),'status'=>'active']; account_write($storeFile,$accounts); session_regenerate_id(true); $_SESSION['core_user']=['id'=>$id,'email'=>$email]; $_SESSION['core_csrf']=bin2hex(random_bytes(32)); header('Location: '.$base.'/selection.php'); exit; }
-                    } elseif ($action==='login') {
-                        if ($found===null || !password_verify($password,(string)($accounts[$found]['password_hash']??'')) || ($accounts[$found]['status']??'active')!=='active') $error='Email or password was not recognized.';
-                        else { session_regenerate_id(true); $_SESSION['core_user']=['id'=>$found,'email'=>$email]; $_SESSION['core_csrf']=bin2hex(random_bytes(32)); header('Location: '.$base.'/selection.php'); exit; }
-                    } else $error='Unknown account action.';
-                } catch (Throwable $e) { $error='Account operation failed. Check storage permissions and server logs.'; } finally { flock($lock,LOCK_UN); fclose($lock); }
+                        if ($found!==null) { $error='An account with that email already exists.'; return; }
+                        $id='usr_'.bin2hex(random_bytes(12));
+                        $accounts[$id]=['id'=>$id,'email'=>$email,'password_hash'=>password_hash($password,PASSWORD_DEFAULT),'created_at'=>gmdate('c'),'status'=>'active'];
+                        $save($accounts); session_regenerate_id(true); $_SESSION['core_user']=['id'=>$id,'email'=>$email]; $_SESSION['core_csrf']=bin2hex(random_bytes(32)); header('Location: '.$base.'/selection.php'); exit;
+                    }
+                    if ($action==='login') {
+                        if ($found===null || !password_verify($password,(string)($accounts[$found]['password_hash']??'')) || ($accounts[$found]['status']??'active')!=='active') { $error='Email or password was not recognized.'; return; }
+                        session_regenerate_id(true); $_SESSION['core_user']=['id'=>$found,'email'=>$email]; $_SESSION['core_csrf']=bin2hex(random_bytes(32)); header('Location: '.$base.'/selection.php'); exit;
+                    }
+                    $error='Unknown account action.';
+                });
+            } catch (Throwable $e) {
+                \Core\Core\Logger::error('Player account login or registration failed', ['exception'=>$e::class, 'error'=>$e->getMessage(), 'email_fingerprint'=>substr(hash('sha256',$email),0,12)]);
+                $error = str_contains(strtolower($e->getMessage()), 'busy') ? 'Account storage is busy. Please retry shortly.' : 'Account service is temporarily unavailable. Reference: '.(defined('CORE_REQUEST_ID') ? CORE_REQUEST_ID : 'unavailable');
             }
         }
     }

@@ -1,0 +1,13 @@
+CORE 0.1.297 — UWP-driven planetary surface eligibility
+
+- Added a shared UWP environment profile. The UWP atmosphere and hydrographics digits are the authoritative inputs for surface water and ordinary vegetation eligibility.
+- Atmosphere code 0 suppresses surface liquid-water coverage in geography and terrain generation, climate metadata, and the runtime renderer, including legacy saved terrain records.
+- World generation now normalizes hydrographics to 0 when it generates an atmosphere-0 world, so the UWP does not describe exposed water on a vacuum surface.
+- Ordinary woodland now requires a solid world, atmosphere code 4–9, and nonzero UWP hydrographics. Exotic/hostile atmospheres no longer receive generic woodland patches.
+- Geological stone outcrops remain available independently of atmosphere, hydrographics, or biological habitability.
+- No existing world, character, inventory, resource depletion, or persistent player state is regenerated or rewritten by this update.
+
+Regression target: Universe 1337 / Constellation 01 / System 01 / World 01-5.
+The source archive's saved/generated UWP for World 01-5 is X8B930D1 (atmosphere B, hydrographics 9), not atmosphere 0. The patch therefore suppresses ordinary woodland for its hostile atmosphere while preserving its UWP hydrographics. A separate explicit atmosphere-0 / hydrographics-9 contradiction test verifies that vacuum worlds render no surface water while retaining geological resources.
+
+QA: PHP syntax checks passed for all changed PHP files. Full test runner: 280 passed; 3 unrelated pre-existing failures remain in item-catalog expectations and inventory-stack API routing.

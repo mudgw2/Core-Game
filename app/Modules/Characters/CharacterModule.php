@@ -27,6 +27,7 @@ final class CharacterModule implements ModuleInterface
         $services->set('character.scan', new CharacterScanService($storage));
         $services->set('character.discovery', new CharacterDiscoveryService($storage));
         $services->set('character.crafting', new CharacterCraftingService($storage));
+        $services->set('character.inventory', new CharacterInventoryService($storage));
         $services->set('character.fitting', new CharacterFittingService($storage));
         $services->set('character.lifecycle', new CharacterLifecycleService($storage));
     }

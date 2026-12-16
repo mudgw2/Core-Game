@@ -1,0 +1,10 @@
+CORE 0.1.310 — Planetary gameplay recovery
+
+Fixed the astronomical renderer initialization contract. The world controller
+now passes the Babylon Scene, complete boot payload, and entry camera direction
+as the three positional arguments expected by astronomical-environment.js.
+Previously it passed a single options object, which caused Babylon constructors
+to receive that object as their scene and fail at scene.getUniqueId().
+
+No world, character, inventory, item catalogue, or persistent storage data is
+modified by this patch.

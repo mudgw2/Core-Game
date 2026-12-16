@@ -13,7 +13,7 @@ final class ContentDeletionService
         if(!in_array($action,['delete_only','delete_with_dependencies','disable_only'],true))throw new RuntimeException('Unsupported deletion action.');
         $service=new ContentDependencyService($this->root.'/config/content',$this->root.'/storage/data/universe-recipes',$this->root.'/config/content/mining.json',$this->root.'/storage/data/characters');
         $itemPath=$this->root.'/config/content/items.json';
-        $catalogLock=fopen($this->root.'/config/content/.content-management.lock','c+'); if(!$catalogLock)throw new RuntimeException('Cannot open content catalog lock.');
+        $catalogLock=\Core\Storage\LockFile::open($this->root.'/config/content/.content-management.lock'); if(!$catalogLock)throw new RuntimeException('Cannot open content catalog lock.');
         $lock=fopen($this->root.'/storage/data/.content-deletion.lock','c+'); if(!$lock){fclose($catalogLock);throw new RuntimeException('Cannot open content deletion lock.');}
         try {
             if(!flock($catalogLock,LOCK_EX))throw new RuntimeException('Cannot acquire content catalog lock.');

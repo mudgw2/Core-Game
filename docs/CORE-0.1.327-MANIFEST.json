@@ -1,0 +1,21 @@
+{
+  "release": "0.1.327",
+  "requires": "0.1.326",
+  "type": "updated-files-only",
+  "files": {
+    "config/version.php": {
+      "expected_previous_sha256": "dcb8804f226839cc5319d8ef37ad66512a258865684c48c7ccdbefcb73041747",
+      "new_sha256": "b85a709e92e892a2cc02be91644d96d5a9395c919164154f23718ecf1ed7117d"
+    },
+    "player/planetary-environment.js": {
+      "expected_previous_sha256": "624e6f0b9a57ff55f105d1e649c5b716dcc4444379b8025f84525af07f56c76c",
+      "new_sha256": "87405fbfe11c6fc18248b66850c87797bfc7fb00f8414fa5bbad242437a1ea69"
+    },
+    "player/world.js": {
+      "expected_previous_sha256": "93590c35eb6c4c9c14f74f141ebec5f2f2d86a77388edb98dc290ad25304c86a",
+      "new_sha256": "1ef2afb6d1d0939cd6d3696318e6ca355728f1b821bbf3a345c4a179e75b3679"
+    }
+  },
+  "persistent_data_modified": false,
+  "browser_verification": false
+}

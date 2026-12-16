@@ -41,13 +41,21 @@
 
   let engine;
   let scene;
+  let sceneLifecycle = null;
+  let coreRenderedFrameCount = 0;
+  let coreRenderFailureCount = 0;
+  let coreLastRenderAt = null;
   let playerRoot;
   let playerVisualRoot = null;
+  let cameraMode = 'thirdPerson';
   let groundPosition = null;
+  let lastReconciledPatchRevision = -1;
   let jumpHeight = 0;
   let jumpVelocity = 0;
-  const jumpImpulse = 7.2;
-  const gravityAcceleration = 18;
+  // Movement physics are expressed in km because planetary coordinates are km.
+  // Convert 7.2 m/s and 18 m/s² to km-based units.
+  const jumpImpulse = 0.0072;
+  const gravityAcceleration = 0.018;
   let walkingAnimation = null;
   let runningAnimation = null;
   let idleAnimation = null;
@@ -74,7 +82,7 @@
   const multiplayerUrl = String(boot.multiplayerUrl || '').trim();
   const multiplayerStatus = document.getElementById('worldMultiplayerStatus');
   const pressed = new Set();
-  const movementKeys = new Set(['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift', ' ']);
+  const movementKeys = new Set(['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'shift', ' ', 'pageup', 'pagedown']);
   const characterAppearance = window.CORE_APPEARANCE
     ? window.CORE_APPEARANCE.normalize(boot.character.appearance)
     : { tint: /^#[0-9a-f]{6}$/i.test(String(boot.character.appearance?.tint || '')) ? String(boot.character.appearance.tint) : '#61d8e8' };
@@ -160,8 +168,6 @@
     const safeClass = /^[a-z0-9 _-]+$/i.test(className) ? className : 'core-resource-icon';
     return `<img class="${safeClass}" src="${escapeHtml(`${root}/${urlPath}?v=${version}`)}" alt="" aria-hidden="true" draggable="false" loading="lazy">`;
   };
-  // Uploaded Content Management SVGs are stored under storage/assets and are
-  // intentionally referenced by stable item ID, not duplicated in mining data.
   const itemIconMarkup = (itemId, definition = {}, className = 'core-resource-icon') => {
     const legacy = resourceIconMarkup(definition?.icon, className);
     if (legacy) return legacy;
@@ -192,13 +198,6 @@
     forward.normalize();
     const right = BABYLON.Vector3.Cross(up, forward).normalize();
     const correctedForward = BABYLON.Vector3.Cross(right, up).normalize();
-    // Build the rotation matrix explicitly. Babylon.js does not expose
-    // Matrix.FromXYZAxes in the CDN build used by CORE. The basis vectors
-    // are the matrix columns (local X=right, Y=up, Z=forward).
-    // Babylon's Matrix.FromValues stores matrix columns consecutively.
-    // Each local axis must therefore be supplied as one column: right, up,
-    // then forward. The previous row-oriented layout transposed the basis,
-    // rotating the skinned humanoid into the terrain so only extremities showed.
     const basis = BABYLON.Matrix.FromValues(
       right.x, right.y, right.z, 0,
       up.x, up.y, up.z, 0,
@@ -229,33 +228,45 @@
       const currentOffset = camera.position.subtract(previousTarget);
       offset = rotateVectorBetweenNormals(currentOffset, previousNormal, surfaceUp);
     } else {
-      let backward = new BABYLON.Vector3(0, 0, -1);
-      backward.subtractInPlace(surfaceUp.scale(BABYLON.Vector3.Dot(backward, surfaceUp)));
-      if (backward.lengthSquared() < 0.0001) {
-        backward = BABYLON.Vector3.Cross(surfaceUp, BABYLON.Axis.X);
+      // The initial third-person camera must start behind the character's
+      // actual planetary heading. A fixed global -Z offset viewed the imported
+      // humanoid from its side at many spawn longitudes, making the rig look
+      // like disconnected slivers even though its meshes were enabled.
+      let forward = playerRoot?.rotationQuaternion
+        ? rotateVectorByQuaternion(BABYLON.Axis.Z, playerRoot.rotationQuaternion)
+        : BABYLON.Axis.Z.clone();
+      forward.subtractInPlace(surfaceUp.scale(BABYLON.Vector3.Dot(forward, surfaceUp)));
+      if (forward.lengthSquared() < 0.0001) {
+        forward = window.CORE_PLANETARY_ENVIRONMENT?.getEastTangent?.(target) || BABYLON.Axis.Z.clone();
+        forward.subtractInPlace(surfaceUp.scale(BABYLON.Vector3.Dot(forward, surfaceUp)));
       }
-      backward.normalize();
-      offset = surfaceUp.scale(3.2).add(backward.scale(6.8));
+      forward.normalize();
+      offset = surfaceUp.scale(0.0032).subtract(forward.scale(0.0068));
     }
-    // Keep the camera outside the terrain even on steep local slopes.
-    if (camera._coreFirstPersonMode === true) {
-      // In first-person the camera target is the eye point. Do not push the
-      // camera back out to the third-person terrain-clearance radius.
-      camera.upVector = surfaceUp.clone();
-      camera.setTarget(target);
+    if (cameraMode === 'firstPerson' || camera._coreFirstPersonMode === true) {
+      const surfaceNormal = surfaceUp.clone();
+      camera.upVector = surfaceNormal.clone();
+      const facingDirection = playerRoot?.rotationQuaternion
+        ? rotateVectorByQuaternion(BABYLON.Axis.Z, playerRoot.rotationQuaternion).normalize()
+        : BABYLON.Axis.Z.clone();
+      const cameraLook = camera.getTarget().subtract(camera.position).normalize();
+      const verticalLook = Math.max(-0.985, Math.min(0.985, BABYLON.Vector3.Dot(cameraLook, surfaceNormal)));
+      const pitch = Math.asin(verticalLook);
+      const lookDirection = facingDirection.scale(Math.cos(pitch)).add(surfaceNormal.scale(Math.sin(pitch))).normalize();
+      const eye = groundPosition.add(surfaceNormal.scale(0.00162));
+      camera.setTarget(eye.add(lookDirection));
+      camera.setPosition(eye.subtract(lookDirection.scale(0.00025)));
       return;
     }
     const radialOffset = BABYLON.Vector3.Dot(offset, surfaceUp);
-    if (radialOffset < 2.5) offset.addInPlace(surfaceUp.scale(2.5 - radialOffset));
-    // ArcRotateCamera requires assignment so its internal up-to-Y matrices are rebuilt.
-    // Mutating upVector with copyFrom bypasses setMatUp(), leaving _upToYMatrix undefined.
+    if (radialOffset < 0.0025) offset.addInPlace(surfaceUp.scale(0.0025 - radialOffset));
     camera.upVector = surfaceUp.clone();
     camera.setTarget(target);
     const cameraPosition = target.add(offset);
     const cameraNormal = window.CORE_PLANETARY_ENVIRONMENT.getSurfaceNormal(cameraPosition);
     const cameraCoordinates = window.CORE_PLANETARY_ENVIRONMENT.getCoordinates(cameraPosition);
     const cameraTerrain = window.CORE_PLANETARY_ENVIRONMENT.sampleAtCoordinates(cameraCoordinates.latitude, cameraCoordinates.longitude);
-    const minimumCameraRadius = window.CORE_PLANETARY_ENVIRONMENT.radius + cameraTerrain.elevation + 2.0;
+    const minimumCameraRadius = window.CORE_PLANETARY_ENVIRONMENT.radius + cameraTerrain.elevation + 0.002;
     if (BABYLON.Vector3.Dot(cameraPosition, cameraNormal) < minimumCameraRadius) {
       cameraPosition.copyFrom(cameraNormal.scale(minimumCameraRadius));
     }
@@ -268,7 +279,7 @@
     const normal = window.CORE_PLANETARY_ENVIRONMENT.getSurfaceNormal(position);
     const coordinates = window.CORE_PLANETARY_ENVIRONMENT.getCoordinates(position);
     const terrain = window.CORE_PLANETARY_ENVIRONMENT.sampleAtCoordinates(coordinates.latitude, coordinates.longitude);
-    const minimumRadius = window.CORE_PLANETARY_ENVIRONMENT.radius + terrain.elevation + 2.0;
+    const minimumRadius = window.CORE_PLANETARY_ENVIRONMENT.radius + terrain.elevation + 0.002;
     const radialDistance = BABYLON.Vector3.Dot(position, normal);
     if (radialDistance < minimumRadius) {
       camera.setPosition(normal.scale(minimumRadius));
@@ -327,7 +338,7 @@
     const width = Math.max(280, Math.min(window.innerWidth - 24, Number(defaults.width) || 350));
     panel.style.width = `${width}px`;
     panel.style.height = '';
-    panel.style.left = Number.isFinite(Number(defaults.left)) ? `${Math.max(8, Number(defaults.left))}px` : '';
+    panel.style.left = Number.isFinite(Number(defaults.left)) ? `${Math.max(8, Math.min(window.innerWidth - width - 8, Number(defaults.left)))}px` : '';
     panel.style.top = `${Number(defaults.top) || 104}px`;
     panel.style.right = Number.isFinite(Number(defaults.left)) ? 'auto' : `${Number(defaults.right) || 370}px`;
     const defaultHeight = Number(defaults.height);
@@ -407,7 +418,6 @@
     panel.setAttribute('aria-label', 'Inventory item details');
     panel.setAttribute('tabindex', '-1');
     panel.innerHTML = `<div class="world-floating-window-heading"><div><span class="eyebrow">CORE · INVENTORY</span><h2 id="worldItemDetailsTitle">Item Details</h2></div><button type="button" class="world-overlay-close" data-item-window-close aria-label="Close item details">×</button></div><div class="world-floating-window-content" id="worldItemDetailsBody"></div>`;
-    // This is a true sibling floating window, never a child or expanded state of Inventory.
     document.body.append(panel);
     panel.dataset.windowKey = 'inventory-item-details';
     panel.addEventListener('pointerdown', () => { panel.style.zIndex = '1205'; }, true);
@@ -512,7 +522,7 @@
         const response = await fetch(modelSource.url, { credentials: 'same-origin', headers: { Accept: 'model/gltf-binary, application/octet-stream' } });
         if (!response.ok) throw new Error(`Model request failed (${response.status}).`);
         const blob = await response.blob();
-        objectUrl = URL.createObjectURL(new Blob([blob], { type: 'model/gltf-binary' }));
+objectUrl = URL.createObjectURL(new Blob([blob], { type: 'model/gltf-binary' }));
         result = await BABYLON.SceneLoader.ImportMeshAsync(null, '', objectUrl, modelScene, undefined, '.glb');
       } else {
         const path = String(modelSource.path || '');
@@ -564,7 +574,6 @@
     if (/^(assets\/[a-z0-9/_-]+\.glb)$/i.test(legacy)) return { kind: 'legacy', path: legacy };
     return null;
   }
-
 
   function toggleGameplayWindow(key, openWindow) {
     const panel = gameplayWindows[key]?.panel;
@@ -699,8 +708,6 @@
         event.stopPropagation();
         openInventoryContextMenu(item, event.clientX, event.clientY);
       });
-    }
-    if (key === 'inventory') {
       panel.addEventListener('dragstart', event => {
         const cell = event.target.closest('[data-inventory-item]');
         if (!cell) return;
@@ -785,7 +792,6 @@
       });
     }
     if (key === 'skills') {
-      // Every skill is draggable, including passive skills without a gameplay action.
       panel.addEventListener('dragstart', event => {
         const skillButton = event.target.closest('button[data-skill-id][draggable="true"]');
         if (!skillButton || !panel.contains(skillButton)) return;
@@ -798,10 +804,6 @@
         suppressSkillActionClickUntil = Date.now() + 700;
       });
       panel.addEventListener('dragend', () => { suppressSkillActionClickUntil = Date.now() + 400; });
-    }
-    if (key === 'mining') {
-      panel.addEventListener('toggle', event => {
-      }, true);
     }
     ensureWindowChrome(panel);
     installWindowPointerHandlers();
@@ -850,9 +852,6 @@
     }
   }
   function showMainMenu() {
-    // ESC is the one global gameplay command that clears the view and raises
-    // the Game Menu above every gameplay window, including item details. Keep
-    // a snapshot so Resume hides the windows only temporarily, not permanently.
     if (!menuContextActive) {
       menuSuspendedUiState = {
         windows: Object.entries(gameplayWindows).filter(([, entry]) => entry?.panel && !entry.panel.classList.contains('hidden')).map(([key]) => key),
@@ -1023,7 +1022,7 @@
     const raw = skill?.id ?? skill?.skill_id ?? skill?.key ?? normalizedSkillIdentifiers(skill)[0] ?? '';
     return String(raw).trim();
   }
-  function skillIconFor(skill) {
+function skillIconFor(skill) {
     const identifiers = normalizedSkillIdentifiers(skill);
     const action = identifiers.map(skillId => skillActionDefinitions[skillId]).find(Boolean);
     if (action) return action.icon;
@@ -1041,7 +1040,6 @@
       const action = identifiers.map(skillId => skillActionDefinitions[skillId]).find(Boolean) || null;
       const skillId = skillStableId(skill);
       const icon = skillIconFor(skill);
-      const title = `${String(skill.label || skill.name || skillId)} · drag to Hotbar`;
       const smithingClass = identifiers.some(skillId => skillId === 'smithing' || skillId === 'smithing_skill') ? ' world-skill-passive-icon-smithing' : '';
       const clickBehavior = String(skill.click_behavior || (action ? 'execute_action' : 'open_skill_details'));
       const clickTarget = String(skill.click_target || '');
@@ -1125,16 +1123,16 @@
         const x = Math.cos(angle) * radius;
         const z = Math.sin(angle) * radius;
         if (wood) {
-          const trunk = BABYLON.MeshBuilder.CreateCylinder(`wood-trunk-${node.id}-${i}`, {height:.0018, diameter:.00035, tessellation:5}, scene);
+          const trunk = BABYLON.MeshBuilder.CreateCylinder(`wood-trunk-${node.id}-${i}`, { height: .0018, diameter: .00035, tessellation: 5 }, scene);
           trunk.parent = root; trunk.position.set(x, .0009, z); trunk.isPickable = false; trunk.alwaysSelectAsActiveMesh = true;
-          const crown = BABYLON.MeshBuilder.CreateCylinder(`wood-crown-${node.id}-${i}`, {height:.003, diameterTop:0, diameterBottom:.0015, tessellation:5}, scene);
+          const crown = BABYLON.MeshBuilder.CreateCylinder(`wood-crown-${node.id}-${i}`, { height: .003, diameterTop: 0, diameterBottom: .0015, tessellation: 5 }, scene);
           crown.parent = root; crown.position.set(x, .003, z); crown.isPickable = false; crown.alwaysSelectAsActiveMesh = true;
-          const bark = new BABYLON.StandardMaterial(`wood-bark-${node.id}-${i}`, scene); bark.diffuseColor = new BABYLON.Color3(.28,.17,.09); trunk.material = bark;
-          const leaves = new BABYLON.StandardMaterial(`wood-leaves-${node.id}-${i}`, scene); leaves.diffuseColor = new BABYLON.Color3(.16,.34,.19); crown.material = leaves;
+          const bark = new BABYLON.StandardMaterial(`wood-bark-${node.id}-${i}`, scene); bark.diffuseColor = new BABYLON.Color3(.28, .17, .09); trunk.material = bark;
+          const leaves = new BABYLON.StandardMaterial(`wood-leaves-${node.id}-${i}`, scene); leaves.diffuseColor = new BABYLON.Color3(.16, .34, .19); crown.material = leaves;
         } else {
-          const rock = BABYLON.MeshBuilder.CreatePolyhedron(`stone-outcrop-${node.id}-${i}`, {type:1,size:.0008 + (i%3)*.0003}, scene);
-          rock.parent = root; rock.position.set(x, .0005, z); rock.scaling.y = .65 + (i%2)*.35; rock.isPickable = false; rock.alwaysSelectAsActiveMesh = true;
-          const stone = new BABYLON.StandardMaterial(`stone-material-${node.id}-${i}`, scene); stone.diffuseColor = new BABYLON.Color3(.38,.39,.40); rock.material = stone;
+          const rock = BABYLON.MeshBuilder.CreatePolyhedron(`stone-outcrop-${node.id}-${i}`, { type: 1, size: .0008 + (i % 3) * .0003 }, scene);
+          rock.parent = root; rock.position.set(x, .0005, z); rock.scaling.y = .65 + (i % 2) * .35; rock.isPickable = false; rock.alwaysSelectAsActiveMesh = true;
+          const stone = new BABYLON.StandardMaterial(`stone-material-${node.id}-${i}`, scene); stone.diffuseColor = new BABYLON.Color3(.38, .39, .40); rock.material = stone;
         }
       }
       surfaceNodeVisuals.set(node.id, root);
@@ -1155,9 +1153,7 @@
     const atmosphere = worldEnvironmentCode(world.atmosphere ?? world.atmosphere_code, uwp, 1);
     const hydrographics = worldEnvironmentCode(world.hydrographics ?? world.hydrographics_code, uwp, 2);
     const excluded = ['asteroid', 'gas_giant', 'ice_giant', 'barren', 'airless', 'vacuum', 'lava'];
-    if (excluded.includes(type) || atmosphere < 2 || hydrographics < 2) return null;
-    // Hydrographics controls density; unusual/exotic classifications are not
-    // automatically sterile when their actual surface conditions support life.
+    if (excluded.includes(type) || atmosphere < 2 || atmosphere >= 10 || hydrographics < 2) return null;
     const density = Math.max(0.35, Math.min(1, hydrographics / 8));
     const color = type === 'desert'
       ? new BABYLON.Color3(0.48, 0.43, 0.20)
@@ -1199,8 +1195,8 @@
   function renderProceduralGrass() {
     if (!scene || !groundPosition || !window.CORE_PLANETARY_ENVIRONMENT) return;
     const now = Date.now();
-    if (grassVisualMesh && grassVisualAnchor && BABYLON.Vector3.Distance(grassVisualAnchor, groundPosition) < .0175) return;
-    if (now - grassLastRefreshAt < 2500) return;
+    if (grassVisualMesh && grassVisualAnchor && BABYLON.Vector3.Distance(grassVisualAnchor, groundPosition) < .03) return;
+    if (now - grassLastRefreshAt < 5000) return;
     grassLastRefreshAt = now;
     if (grassVisualMesh) { grassVisualMesh.dispose(false, true); grassVisualMesh = null; }
     grassVisualAnchor = groundPosition.clone();
@@ -1210,7 +1206,6 @@
     const anchor = groundPosition.clone();
     const east = env.getEastTangent(anchor);
     const north = env.getNorthTangent(anchor);
-    const anchorNormal = env.getSurfaceNormal(anchor);
     const seedText = String(boot.world?.terrain_seed || boot.world?.seed || boot.world?.id || 'CORE-GRASS');
     let seed = 2166136261;
     for (let i = 0; i < seedText.length; i++) {
@@ -1233,16 +1228,9 @@
     const matrices = [];
     const colors = [];
     const targetCount = Math.round(9000 * profile.density);
-    const patchRadiusKm = 0.03;
-    // Thin-instance transforms are local to a patch root at the player's
-    // surface position. Planet-centred coordinates lose sub-metre precision
-    // when stored directly in Float32 instance matrices.
+    const patchRadiusKm = 0.06;
     mesh.position.copyFrom(anchor);
     let accepted = 0;
-    // Scatter dense cosmetic clumps in a player-centred 30 m patch. Every
-    // candidate is projected onto the same continuous terrain field used by
-    // movement; unsuitable water samples are rejected, while sparse grass is
-    // allowed on rolling and rocky terrain.
     for (let attempt = 0; attempt < targetCount * 2.4 && accepted < targetCount; attempt++) {
       const angle = random() * Math.PI * 2;
       const distance = Math.sqrt(random()) * patchRadiusKm;
@@ -1257,15 +1245,10 @@
       const surfaceRotation = alignAxis.lengthSquared() < 0.000001
         ? BABYLON.Quaternion.Identity()
         : BABYLON.Quaternion.RotationAxis(alignAxis.normalize(), Math.acos(alignDot));
-      const yaw = BABYLON.Quaternion.RotationAxis(BABYLON.Axis.Y, random() * Math.PI * 2);
+      const yaw = BABYLON.Quaternion.RotationAxis(normal, random() * Math.PI * 2);
       const rotation = surfaceRotation.multiply(yaw);
       const scale = 0.72 + random() * 0.78;
-      const worldOffset = position.subtract(anchor);
-      const localPosition = new BABYLON.Vector3(
-        BABYLON.Vector3.Dot(worldOffset, east),
-        BABYLON.Vector3.Dot(worldOffset, anchorNormal),
-        BABYLON.Vector3.Dot(worldOffset, north)
-      );
+      const localPosition = position.subtract(anchor);
       const matrix = BABYLON.Matrix.Compose(
         new BABYLON.Vector3(scale, scale, scale), rotation, localPosition
       );
@@ -1280,24 +1263,13 @@
     }
     if (!accepted) {
       mesh.dispose(false, true);
-      console.warn('CORE grass placement found no suitable dry terrain samples.', {
-        attempts: targetCount * 2.4, instances: 0, worldId: boot.world?.id,
-        worldType: boot.world?.type
-      });
       return;
     }
     mesh.thinInstanceSetBuffer('matrix', new Float32Array(matrices), 16, true);
     mesh.thinInstanceSetBuffer('color', new Float32Array(colors), 4, true);
     mesh.thinInstanceCount = accepted;
-    // Expand the source mesh bounds to include the scattered instances so
-    // Babylon's frustum culling does not discard grass positioned away from
-    // the source geometry at the planet origin.
     mesh.thinInstanceRefreshBoundingInfo(true);
     grassVisualMesh = mesh;
-    console.info('CORE procedural grass initialized.', {
-      attempts: targetCount * 2.4, instances: accepted, radiusMeters: 30,
-      worldId: boot.world?.id, worldType: boot.world?.type
-    });
   }
 
   function miningMarkup(status) {
@@ -1311,7 +1283,6 @@
     const selectedResource = resources.find(resource => resource.id === selectedMiningResourceId) || null;
     const surveys = status.last_surveys && typeof status.last_surveys === 'object' ? status.last_surveys : {};
     const map = selectedResource ? (surveys[selectedResource.id] || (status.last_survey?.resource_id === selectedResource.id ? status.last_survey : null)) : null;
-    const deposit = selectedResource ? ((Array.isArray(status.deposits) ? status.deposits : []).find(item => item.resource_type === selectedResource.id) || null) : null;
     const resourceChoices = `<div class="world-mining-resource-picker" role="group" aria-label="Choose resource to survey and collect">${resources.map(resource => {
       const icon = itemIconMarkup(resource.item_id, resource, 'world-mining-choice-icon');
       const active = selectedResource && resource.id === selectedResource.id;
@@ -1327,20 +1298,12 @@
     return `<p class="world-panel-note">Choose a raw resource and survey the area. ${scannerEquipped ? 'Mineral Scanner equipped · detailed tool-assisted survey active.' : 'No survey tool equipped · basic hand surveying active.'} Concentration controls extraction quantity; hidden QL is a separate property.</p><div class="world-resource-select-label">RESOURCE TO SURVEY</div>${resourceChoices}<div class="world-resource-cycle">Resource cycle: ${escapeHtml(cycle.days || 14)} days · current spawn refresh: ${escapeHtml(cycle.ends_at || 'not available')}</div>${selectedResource ? surveyHeatmapMarkup(map, selectedResource) : '<div class="world-survey-empty">No resource selected. Select one above to display its heat map.</div>'}${scanControl}<div class="world-mining-status">${Number(status.surveyed_region_count) || 0} unique area(s) surveyed · Surveying Lv ${Number(status.surveying_level) || 0}</div>${surfaceNodeMarkup(status.surface_nodes)}${miningStatusMessage ? `<div class="world-mining-result" role="status">${escapeHtml(miningStatusMessage)}</div>` : ''}`;
   }
   async function refreshSurfaceNodeWorldVisuals() {
-    // Surface vegetation and outcrops are world scenery, not UI decorations.
-    // Load them as part of world entry so players see the generated landscape
-    // without having to open Survey/Mining first.
     try {
       const data = await playerApiGet('mining-deposits.php', {
         universe_id: boot.universeId, character_id: boot.character.id, world_id: boot.world.id
       });
       latestMiningStatus = data;
       const surfaceNodes = Array.isArray(data.surface_nodes) ? data.surface_nodes : [];
-      console.info('CORE surface resource scenery response.', {
-        nodeCount: surfaceNodes.length,
-        nodeTypes: surfaceNodes.map(node => node.type),
-        worldId: boot.world?.id
-      });
       renderSurfaceNodeVisuals(surfaceNodes);
     } catch (error) {
       console.warn('CORE surface scenery could not be initialized.', error);
@@ -1415,7 +1378,6 @@
       const stacks = inventoryStacksFromCharacter();
       inventoryStacksCache = new Map(stacks.map(item => [item.id, item]));
       const entry = gameplayWindows.inventory;
-      if (entry?.content) renderInventory(stacks, entry.content);
       const mergedUnits = Number(data.stack?.merged_units || 0);
       inventoryStatusMessage = mergedUnits > 0
         ? `Stacked ${mergedUnits} item unit(s) into ${Number(data.stack?.merged_stacks || 0)} fewer stack(s). Harvested lots and individual tools were preserved.`
@@ -1560,7 +1522,7 @@
           miningView.innerHTML = miningMarkup(existing);
         }
       }
-    } catch (error) {
+} catch (error) {
       if (miningView?.isConnected) miningView.innerHTML = `<div class="world-empty-state"><strong>Survey failed</strong><p>${escapeHtml(error.message)}</p></div>`;
     } finally { miningBusy = false; }
   }
@@ -1739,7 +1701,6 @@
     hotbar.addEventListener('dragover', event => {
       const slot = event.target.closest('[data-hotbar-slot]');
       if (!slot) return;
-      // Accept only registered skill actions or an existing Hotbar slot.
       const types = Array.from(event.dataTransfer?.types || []);
       if (types.includes('application/x-core-skill') || types.includes('application/x-core-skill-action') || types.includes('text/plain')) {
         event.preventDefault();
@@ -1805,7 +1766,6 @@
     const lotTotals = new Map();
     const equippedTools = inventory.equipped_tools && typeof inventory.equipped_tools === 'object' ? inventory.equipped_tools : {};
     const equippedIds = new Set(Object.values(equippedTools).map(value => String(value || '')).filter(Boolean));
-    // Each harvested resource lot occupies its own inventory cell, even while QL is undiscovered.
     (Array.isArray(inventory.resource_lots) ? inventory.resource_lots : []).forEach((lot, index) => {
       const itemId = String(lot?.item_id || '');
       const quantity = Math.max(0, Number(lot?.quantity) || 0);
@@ -1898,7 +1858,6 @@
     const lotRows = item.lot_id || lotSource.id ? `<div><dt>Sample lot</dt><dd>${escapeHtml(item.lot_id || lotSource.id)}</dd></div>` : '';
     const spawnRows = lotSource.spawn_cycle_id ? `<div><dt>Spawn cycle</dt><dd>${escapeHtml(lotSource.spawn_cycle_id)}</dd></div>` : '';
     const methodRows = lotSource.acquisition_method ? `<div><dt>Acquisition method</dt><dd>${escapeHtml(lotSource.acquisition_method.replaceAll('_', ' '))}</dd></div>` : '';
-
     const sourceLabel = latestSource ? `${String(latestSource.type || 'Recorded acquisition').replaceAll('_', ' ')}${sourceWorld ? ` · ${sourceWorld}` : ''}` : (sourceWorld ? `Hand sampling · ${sourceWorld}` : 'No acquisition record available');
     const qualityRows = qualityDiscovered
       ? `<div><dt>Quality Level (QL)</dt><dd><strong>${Math.max(1, Math.min(100, Number(lotSource.quality_level)))}</strong> / 100 · discovered by field assay</dd></div><div><dt>Analysis date</dt><dd>${escapeHtml(lotSource.quality_discovered_at || 'Recorded')}</dd></div>${characteristicRows}`
@@ -1968,10 +1927,7 @@
   }
   let inventorySelectedItemId = null;
   async function refreshInventoryAfterGameplayMutation() {
-    // Refresh the in-memory inventory projection after any successful gameplay
-    // mutation that changes inventory. Keep the item catalogue available so new
-    // resource lots immediately display their administrator-defined name/icon.
-    try { await ensureItemCatalog(); } catch (_) { /* readable fallback labels remain available */ }
+    try { await ensureItemCatalog(); } catch (_) {}
     const stacks = inventoryStacksFromCharacter();
     inventoryStacksCache = new Map(stacks.map(item => [item.id, item]));
     if (inventorySelectedItemId && !inventoryStacksCache.has(inventorySelectedItemId)) inventorySelectedItemId = null;
@@ -1984,7 +1940,6 @@
     entry.panel.classList.remove('hidden');
     raiseGameplayWindow(entry.panel);
     entry.content.innerHTML = '<p class="world-panel-note">Loading inventory…</p>';
-    const inventory = boot.character?.inventory && typeof boot.character.inventory === 'object' ? boot.character.inventory : {};
     inventoryStacksCache = new Map();
     const stacks = inventoryStacksFromCharacter();
     stacks.forEach(item => inventoryStacksCache.set(item.id, item));
@@ -1995,10 +1950,7 @@
       const refreshedStacks = inventoryStacksFromCharacter();
       inventoryStacksCache = new Map(refreshedStacks.map(item => [item.id, item]));
       renderInventory(refreshedStacks, entry.content);
-    } catch (_) {
-      // The inventory remains usable with readable fallback names if the optional
-      // read-only item catalogue request is unavailable.
-    }
+    } catch (_) {}
   }
 
   function currentCraftingRecipe() {
@@ -2059,7 +2011,7 @@
       const selectedTotal = selected.reduce((sum, row) => sum + Number(row.quantity || 0), 0);
       const remaining = Math.max(0, Number(input.quantity || 0) - selectedTotal);
       const ghostOption = input.options.find(option => option.item_id === input.item_id) || input.options[0] || null;
-      const ghost = ghostOption ? craftingIconMarkup(ghostOption.icon, input.label, true) : `<span class="world-crafting-icon-fallback is-ghost">${escapeHtml(String(input.label || '??').slice(0,2).toUpperCase())}</span>`;
+      const ghost = ghostOption ? craftingIconMarkup(ghostOption.icon, input.label, true) : `<span class="world-crafting-icon-fallback is-ghost">${escapeHtml(String(input.label || '??').slice(0, 2).toUpperCase())}</span>`;
       const picked = selected.map((row, index) => `<div class="world-crafting-picked">${craftingIconMarkup(itemCatalogCache?.[row.item_id]?.icon, row.label)}<span>${escapeHtml(row.label)} × ${row.quantity}</span><button type="button" data-crafting-remove-input="${input.index}" data-selection-index="${index}" aria-label="Remove ${escapeHtml(row.label)}">×</button></div>`).join('');
       return `<div class="world-crafting-input-slot" data-crafting-input-slot="${input.index}"><div class="world-crafting-slot-heading"><strong>Input ${input.index + 1}</strong><span>${selectedTotal}/${input.quantity}</span></div><div class="world-crafting-slot-body">${picked}${remaining > 0 ? `<div class="world-crafting-ghost">${ghost}<span>${escapeHtml(input.label)}<small>${remaining} more required · drag item here</small></span></div>` : '<div class="world-crafting-slot-filled">Input ready</div>'}</div></div>`;
     }).join('') : '<div class="world-crafting-empty">Select a recipe to see its required inputs.</div>';
@@ -2068,15 +2020,15 @@
     const jobRunning = !!craftingJob && craftingJob.status === 'running' && !craftingJob.collected_at;
     const jobComplete = !!craftingJob && craftingJob.status === 'completed' && !craftingJob.collected_at;
     let progress = 0, remainingSeconds = 0;
-    if (jobRunning) { const duration = Math.max(1, Number(craftingJob.duration_seconds) || 1); const elapsed = Math.min(duration, Math.max(0, Math.floor(Date.now()/1000 - Number(craftingJob.started_at_epoch || 0)))); progress = Math.max(0, Math.min(100, elapsed / duration * 100)); remainingSeconds = Math.max(0, duration - elapsed); }
-    const timeLabel = seconds => { const s=Math.max(0,Math.floor(seconds)); const d=Math.floor(s/86400); const h=Math.floor((s%86400)/3600); const m=Math.floor((s%3600)/60); const sec=s%60; return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m ${sec}s`; };
-    const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warning">Requires ${recipe.missing_skills.map(row => `${escapeHtml(row.label)}${row.disabled ? ' (disabled)' : ` Lv ${row.minimum_level} (current ${row.current_level})`}`).join(', ')}.</p>` : '';
-    const toolNote = recipe?.required_tools?.length ? `<div class="world-crafting-tools"><strong>Required tools</strong>${recipe.required_tools.map(tool => `<span class="${tool.available >= tool.quantity ? 'is-ready' : 'is-missing'}">${craftingIconMarkup(tool.icon,tool.label,true)} ${escapeHtml(tool.label)} × ${tool.quantity} (${tool.available} available)</span>`).join('')}</div>` : '';
-    const startReady = !!recipe && recipe.qualified && !jobRunning && !jobComplete && recipe.inputs.every(input => (craftingInputSelections[input.index] || []).reduce((sum,row)=>sum+Number(row.quantity||0),0) === Number(input.quantity)) && recipe.required_tools.every(tool => tool.available >= tool.quantity) && !craftingBusy;
+    if (jobRunning) { const duration = Math.max(1, Number(craftingJob.duration_seconds) || 1); const elapsed = Math.min(duration, Math.max(0, Math.floor(Date.now() / 1000 - Number(craftingJob.started_at_epoch || 0)))); progress = Math.max(0, Math.min(100, elapsed / duration * 100)); remainingSeconds = Math.max(0, duration - elapsed); }
+    const timeLabel = seconds => { const s = Math.max(0, Math.floor(seconds)); const d = Math.floor(s / 86400); const h = Math.floor((s % 86400) / 3600); const m = Math.floor((s % 3600) / 60); const sec = s % 60; return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m ${sec}s`; };
+const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warning">Requires ${recipe.missing_skills.map(row => `${escapeHtml(row.label)}${row.disabled ? ' (disabled)' : ` Lv ${row.minimum_level} (current ${row.current_level})`}`).join(', ')}.</p>` : '';
+    const toolNote = recipe?.required_tools?.length ? `<div class="world-crafting-tools"><strong>Required tools</strong>${recipe.required_tools.map(tool => `<span class="${tool.available >= tool.quantity ? 'is-ready' : 'is-missing'}">${craftingIconMarkup(tool.icon, tool.label, true)} ${escapeHtml(tool.label)} × ${tool.quantity} (${tool.available} available)</span>`).join('')}</div>` : '';
+    const startReady = !!recipe && recipe.qualified && !jobRunning && !jobComplete && recipe.inputs.every(input => (craftingInputSelections[input.index] || []).reduce((sum, row) => sum + Number(row.quantity || 0), 0) === Number(input.quantity)) && recipe.required_tools.every(tool => tool.available >= tool.quantity) && !craftingBusy;
     let outputMarkup = `<div class="world-crafting-output-shadow">${outputGhost}</div><p class="world-crafting-muted">Expected output</p>`;
-    if (jobRunning) outputMarkup = `<div class="world-crafting-output-shadow">${(craftingJob.outputs||[]).map(output=>`<div class="world-crafting-output-line">${craftingIconMarkup(itemCatalogCache?.[output.item_id]?.icon,output.label,true)}<span>${escapeHtml(output.label)} × ${output.quantity}</span></div>`).join('')}</div><p class="world-crafting-muted">Output will be available when crafting completes.</p>`;
-    if (jobComplete) outputMarkup = `<div class="world-crafting-output-ready" data-crafting-output-item draggable="true">${(craftingJob.outputs||[]).map(output=>`<div class="world-crafting-output-line">${craftingIconMarkup(itemCatalogCache?.[output.item_id]?.icon,output.label)}<strong>${escapeHtml(output.label)} × ${output.quantity}</strong></div>`).join('')}<small>Drag to Inventory or right-click for options</small></div><button type="button" class="world-crafting-collect" data-crafting-collect>Move to Inventory</button>`;
-    entry.content.innerHTML = `${activeCraftingToolId ? `<p class="world-crafting-description">Active tool: ${escapeHtml(itemCatalogCache?.[activeCraftingToolId]?.label || activeCraftingToolId)} · matching recipes prioritized when available.</p>` : ''}<div class="world-crafting-toolbar"><label>Recipe<select data-crafting-recipe-select ${jobRunning||jobComplete?'disabled':''}><option value="">Select a recipe</option>${selectedOptions}</select></label><label class="world-crafting-all-skills"><input type="checkbox" data-crafting-show-all ${craftingShowAllSkills?'checked':''}> Show All Skills</label></div>${recipe?.description ? `<p class="world-crafting-description">${escapeHtml(recipe.description)}</p>` : ''}${skillNote}<div class="world-crafting-flow"><section class="world-crafting-inputs"><h3>Required Inputs</h3>${inputsMarkup}${toolNote}</section><section class="world-crafting-action"><div class="world-crafting-flow-caption">INPUTS</div><div class="world-crafting-action-ring" style="--craft-progress:${progress}%"><button type="button" class="world-crafting-start" data-crafting-start ${startReady?'':'disabled'}>${jobRunning ? `<strong>${Math.round(progress)}%</strong><small>${timeLabel(remainingSeconds)} left</small>` : jobComplete ? '<strong>Complete</strong><small>Collect output</small>' : '<strong>Craft Item</strong><small>Begin crafting</small>'}</button></div><div class="world-crafting-time">${jobRunning ? `Elapsed ${timeLabel(craftingJob.elapsed_seconds ?? 0)} · Remaining ${timeLabel(remainingSeconds)}` : recipe ? `Crafting time · ${timeLabel(recipe.duration_seconds)}` : 'Select a recipe'}</div><div class="world-crafting-flow-caption">OUTPUT</div></section><section class="world-crafting-output"><h3>Output</h3>${outputMarkup}</section></div>${craftingStatusMessage ? `<p class="world-crafting-status" role="status">${escapeHtml(craftingStatusMessage)}</p>` : ''}${jobRunning ? `<p class="world-crafting-muted">${escapeHtml(craftingJob.recipe_label || 'Crafting')} is in progress. You can close this window; the job continues.</p>` : ''}`;
+    if (jobRunning) outputMarkup = `<div class="world-crafting-output-shadow">${(craftingJob.outputs || []).map(output => `<div class="world-crafting-output-line">${craftingIconMarkup(itemCatalogCache?.[output.item_id]?.icon, output.label, true)}<span>${escapeHtml(output.label)} × ${output.quantity}</span></div>`).join('')}</div><p class="world-crafting-muted">Output will be available when crafting completes.</p>`;
+    if (jobComplete) outputMarkup = `<div class="world-crafting-output-ready" data-crafting-output-item draggable="true">${(craftingJob.outputs || []).map(output => `<div class="world-crafting-output-line">${craftingIconMarkup(itemCatalogCache?.[output.item_id]?.icon, output.label)}<strong>${escapeHtml(output.label)} × ${output.quantity}</strong></div>`).join('')}<small>Drag to Inventory or right-click for options</small></div><button type="button" class="world-crafting-collect" data-crafting-collect>Move to Inventory</button>`;
+    entry.content.innerHTML = `${activeCraftingToolId ? `<p class="world-crafting-description">Active tool: ${escapeHtml(itemCatalogCache?.[activeCraftingToolId]?.label || activeCraftingToolId)} · matching recipes prioritized when available.</p>` : ''}<div class="world-crafting-toolbar"><label>Recipe<select data-crafting-recipe-select ${jobRunning || jobComplete ? 'disabled' : ''}><option value="">Select a recipe</option>${selectedOptions}</select></label><label class="world-crafting-all-skills"><input type="checkbox" data-crafting-show-all ${craftingShowAllSkills ? 'checked' : ''}> Show All Skills</label></div>${recipe?.description ? `<p class="world-crafting-description">${escapeHtml(recipe.description)}</p>` : ''}${skillNote}<div class="world-crafting-flow"><section class="world-crafting-inputs"><h3>Required Inputs</h3>${inputsMarkup}${toolNote}</section><section class="world-crafting-action"><div class="world-crafting-flow-caption">INPUTS</div><div class="world-crafting-action-ring" style="--craft-progress:${progress}%"><button type="button" class="world-crafting-start" data-crafting-start ${startReady ? '' : 'disabled'}>${jobRunning ? `<strong>${Math.round(progress)}%</strong><small>${timeLabel(remainingSeconds)} left</small>` : jobComplete ? '<strong>Complete</strong><small>Collect output</small>' : '<strong>Craft Item</strong><small>Begin crafting</small>'}</button></div><div class="world-crafting-time">${jobRunning ? `Elapsed ${timeLabel(craftingJob.elapsed_seconds ?? 0)} · Remaining ${timeLabel(remainingSeconds)}` : recipe ? `Crafting time · ${timeLabel(recipe.duration_seconds)}` : 'Select a recipe'}</div><div class="world-crafting-flow-caption">OUTPUT</div></section><section class="world-crafting-output"><h3>Output</h3>${outputMarkup}</section></div>${craftingStatusMessage ? `<p class="world-crafting-status" role="status">${escapeHtml(craftingStatusMessage)}</p>` : ''}${jobRunning ? `<p class="world-crafting-muted">${escapeHtml(craftingJob.recipe_label || 'Crafting')} is in progress. You can close this window; the job continues.</p>` : ''}`;
     const startButton = entry.content.querySelector('[data-crafting-start]');
     if (jobRunning) startButton?.setAttribute('aria-label', `Crafting in progress, ${Math.round(progress)} percent complete`);
   }
@@ -2089,7 +2041,7 @@
     try {
       const data = await playerApiPost('character-crafting-start.php', { universe_id: boot.universeId, character_id: boot.character.id, recipe_id: recipe.id, inputs, expected_revision: currentCharacterRevision });
       acceptCharacterMutation(data); craftingJob = data.job || null; craftingInputSelections = {}; craftingStatusMessage = craftingJob?.status === 'completed' ? 'Crafting completed. Collect your output.' : 'Crafting started. Ingredients have been committed.';
-      const stacks = inventoryStacksFromCharacter(); inventoryStacksCache = new Map(stacks.map(item=>[item.id,item]));
+      const stacks = inventoryStacksFromCharacter(); inventoryStacksCache = new Map(stacks.map(item => [item.id, item]));
       renderCraftingWindow(); startCraftingPolling();
       if (gameplayWindows.inventory?.content && !gameplayWindows.inventory.panel.classList.contains('hidden')) renderInventory(stacks, gameplayWindows.inventory.content);
     } catch (error) { craftingStatusMessage = error.message; renderCraftingWindow(); }
@@ -2114,32 +2066,38 @@
     try {
       const data = await playerApiPost('character-crafting-collect.php', { universe_id: boot.universeId, character_id: boot.character.id, job_id: craftingJob.id, expected_revision: currentCharacterRevision });
       acceptCharacterMutation(data); craftingJob = null; craftingStatusMessage = 'Crafted item moved to inventory.';
-      const stacks = inventoryStacksFromCharacter(); inventoryStacksCache = new Map(stacks.map(item=>[item.id,item]));
+      const stacks = inventoryStacksFromCharacter(); inventoryStacksCache = new Map(stacks.map(item => [item.id, item]));
       if (gameplayWindows.inventory?.content) renderInventory(stacks, gameplayWindows.inventory.content);
       renderCraftingWindow();
     } catch (error) { craftingStatusMessage = error.message; renderCraftingWindow(); }
     finally { craftingBusy = false; }
   }
 
-  function terrainClass(terrain) {
-    const value = String(terrain || '').toLowerCase();
-    return ['water', 'plains', 'hills', 'mountains'].includes(value) ? value : 'plains';
-  }
   function buildWorldMap() {
     const environment = window.CORE_PLANETARY_ENVIRONMENT;
     if (!mapCanvas || !environment?.geography) return;
-    const cells = [];
-    const columns = 144, rows = 72, cellWidth = 720 / columns, cellHeight = 360 / rows;
+    const columns = 720, rows = 360;
+    const raster = document.createElement('canvas');
+    raster.width = columns;
+    raster.height = rows;
+    const context = raster.getContext('2d', { alpha: false });
+    if (!context) return;
+    const image = context.createImageData(columns, rows);
     for (let row = 0; row < rows; row++) {
       const latitude = 90 - ((row + .5) / rows) * 180;
       for (let column = 0; column < columns; column++) {
         const longitude = -180 + ((column + .5) / columns) * 360;
         const surface = environment.sampleAtCoordinates(latitude, longitude);
-        const color = surface.color.map(channel => Math.round(channel * 255)).join(',');
-        cells.push(`<rect x="${(column * cellWidth).toFixed(2)}" y="${(row * cellHeight).toFixed(2)}" width="${(cellWidth + .1).toFixed(2)}" height="${(cellHeight + .1).toFixed(2)}" fill="rgb(${color})"><title>${latitude.toFixed(1)}°, ${longitude.toFixed(1)}° · ${escapeHtml(surface.terrain)}</title></rect>`);
+        const offset = (row * columns + column) * 4;
+        image.data[offset] = Math.round(surface.color[0] * 255);
+        image.data[offset + 1] = Math.round(surface.color[1] * 255);
+        image.data[offset + 2] = Math.round(surface.color[2] * 255);
+        image.data[offset + 3] = 255;
       }
     }
-    mapCanvas.innerHTML = `<svg class="planetary-map-svg" viewBox="0 0 720 360" role="img" aria-label="Global planetary map">${cells.join('')}<circle id="worldMapPlayerMarker" class="map-player-marker" cx="360" cy="180" r="5"><title>Character location</title></circle></svg>`;
+    context.putImageData(image, 0, 0);
+    const texture = raster.toDataURL('image/png');
+    mapCanvas.innerHTML = `<svg class="planetary-map-svg" viewBox="0 0 720 360" role="img" aria-label="Global planetary map, sampled at half-degree intervals"><image href="${texture}" x="0" y="0" width="720" height="360" preserveAspectRatio="none"/><circle id="worldMapPlayerMarker" class="map-player-marker" cx="360" cy="180" r="5"><title>Character location</title></circle></svg>`;
     mapSvg = mapCanvas.querySelector('svg');
     mapPlayerMarker = mapCanvas.querySelector('#worldMapPlayerMarker');
     updateWorldMapMarker();
@@ -2147,7 +2105,6 @@
   function updateWorldMapMarker() {
     if (!mapPlayerMarker || !playerRoot) return;
     const coordinates = window.CORE_PLANETARY_ENVIRONMENT.getCoordinates(groundPosition);
-    // Equirectangular global projection: 0° latitude / 0° longitude is exactly the map center.
     const x = 360 + (coordinates.longitude * 2);
     const y = 180 - (coordinates.latitude * 2);
     mapPlayerMarker.setAttribute('cx', String(x));
@@ -2214,9 +2171,6 @@
     return group;
   }
 
-  // Keep AnimationGroup playback on Babylon's established start/stop path.
-  // Per-group blending caused imported GLB clips to lose reliable playback;
-  // jump physics and clip sequencing remain independent of this presentation.
   function setAnimation(group) {
     if (actionAnimationBusy || !group || activeAnimation === group) return;
     if (activeAnimation) activeAnimation.stop();
@@ -2255,6 +2209,8 @@
     return true;
   }
 
+  function restoreGroundedIdle() { if (jumpAnimationPhase === 'grounded') setAnimation(idleAnimation); }
+
   function beginJumpAnimation() {
     jumpAnimationPhase = 'takeoff';
     playJumpClip(jumpStartAnimation, () => {
@@ -2280,8 +2236,6 @@
     else material.diffuseColor = BABYLON.Color3.FromHexString(characterAppearance.tint);
     material.specularColor = new BABYLON.Color3(.18, .2, .22);
     material.specularPower = 24;
-    // A restrained emissive component keeps the character readable in shadow
-    // without replacing the planet's day/night lighting model.
     material.emissiveColor = material.diffuseColor.scale(.18);
     material.ambientColor = new BABYLON.Color3(.24, .27, .31);
     return material;
@@ -2289,16 +2243,14 @@
 
   function createFallbackCharacter(material) {
     const root = new BABYLON.TransformNode('test-player-root', scene);
-    const body = BABYLON.MeshBuilder.CreateCapsule('test-player-body', { height: 1.45, radius: .3, tessellation: 12 }, scene);
-    body.position.y = .9;
+    const body = BABYLON.MeshBuilder.CreateCapsule('test-player-body', { height: 0.00145, radius: 0.0003, tessellation: 12 }, scene);
+    body.position.y = .0009;
     body.material = material;
     body.parent = root;
-    const head = BABYLON.MeshBuilder.CreateSphere('test-player-head', { diameter: .42, segments: 16 }, scene);
-    head.position.y = 1.82;
+    const head = BABYLON.MeshBuilder.CreateSphere('test-player-head', { diameter: 0.00042, segments: 16 }, scene);
+    head.position.y = 0.00182;
     head.material = material;
     head.parent = root;
-    // A newly spawned local avatar must be renderable before any developer
-    // flight toggle is used. Keep the root and its render meshes explicitly on.
     root.setEnabled(true);
     [body, head].forEach(mesh => {
       mesh.setEnabled(true);
@@ -2316,18 +2268,10 @@
     if (!importedRoots.length) throw new Error('The humanoid model did not contain a usable root node.');
 
     playerRoot = new BABYLON.TransformNode('test-player-root', scene);
-    // Keep the movement root exactly on the sampled terrain point. The visual
-    // model gets its own local-space transform so its feet can be placed at
-    // local Y=0 and remain grounded after the root is rotated onto a sphere.
     playerVisualRoot = new BABYLON.TransformNode('test-player-visual-root', scene);
     playerVisualRoot.parent = playerRoot;
     importedRoots.forEach(node => { node.parent = playerVisualRoot; });
     const material = makeCharacterMaterial();
-    // GLB nodes can retain disabled/hidden state from their imported scene.
-    // The avatar root starts enabled, but that alone does not clear a child
-    // mesh's own disabled or invisible flag. Normalize the imported hierarchy
-    // here so the avatar is visible on the first world frame, independently
-    // of F6 (which should only control developer flight mode).
     playerRoot.setEnabled(true);
     playerVisualRoot.setEnabled(true);
     importedNodes.forEach(node => node.setEnabled?.(true));
@@ -2340,13 +2284,12 @@
         mesh.setEnabled(true);
         mesh.isVisible = true;
         mesh.visibility = 1;
+        mesh.alwaysSelectAsActiveMesh = true;
+        mesh.layerMask = 0x0FFFFFFF;
         mesh.material = material;
         mesh.isPickable = false;
       }
     });
-    // Imported GLB roots are not guaranteed to expose a usable aggregate
-    // hierarchy bound (for example, a transform-only or partially loaded node).
-    // Normalize only when both the transform and finite bounds are available.
     if (!playerRoot.position) playerRoot.position = BABYLON.Vector3.Zero();
     if (!playerVisualRoot.position) playerVisualRoot.position = BABYLON.Vector3.Zero();
     if (!playerVisualRoot.scaling) playerVisualRoot.scaling = BABYLON.Vector3.One();
@@ -2357,13 +2300,12 @@
       && [bounds.min.x, bounds.min.y, bounds.min.z, bounds.max.x, bounds.max.y, bounds.max.z].every(Number.isFinite);
     if (validBounds) {
       const height = Math.max(.001, bounds.max.y - bounds.min.y);
-      const scale = 1.8 / height;
+      // CORE world positions are kilometres; character assets are metre-scale.
+      const scale = 0.0018 / height;
       playerVisualRoot.scaling = playerVisualRoot.scaling.multiplyByFloats(scale, scale, scale);
       playerVisualRoot.computeWorldMatrix(true);
       bounds = playerVisualRoot.getHierarchyBoundingVectors(true);
       if (bounds?.min && bounds?.max) {
-        // Apply the feet/centering correction in the model's local up frame.
-        // A world-Y offset is incorrect on a spherical world except at the poles.
         playerVisualRoot.position.y -= Number.isFinite(bounds.min.y) ? bounds.min.y : 0;
         playerVisualRoot.position.x -= Number.isFinite(bounds.min.x + bounds.max.x)
           ? (bounds.min.x + bounds.max.x) / 2 : 0;
@@ -2376,8 +2318,6 @@
     playerRoot.computeWorldMatrix(true);
     playerVisualRoot.computeWorldMatrix(true);
 
-    // Preserve every imported clip by its exact GLB name. Do not use broad
-    // /walk/i matching: it selected Crouch_Walk before the intended Walk clip.
     const animationGroups = result.animationGroups || [];
     const byName = new Map(animationGroups.map(group => [String(group.name || '').toLowerCase(), group]));
     const findClip = (...names) => {
@@ -2393,14 +2333,10 @@
     jumpStartAnimation = findClip('Jump_Start');
     jumpAirAnimation = findClip('Jump_air', 'Jump_2');
     jumpLandAnimation = findClip('Jump_Land');
-    // Prefer a dedicated looping swim clip when the imported GLB provides one.
-    // Match names conservatively so unrelated clips (e.g. 'Swimwear') are ignored.
     swimmingAnimation = findClip('Swim_Fwd', 'Swim_Forward', 'Swim_Loop', 'Swim', 'Swimming')
       || animationGroups.find(group => /^(swim|swimming)(_|forward|fwd|loop|$)/i.test(String(group.name || '').trim()))
       || null;
     swimmingIdleAnimation = findClip('Swim_Idle', 'Swimming_Idle', 'Treading_Water') || swimmingAnimation;
-    // Current extraction is hand sampling/panning, not pickaxe mining. Prefer
-    // gathering and object-interaction clips until a dedicated panning action is authored.
     surveyActionAnimation = findClip('Interact', 'Idle_Listening');
     miningActionAnimation = findClip('PickUp_Table', 'Interact');
     const headBoneNames = ['head', 'mixamorig:head', 'mixamorighead'];
@@ -2410,8 +2346,6 @@
       || null;
     if (!swimmingAnimation) console.warn('CORE humanoid GLB has no recognizable swimming animation; underwater movement will retain the current locomotion clip.');
 
-    // Expose the complete imported animation library for future gameplay systems
-    // and diagnostics, while retaining the exact clip names and group references.
     window.CORE_ANIMATION_CATALOG = animationGroups.map(group => ({
       name: group.name,
       from: group.from,
@@ -2421,300 +2355,176 @@
     window.CORE_PLAY_ANIMATION = (name, loop = false) => {
       const group = byName.get(String(name || '').toLowerCase());
       if (!group) return false;
-      setAnimation(group);
-      if (!loop) group.onAnimationGroupEndObservable.addOnce(() => {
-        setAnimation(idleAnimation || createProceduralIdleAnimation(result.skeletons || []));
-      });
+      if (activeAnimation && activeAnimation !== group) activeAnimation.stop();
+      activeAnimation = group;
+      group.start(loop, 1, group.from, group.to, false);
       return true;
     };
 
-    result.animationGroups.forEach(group => group.stop());
-    if (!walkingAnimation) console.warn('CORE humanoid GLB does not contain the required exact Walk animation.');
-    if (!idleAnimation) idleAnimation = createProceduralIdleAnimation(result.skeletons || []);
-    if (!jumpStartAnimation || !jumpAirAnimation || !jumpLandAnimation) {
-      console.warn('CORE humanoid GLB is missing one or more jump animation clips.', {
-        start: !!jumpStartAnimation, air: !!jumpAirAnimation, land: !!jumpLandAnimation
-      });
+    const hasStandingIdle = !!idleAnimation && !/walk|run|jog|sprint|jump|swim/i.test(idleAnimation.name);
+    if (!hasStandingIdle) idleAnimation = createProceduralIdleAnimation(result.skeletons || []);
+    if (!idleAnimation && animationGroups.length) idleAnimation = animationGroups[0];
+    setAnimation(idleAnimation);
+    if (motionNode) motionNode.textContent = 'Standing by · server controlled';
+    if (window.CORE_PLAY_ANIMATION) {
+      window.addEventListener('keydown', event => {
+        if (!event.altKey || !event.ctrlKey) return;
+        const map = { digit1: 'Idle_A', digit2: 'Walk', digit3: 'Run_Anime', digit4: 'Jump_Start', digit5: 'Jump_air', digit6: 'Jump_Land', digit7: 'Swim_Fwd', digit8: 'Interact', digit9: 'PickUp_Table' };
+        const clip = map[event.code.toLowerCase()];
+        if (clip && window.CORE_PLAY_ANIMATION(clip, false)) { event.preventDefault(); event.stopPropagation(); }
+      }, true);
     }
   }
 
-  function updateUnderwaterAnimation(surfaceNormal, moving = false) {
-    if (!playerRoot || !window.CORE_PLANETARY_ENVIRONMENT?.getWaterSurfaceRadius) return;
-    let headPosition = null;
-    if (avatarHeadBone && playerVisualRoot) {
-      try {
-        playerRoot.computeWorldMatrix(true);
-        playerVisualRoot.computeWorldMatrix(true);
-        headPosition = avatarHeadBone.getAbsolutePosition(playerVisualRoot);
-      } catch (error) {
-        headPosition = null;
+  function updateUnderwaterAnimation(moving = false) {
+    const environment = window.CORE_PLANETARY_ENVIRONMENT;
+    const headPosition = avatarHeadBone?.getAbsolutePosition?.()
+      || (playerRoot ? playerRoot.position.add(environment.getSurfaceNormal(playerRoot.position).scale(1.65)) : null);
+    let nextUnderwater = isUnderwater;
+    if (headPosition && environment?.getWaterSurfaceRadius) {
+      const waterRadius = environment.getWaterSurfaceRadius(headPosition);
+      if (typeof waterRadius === 'number') {
+        const headRadius = BABYLON.Vector3.Distance(headPosition, BABYLON.Vector3.Zero());
+        if (isUnderwater && headRadius > waterRadius + 0.16) nextUnderwater = false;
+        else if (!isUnderwater && headRadius < waterRadius - 0.10) nextUnderwater = true;
+      } else {
+        nextUnderwater = false;
       }
+    } else {
+      nextUnderwater = false;
     }
-    // The fallback is only used by the primitive development avatar or GLBs
-    // without a usable head bone. Its normalized model height is 1.8 units.
-    if (!headPosition || !Number.isFinite(headPosition.x + headPosition.y + headPosition.z)) {
-      headPosition = playerRoot.position.add((surfaceNormal || BABYLON.Axis.Y).scale(1.62));
+    if (nextUnderwater !== isUnderwater) {
+      isUnderwater = nextUnderwater;
+      if (isUnderwater) {
+        jumpHeight = 0;
+        jumpVelocity = 0;
+        jumpAnimationPhase = 'grounded';
+      }
+      if (!actionAnimationBusy) setAnimation(isUnderwater ? (moving ? (swimmingAnimation || swimmingIdleAnimation || idleAnimation) : (swimmingIdleAnimation || idleAnimation)) : idleAnimation);
+    } else if (isUnderwater && !actionAnimationBusy) {
+      if (isUnderwater) setAnimation(moving ? swimmingAnimation : swimmingIdleAnimation);
+      // Keep the imported swim clip latched until the head clears the waterline hysteresis band.
     }
-    const waterRadius = window.CORE_PLANETARY_ENVIRONMENT.getWaterSurfaceRadius(headPosition);
-    if (!Number.isFinite(waterRadius)) {
-      isUnderwater = false;
-      return;
-    }
-    const headRadius = headPosition.length();
-    // Hysteresis prevents small wave motion and floating-point noise from
-    // rapidly toggling the swim clip at the waterline.
-    if (isUnderwater) {
-      if (headRadius > waterRadius + 0.16) isUnderwater = false;
-    } else if (headRadius < waterRadius - 0.10) {
-      isUnderwater = true;
-    }
-    if (isUnderwater) setAnimation(moving ? swimmingAnimation : swimmingIdleAnimation);
   }
 
-  function setMultiplayerStatus(message) {
-    if (multiplayerStatus) multiplayerStatus.textContent = message;
+  function sendMultiplayerMove(moving) {
+    if (!multiplayerRoom || !groundPosition) return;
+    const now = performance.now();
+    if (now - lastInputSent < 50) return;
+    lastInputSent = now;
+    const heading = rotateVectorByQuaternion(BABYLON.Axis.Z, playerRoot.rotationQuaternion || BABYLON.Quaternion.Identity());
+    const moveDirection = heading.clone().scale(moveInputForNetwork());
+    const localMovement = window.CORE_PLANETARY_ENVIRONMENT.getLocalMovementComponents(groundPosition, moveDirection);
+    const inputStrafe = Math.max(-1, Math.min(1, Math.round(localMovement.east))); // server-authoritative bounded strafe input
+    const inputForward = Math.max(-1, Math.min(1, Math.round(localMovement.north))); // server-authoritative bounded forward input
+    multiplayerRoom.send('move', {
+      sequence: ++inputSequence,
+      forward: inputForward,
+      strafe: inputStrafe,
+      running: pressed.has('shift')
+    });
   }
 
-  function refreshMultiplayerStatus() {
-    const others = remotePlayers.size;
-    setMultiplayerStatus(`Shared world connected · ${others} other player${others === 1 ? '' : 's'} present · server-authoritative movement`);
+  function moveInputForNetwork() {
+    return (pressed.has('w') || pressed.has('arrowup') ? 1 : 0)
+      - (pressed.has('s') || pressed.has('arrowdown') ? 1 : 0);
   }
 
-  function normalizeTransform(value) {
-    if (!value || typeof value !== 'object') return null;
-    const number = (candidate, fallback = 0) => Number.isFinite(Number(candidate)) ? Number(candidate) : fallback;
-    return {
-      x: number(value.x), y: number(value.y), z: number(value.z),
-      rotationY: number(value.rotationY)
-    };
+  function createRemoteNameplate(sessionId, displayName) {
+    const plane = BABYLON.MeshBuilder.CreatePlane(`remote-name-${sessionId}`, { width: 0.0022, height: 0.00034 }, scene);
+    plane.billboardMode = BABYLON.Mesh.BILLBOARDMODE_ALL;
+    plane.position.y = 0.00205;
+    const texture = new BABYLON.DynamicTexture(`remote-name-texture-${sessionId}`, { width: 512, height: 80 }, scene, true);
+    texture.hasAlpha = true;
+    texture.drawText(String(displayName || 'Explorer').slice(0, 32), 12, 58, 'bold 42px Arial', '#ffffff', 'transparent', true);
+    const material = new BABYLON.StandardMaterial(`remote-name-material-${sessionId}`, scene);
+    material.diffuseTexture = texture;
+    material.emissiveColor = new BABYLON.Color3(1, 1, 1);
+    material.disableLighting = true;
+    material.backFaceCulling = false;
+    plane.material = material;
+    return plane;
+  }
+
+  function createRemoteAvatar(sessionId, snapshot) {
+    const root = new BABYLON.TransformNode(`remote-player-${sessionId}`, scene);
+    const body = BABYLON.MeshBuilder.CreateCapsule(`remote-body-${sessionId}`, { height: 0.00145, radius: 0.0003, tessellation: 10 }, scene);
+    body.position.y = .0009;
+    const material = new BABYLON.StandardMaterial(`remote-mat-${sessionId}`, scene);
+    const tint = /^#[0-9a-f]{6}$/i.test(String(snapshot.appearanceTint || '')) ? String(snapshot.appearanceTint) : '#e29d52';
+    material.diffuseColor = BABYLON.Color3.FromHexString(tint);
+    material.emissiveColor = material.diffuseColor.scale(.14);
+    const saturation = Math.max(0, Math.min(200, Number(snapshot.appearanceSaturation) || 100)) / 100;
+    material.diffuseColor = BABYLON.Color3.Lerp(new BABYLON.Color3(.5, .5, .5), material.diffuseColor, saturation);
+    body.material = material;
+    body.parent = root;
+    const nameplate = createRemoteNameplate(sessionId, snapshot.displayName);
+    nameplate.parent = root;
+    return { root, body, nameplate, target: null, targetYaw: 0, running: false, appearanceSaturation: saturation };
+  }
+
+  function updateRemotePlayers(deltaSeconds = 0.05) {
+    remotePlayers.forEach(entry => {
+      if (!entry.target) return;
+      const blend = Math.min(1, Math.max(.05, deltaSeconds * 10));
+      entry.root.position = BABYLON.Vector3.Lerp(entry.root.position, entry.target, blend);
+      if (Number.isFinite(entry.targetYaw)) entry.root.rotation.y += shortestAngle(entry.root.rotation.y, entry.targetYaw) * blend;
+      const remote = entry;
+      if (remote.running) remote.body.scaling.y = 1.015; else remote.body.scaling.y = 1;
+    });
   }
 
   function shortestAngle(from, to) {
     return Math.atan2(Math.sin(to - from), Math.cos(to - from));
   }
 
-  function remoteTint(value) {
-    return /^#[0-9a-f]{6}$/i.test(String(value || '')) ? String(value).toLowerCase() : '#61d8e8';
+  function applyRemoteState(sessionId, snapshot) {
+    if (!snapshot || !scene) return;
+    let entry = remotePlayers.get(sessionId);
+    if (!entry) {
+      entry = createRemoteAvatar(sessionId, snapshot);
+      remotePlayers.set(sessionId, entry);
+    }
+    const transform = snapshot.transform || snapshot;
+    entry.target = window.CORE_PLANETARY_ENVIRONMENT.getRenderedSurfacePosition(
+      window.CORE_PLANETARY_ENVIRONMENT.fromLocalCoordinates(Number(transform.x) || 0, Number(transform.z) || 0)
+    );
+    entry.targetYaw = Number(transform.rotationY) || 0;
+    entry.running = snapshot.running === true;
+    const brightness = Math.max(50, Math.min(150, Number(snapshot.appearanceBrightness) || 100)) / 100;
+    if (entry.body?.material) entry.body.material.emissiveColor = entry.body.material.diffuseColor.scale(.14 * brightness);
+    if (entry.running) entry.body.scaling.y = 1.015; else entry.body.scaling.y = 1;
   }
 
-  function disposeRemotePlayer(remote) {
-    if (!remote) return;
-    (remote.animations || []).forEach(group => group.dispose());
-    if (remote.labelMaterial) remote.labelMaterial.dispose();
-    if (remote.labelTexture) remote.labelTexture.dispose();
-    if (remote.root) remote.root.dispose(false, true);
+  function removeRemotePlayer(sessionId) {
+    const entry = remotePlayers.get(sessionId);
+    if (!entry) return;
+    entry.root.dispose();
+    remotePlayers.delete(sessionId);
   }
 
-  function createRemoteNameplate(root, displayName, remote) {
-    const texture = new BABYLON.DynamicTexture(`remote-name-${remote.sessionId}`, { width: 512, height: 128 }, scene, true);
-    texture.hasAlpha = true;
-    const context = texture.getContext();
-    context.clearRect(0, 0, 512, 128);
-    context.font = 'bold 46px Arial';
-    context.textAlign = 'center';
-    context.textBaseline = 'middle';
-    context.fillStyle = '#f4f8fc';
-    context.shadowColor = '#07111d';
-    context.shadowBlur = 12;
-    context.fillText(String(displayName || 'Explorer').slice(0, 32), 256, 64, 480);
-    texture.update();
-
-    const plane = BABYLON.MeshBuilder.CreatePlane(`remote-nameplate-${remote.sessionId}`, { width: 2.2, height: .55 }, scene);
-    plane.parent = root;
-    plane.position.y = 2.25;
-    plane.billboardMode = BABYLON.Mesh.BILLBOARDMODE_Y;
-    plane.isPickable = false;
-    const material = new BABYLON.StandardMaterial(`remote-nameplate-material-${remote.sessionId}`, scene);
-    material.diffuseTexture = texture;
-    material.opacityTexture = texture;
-    material.useAlphaFromDiffuseTexture = true;
-    material.disableLighting = true;
-    material.emissiveColor = new BABYLON.Color3(1, 1, 1);
-    material.backFaceCulling = false;
-    plane.material = material;
-    remote.labelTexture = texture;
-    remote.labelMaterial = material;
+  function setMultiplayerStatus(text) {
+    if (multiplayerStatus) multiplayerStatus.textContent = text;
   }
 
-  async function createRemoteAvatar(remote, snapshot) {
-    if (remote.loading || remote.root) return;
-    remote.loading = true;
-    let root = null;
+  async function connectMultiplayer() {
+    if (!multiplayerUrl || !window.Colyseus?.Client) return;
+    setMultiplayerStatus('Multiplayer: connecting…');
     try {
-      const modelDirectory = new URL('../assets/models/characters/', window.location.href).href;
-      const result = await BABYLON.SceneLoader.ImportMeshAsync(null, modelDirectory, 'core-humanoid.glb', scene);
-      const importedNodes = [...(result.transformNodes || []), ...(result.meshes || [])];
-      const importedRoots = [...new Set(importedNodes)].filter(node => !node.parent);
-      if (!importedRoots.length) throw new Error('Remote humanoid model has no root node.');
-
-      root = new BABYLON.TransformNode(`remote-player-${remote.sessionId}`, scene);
-      importedRoots.forEach(node => { node.parent = root; });
-      const material = new BABYLON.StandardMaterial(`remote-player-material-${remote.sessionId}`, scene);
-      const remoteAppearance = window.CORE_APPEARANCE ? window.CORE_APPEARANCE.normalize({ tint: snapshot.appearanceTint, saturation: snapshot.appearanceSaturation, brightness: snapshot.appearanceBrightness }) : { tint: remoteTint(snapshot.appearanceTint) };
-      if (window.CORE_APPEARANCE) window.CORE_APPEARANCE.applyToMaterial(material, remoteAppearance);
-      else material.diffuseColor = BABYLON.Color3.FromHexString(remoteAppearance.tint);
-      material.specularColor = new BABYLON.Color3(.18, .2, .22);
-      material.specularPower = 24;
-      result.meshes.forEach(mesh => {
-        if (mesh.geometry && mesh.getTotalVertices() > 0) {
-          mesh.material = material;
-          mesh.isPickable = false;
-        }
-      });
-      root.computeWorldMatrix(true);
-      let bounds = root.getHierarchyBoundingVectors(true);
-      const height = Math.max(.001, bounds.max.y - bounds.min.y);
-      const scale = 1.8 / height;
-      root.scaling = root.scaling.multiplyByFloats(scale, scale, scale);
-      root.computeWorldMatrix(true);
-      bounds = root.getHierarchyBoundingVectors(true);
-      root.position.y -= bounds.min.y;
-      root.position.x -= (bounds.min.x + bounds.max.x) / 2;
-      root.position.z -= (bounds.min.z + bounds.max.z) / 2;
-
-      const byName = new Map((result.animationGroups || []).map(group => [String(group.name || '').toLowerCase(), group]));
-      remote.animations = result.animationGroups || [];
-      remote.walkAnimation = byName.get('walk') || null;
-      remote.runAnimation = byName.get('run_anime') || byName.get('jog') || byName.get('sprint') || remote.walkAnimation;
-      remote.idleAnimation = byName.get('idle_a') || byName.get('idle_subtle') || byName.get('rest_pose') || byName.get('idle_listening') || null;
-      remote.animations.forEach(group => group.stop());
-    } catch (error) {
-      if (root) root.dispose(false, true);
-      root = new BABYLON.TransformNode(`remote-player-${remote.sessionId}`, scene);
-      const material = new BABYLON.StandardMaterial(`remote-player-material-${remote.sessionId}`, scene);
-      const remoteAppearance = window.CORE_APPEARANCE ? window.CORE_APPEARANCE.normalize({ tint: snapshot.appearanceTint, saturation: snapshot.appearanceSaturation, brightness: snapshot.appearanceBrightness }) : { tint: remoteTint(snapshot.appearanceTint) };
-      if (window.CORE_APPEARANCE) window.CORE_APPEARANCE.applyToMaterial(material, remoteAppearance);
-      else material.diffuseColor = BABYLON.Color3.FromHexString(remoteAppearance.tint);
-      material.specularColor = new BABYLON.Color3(.18, .2, .22);
-      const body = BABYLON.MeshBuilder.CreateCapsule(`remote-player-body-${remote.sessionId}`, { height: 1.45, radius: .3, tessellation: 12 }, scene);
-      body.position.y = .9;
-      body.material = material;
-      body.parent = root;
-      const head = BABYLON.MeshBuilder.CreateSphere(`remote-player-head-${remote.sessionId}`, { diameter: .42, segments: 16 }, scene);
-      head.position.y = 1.82;
-      head.material = material;
-      head.parent = root;
-      remote.animations = [];
-      console.warn('CORE remote humanoid failed to load; using a primitive avatar.', error);
-    }
-
-    if (!remotePlayers.has(remote.sessionId) || remotePlayers.get(remote.sessionId) !== remote || disposed) {
-      remote.animations?.forEach(group => group.dispose());
-      root.dispose(false, true);
-      remote.loading = false;
-      return;
-    }
-    remote.root = root;
-    root.position.copyFrom(window.CORE_PLANETARY_ENVIRONMENT.fromLocalCoordinates(remote.current.x, remote.current.z));
-    root.rotationQuaternion = alignUpToSurface(window.CORE_PLANETARY_ENVIRONMENT.getSurfaceNormal(root.position));
-    createRemoteNameplate(root, remote.displayName, remote);
-    setRemoteAnimation(remote, false);
-    remote.loading = false;
-  }
-
-  function setRemoteAnimation(remote, moving) {
-    if (!remote?.root) return;
-    const next = moving
-      ? (remote.running ? (remote.runAnimation || remote.walkAnimation) : (remote.walkAnimation || remote.runAnimation))
-      : remote.idleAnimation;
-    if (remote.activeAnimation === next) return;
-    if (remote.activeAnimation) remote.activeAnimation.stop();
-    remote.activeAnimation = next || null;
-    if (next) next.start(true, 1, next.from, next.to, false);
-  }
-
-  function applyPlayerSnapshot(player) {
-    if (!player || typeof player !== 'object') return;
-    const transform = normalizeTransform(player.transform);
-    if (!transform) return;
-    if (player.sessionId === multiplayerRoom?.sessionId) {
-      authoritativeTransform = transform;
-      return;
-    }
-    if (typeof player.sessionId !== 'string' || !player.sessionId) return;
-    let remote = remotePlayers.get(player.sessionId);
-    if (!remote) {
-      remote = {
-        sessionId: player.sessionId,
-        displayName: String(player.displayName || 'Explorer').slice(0, 32),
-        current: { ...transform },
-        target: { ...transform },
-        lastUpdateAt: performance.now(),
-        running: player.running === true,
-        root: null,
-        loading: false,
-        animations: []
-      };
-      remotePlayers.set(player.sessionId, remote);
-      void createRemoteAvatar(remote, player);
-    } else {
-      remote.target = transform;
-      remote.lastUpdateAt = performance.now();
-      remote.running = player.running === true;
-      const nextName = String(player.displayName || remote.displayName).slice(0, 32);
-      if (nextName !== remote.displayName && remote.root) {
-        remote.displayName = nextName;
-        // Names are immutable for a connected character in this release.
-      }
-    }
-  }
-
-  function updateRemotePlayers(delta) {
-    const blend = 1 - Math.exp(-Math.max(0, delta) * 14);
-    const now = performance.now();
-    for (const remote of remotePlayers.values()) {
-      const dx = remote.target.x - remote.current.x;
-      const dy = remote.target.y - remote.current.y;
-      const dz = remote.target.z - remote.current.z;
-      const moving = Math.hypot(dx, dy, dz) > .025 && now - remote.lastUpdateAt < 350;
-      remote.current.x += dx * blend;
-      remote.current.y += dy * blend;
-      remote.current.z += dz * blend;
-      remote.current.rotationY += shortestAngle(remote.current.rotationY, remote.target.rotationY) * blend;
-      if (remote.root) {
-        remote.root.position.copyFrom(window.CORE_PLANETARY_ENVIRONMENT.fromLocalCoordinates(remote.current.x, remote.current.z));
-        remote.root.rotationQuaternion = alignUpToSurface(window.CORE_PLANETARY_ENVIRONMENT.getSurfaceNormal(remote.root.position));
-      }
-      if (remote.wasMoving !== moving || remote.wasRunning !== remote.running) {
-        remote.wasMoving = moving;
-        remote.wasRunning = remote.running;
-        setRemoteAnimation(remote, moving);
-      }
-    }
-  }
-
-  async function connectWorldMultiplayer() {
-    if (!multiplayerUrl) {
-      setMultiplayerStatus('Offline session · movement is local only. Configure CORE_MULTIPLAYER_PUBLIC_URL to join shared worlds.');
-      return;
-    }
-    if (!window.Colyseus?.Client) {
-      setMultiplayerStatus(window.CORE_COLYSEUS_SDK_ERROR
-        ? 'Shared world unavailable · Colyseus browser SDK could not load.'
-        : 'Shared world unavailable · waiting for Colyseus browser SDK.');
-      return;
-    }
-    try {
-      setMultiplayerStatus('Requesting secure shared-world authorization…');
-      const response = await fetch(`${String(boot.apiRoot || '').replace(/\/$/, '')}/api/multiplayer-token.php`, {
+      const apiRoot = String(boot.apiRoot || '').replace(/\/$/, '');
+      const grantResponse = await fetch(`${apiRoot}/api/multiplayer-token.php`, {
         method: 'POST',
         credentials: 'same-origin',
         headers: {
-          Accept: 'application/json',
           'Content-Type': 'application/json',
-          'X-CORE-CSRF': document.body.dataset.csrfToken || ''
+          Accept: 'application/json',
+          'X-CORE-CSRF': String(boot.csrfToken || document.body.dataset.csrfToken || '')
         },
-        body: JSON.stringify({ character_id: boot.character.id, world_id: boot.world.id }),
-        signal: AbortSignal.timeout(12000)
+        body: JSON.stringify({ character_id: boot.character.id, world_id: boot.world.id })
       });
-      const raw = await response.text();
-      let grant;
-      try { grant = JSON.parse(raw); } catch { throw new Error(`Authorization endpoint returned non-JSON data (HTTP ${response.status}).`); }
-      if (!response.ok || grant.ok === false || !grant.token) throw new Error(grant.error?.message || `Authorization failed (HTTP ${response.status}).`);
-      const identity = grant.identity || {};
-      if (identity.characterId !== boot.character.id || identity.universeId !== boot.universeId
-        || identity.systemId !== boot.system.id || identity.locationId !== boot.world.id) {
-        throw new Error('PHP returned authorization for a different character, system, or world.');
+      const grant = await grantResponse.json().catch(() => null);
+      if (!grantResponse.ok || !grant?.ok || !grant.token) {
+        throw new Error(grant?.error?.message || `Multiplayer authorization failed (${grantResponse.status}).`);
       }
       multiplayerClient = new window.Colyseus.Client(multiplayerUrl);
       multiplayerClient.auth.token = grant.token;
@@ -2722,528 +2532,645 @@
         universeId: boot.universeId,
         systemId: boot.system.id,
         locationId: boot.world.id,
+        world_id: boot.world.id,
         displayName: boot.character.name || 'Explorer'
       });
-      multiplayerRoom.onMessage('world-state', message => {
-        for (const remote of remotePlayers.values()) disposeRemotePlayer(remote);
-        remotePlayers.clear();
-        (Array.isArray(message?.players) ? message.players : []).forEach(applyPlayerSnapshot);
-        refreshMultiplayerStatus();
+      setMultiplayerStatus(`Multiplayer: connected (${multiplayerRoom.sessionId.slice(0, 6)})`);
+      const spawnLocal = window.CORE_PLANETARY_ENVIRONMENT.toLocalCoordinates(groundPosition);
+      multiplayerRoom.send('set-position', { x: spawnLocal.x, z: spawnLocal.z, reason: 'initial-spawn' });
+      multiplayerRoom.onMessage('player-transforms', payload => {
+        (payload?.players || []).forEach(playerState => {
+          if (playerState.sessionId === multiplayerRoom.sessionId) {
+            const transform = playerState.transform || {};
+            authoritativeTransform = { x: Number(transform.x) || 0, z: Number(transform.z) || 0, rotationY: Number(transform.rotationY) || 0 };
+          } else {
+            applyRemoteState(playerState.sessionId, playerState);
+          }
+        });
       });
-      multiplayerRoom.onMessage('player-joined', applyPlayerSnapshot);
-      multiplayerRoom.onMessage('player-left', message => {
-        if (message?.sessionId) {
-          const remote = remotePlayers.get(message.sessionId);
-          disposeRemotePlayer(remote);
-          remotePlayers.delete(message.sessionId);
-        }
-        refreshMultiplayerStatus();
+      multiplayerRoom.onMessage('world-state', payload => {
+        (payload?.players || []).forEach(playerState => {
+          if (playerState.sessionId !== multiplayerRoom.sessionId) applyRemoteState(playerState.sessionId, playerState);
+        });
       });
-      multiplayerRoom.onMessage('player-transforms', message => {
-        (Array.isArray(message?.players) ? message.players : []).forEach(applyPlayerSnapshot);
-        refreshMultiplayerStatus();
-      });
+      multiplayerRoom.onMessage('player-joined', playerState => applyRemoteState(playerState.sessionId, playerState));
+      multiplayerRoom.onMessage('player-left', payload => removeRemotePlayer(payload?.sessionId));
       multiplayerRoom.onLeave(() => {
         multiplayerRoom = null;
-        for (const remote of remotePlayers.values()) disposeRemotePlayer(remote);
-        remotePlayers.clear();
-        setMultiplayerStatus('Shared-world connection ended · movement is now local only.');
+        setMultiplayerStatus('Multiplayer: disconnected (local movement active)');
       });
-      multiplayerRoom.onError((code, message) => setMultiplayerStatus(`Shared-world server error ${code}: ${message || 'connection error'}`));
-      refreshMultiplayerStatus();
-    } catch (error) {
-      multiplayerRoom = null;
-      setMultiplayerStatus(`Shared world unavailable · ${error.message || error}`);
+      multiplayerRoom.onError(() => {
+        setMultiplayerStatus('Multiplayer: connection error (local movement active)');
+      });
+    } catch (_) {
+      setMultiplayerStatus('Multiplayer: server unavailable (local movement active)');
+    }
+  }
+
+  function setCameraMode(mode) {
+    const camera = scene?.activeCamera;
+    if (!camera || !playerRoot) return;
+    cameraMode = mode === 'firstPerson' ? 'firstPerson' : (mode === 'close' ? 'close' : 'thirdPerson');
+    camera._coreFirstPersonMode = mode === 'firstPerson';
+    if (cameraMode === 'firstPerson') {
+      camera.lowerRadiusLimit = 0.00025;
+      camera.upperRadiusLimit = 0.00025;
+      camera.wheelDeltaPercentage = 0;
+      camera.radius = 0.00025;
+      playerRoot.setEnabled(mode !== 'firstPerson');
+    } else {
+      camera.lowerRadiusLimit = cameraMode === 'close' ? 0.00028 : 0.0008;
+      camera.upperRadiusLimit = 0.024;
+      camera.radius = Math.max(camera.radius, camera.lowerRadiusLimit);
+      playerRoot.setEnabled(true);
+    }
+  }
+
+  function onCameraWheel(event) {
+    if (!scene?.activeCamera || !playerRoot) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    const camera = scene.activeCamera;
+    if (event.deltaY < 0) {
+      if (cameraMode === 'firstPerson') return;
+      if (camera.radius <= 0.000285) setCameraMode('firstPerson');
+      else {
+        camera.lowerRadiusLimit = 0.00028;
+        camera.radius = Math.max(0.00028, camera.radius * .82);
+      }
+    } else {
+      if (cameraMode === 'firstPerson') setCameraMode('close');
+      else camera.radius = Math.min(0.024, camera.radius * 1.22);
     }
   }
 
   function initializeScene() {
-    engine = new BABYLON.Engine(canvas, true, {
-      preserveDrawingBuffer: false,
-      stencil: true,
-      adaptToDeviceRatio: true
+    if (window.CORE_SCENE?.create) {
+      sceneLifecycle = window.CORE_SCENE.create(canvas, {
+        onContextLost: () => recordCoreRenderEvent('webgl-context-lost', 'WebGL context lost; browser restoration may be attempted.'),
+        onContextRestored: () => recordCoreRenderEvent('webgl-context-restored', 'WebGL context restored.')
+      });
+      engine = sceneLifecycle.engine;
+      scene = sceneLifecycle.scene;
+    } else {
+      // Compatibility fallback for cached pages where the new lifecycle module is unavailable.
+      engine = new BABYLON.Engine(canvas, true, { preserveDrawingBuffer: true, stencil: true, antialias: true, useReverseDepthBuffer: true });
+      scene = new BABYLON.Scene(engine);
+    }
+    coreRenderedFrameCount = 0;
+    coreRenderFailureCount = 0;
+    coreLastRenderAt = null;
+    scene.onAfterRenderObservable.add(() => {
+      coreRenderedFrameCount++;
+      coreLastRenderAt = performance.now();
     });
-    scene = new BABYLON.Scene(engine);
+    const coreRenderDiagnosticEvents = [];
+    const recordCoreRenderEvent = (type, detail = {}) => {
+      const entry = { type, at: new Date().toISOString(), detail: String(detail?.message || detail?.reason || detail || '').slice(0, 1200) };
+      coreRenderDiagnosticEvents.push(entry);
+      if (coreRenderDiagnosticEvents.length > 80) coreRenderDiagnosticEvents.shift();
+      console.error('CORE render diagnostic event.', entry);
+    };
+    const coreErrorListener = event => recordCoreRenderEvent('window-error', {
+      message: event?.message || 'Unknown window error',
+      filename: event?.filename || '', line: event?.lineno || 0, column: event?.colno || 0
+    });
+    const coreRejectionListener = event => recordCoreRenderEvent('unhandled-rejection', event?.reason || 'Unknown rejection');
+    const coreContextLostListener = event => {
+      event?.preventDefault?.();
+      recordCoreRenderEvent('webgl-context-lost', 'WebGL context lost; browser restoration may be attempted.');
+    };
+    const coreContextRestoredListener = () => recordCoreRenderEvent('webgl-context-restored', 'WebGL context restored.');
+    window.addEventListener('error', coreErrorListener);
+    window.addEventListener('unhandledrejection', coreRejectionListener);
+    if (!sceneLifecycle) {
+      canvas.addEventListener('webglcontextlost', coreContextLostListener, false);
+      canvas.addEventListener('webglcontextrestored', coreContextRestoredListener, false);
+    }
+    window.CORE_RENDER_DIAGNOSTICS = () => {
+      const activeCamera = scene?.activeCamera || null;
+      const rect = canvas?.getBoundingClientRect?.();
+      const gl = engine?._gl || null;
+      const localTerrain = scene?.getMeshByName('core-local-terrain-relief') || null;
+      const planetTerrain = scene?.getMeshByName('core-planetary-terrain') || null;
+      const meshState = mesh => {
+        if (!mesh) return null;
+        mesh.computeWorldMatrix(true);
+        const bounds = mesh.getBoundingInfo?.()?.boundingBox;
+        return {
+          enabled: mesh.isEnabled(), visible: mesh.isVisible, visibility: mesh.visibility,
+          vertices: mesh.getTotalVertices(), indices: mesh.getIndices()?.length || 0,
+          buffers: {
+            positions: mesh.getVerticesData?.(BABYLON.VertexBuffer.PositionKind)?.length || 0,
+            normals: mesh.getVerticesData?.(BABYLON.VertexBuffer.NormalKind)?.length || 0,
+            colors: mesh.getVerticesData?.(BABYLON.VertexBuffer.ColorKind)?.length || 0,
+            positionsFinite: (() => { const values = mesh.getVerticesData?.(BABYLON.VertexBuffer.PositionKind); return values ? Array.from(values).every(Number.isFinite) : false; })()
+          },
+          materialReady: Boolean(mesh.material?.isReady?.(mesh)),
+          position: mesh.getAbsolutePosition?.().asArray?.() || null,
+          boundsMin: bounds?.minimumWorld?.asArray?.() || null,
+          boundsMax: bounds?.maximumWorld?.asArray?.() || null,
+          layerMask: mesh.layerMask, renderingGroupId: mesh.renderingGroupId,
+          material: mesh.material ? {
+            name: mesh.material.name, alpha: mesh.material.alpha,
+            alphaMode: mesh.material.alphaMode, backFaceCulling: mesh.material.backFaceCulling,
+            useVertexColors: mesh.material.useVertexColors, vertexColor: mesh.material.vertexColor,
+            diffuseColor: mesh.material.diffuseColor?.asArray?.() || null,
+            emissiveColor: mesh.material.emissiveColor?.asArray?.() || null
+          } : null
+        };
+      };
+      const report = {
+        renderFrames: coreRenderedFrameCount, renderFailures: coreRenderFailureCount,
+        lastRenderAt: coreLastRenderAt, sceneDisposed: Boolean(scene?.isDisposed),
+        canvas: {
+          clientWidth: canvas?.clientWidth || 0, clientHeight: canvas?.clientHeight || 0,
+          backingWidth: canvas?.width || 0, backingHeight: canvas?.height || 0,
+          rect: rect ? { x: rect.x, y: rect.y, width: rect.width, height: rect.height } : null,
+          connected: Boolean(canvas?.isConnected)
+        },
+        engine: {
+          renderWidth: engine?.getRenderWidth?.() || 0, renderHeight: engine?.getRenderHeight?.() || 0,
+          hardwareScalingLevel: engine?.getHardwareScalingLevel?.() ?? null,
+          webglContextLost: Boolean(gl?.isContextLost?.()),
+          maxTextureSize: engine?.getCaps?.()?.maxTextureSize || null
+        },
+        camera: activeCamera ? {
+          name: activeCamera.name, position: activeCamera.globalPosition?.asArray?.() || null,
+          target: activeCamera.getTarget?.()?.asArray?.() || null,
+          minZ: activeCamera.minZ, maxZ: activeCamera.maxZ, layerMask: activeCamera.layerMask
+        } : null,
+        activeMeshes: (() => {
+          const active = scene?.getActiveMeshes?.();
+          if (!active?.data) return [];
+          return Array.from({ length: Math.min(active.length, 100) }, (_, index) => active.data[index]?.name).filter(Boolean);
+        })(),
+        localTerrain: meshState(localTerrain), planetTerrain: meshState(planetTerrain),
+        recentErrors: coreRenderDiagnosticEvents.slice()
+      };
+      console.info('CORE render pipeline diagnostics v2', report);
+      return report;
+    };
+    window.CORE_RENDER_DIAGNOSTICS_EXPORT = () => {
+      const report = window.CORE_RENDER_DIAGNOSTICS?.();
+      const payload = { generatedAt: new Date().toISOString(), version: boot.version || null, report };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `core-render-diagnostics-${new Date().toISOString().replace(/[:.]/g, '-')}.json`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      return payload;
+    };
     window.CORE_DIAGNOSTICS?.captureScene(scene, 'planetary-world');
-    const initialSky = new BABYLON.Color3(.015, .02, .045);
-    scene.clearColor = new BABYLON.Color4(initialSky.r, initialSky.g, initialSky.b, 1);
+    scene.clearColor = new BABYLON.Color4(.015, .02, .045, 1);
     scene.fogMode = BABYLON.Scene.FOGMODE_EXP2;
-    scene.fogColor = initialSky;
     scene.fogDensity = .0022;
+    scene.fogColor = new BABYLON.Color3(.015, .02, .045);
 
-    const camera = new BABYLON.ArcRotateCamera(
-      'test-world-camera', -Math.PI / 2, Math.PI / 2.65, 7.5,
-      BABYLON.Vector3.Zero(), scene
-    );
-    camera.lowerRadiusLimit = .25;
-    camera.upperRadiusLimit = 24;
+    const camera = new BABYLON.ArcRotateCamera('playerCamera', -Math.PI / 2, Math.PI / 2.6, 0.0072, BABYLON.Vector3.Zero(), scene);
+    camera.attachControl(canvas, true);
+    // CORE renders a 6,400 km-radius world and distant orbital bodies in the
+    // same scene. Reverse depth keeps the near-surface avatar/terrain from
+    // collapsing into the depth buffer at this scale.
+    camera.minZ = 0.00005;
+    camera.maxZ = Math.max(250000, 50000);
+    camera.fov = Math.max(camera.fov, 1.3);
+    camera.layerMask = 0x0FFFFFFF;
+    scene.activeCamera = camera;
+    camera.lowerRadiusLimit = 0.0008;
+    camera.upperRadiusLimit = 0.024;
     camera.lowerBetaLimit = .08;
     camera.upperBetaLimit = Math.PI - .08;
-    // Keep the far plane comfortably beyond the planetary surface horizon.
-    // The local terrain mesh now extends beyond the expected horizon, so the
-    // far plane must not become the limiting factor at elevated camera views.
-    camera.maxZ = Math.max(250000, window.CORE_PLANETARY_ENVIRONMENT.radius * 48);
-    camera.fov = Math.max(camera.fov, 1.3);
-    camera.minZ = .1;
-    camera.wheelDeltaPercentage = 0;
+    camera.wheelPrecision = 36;
+    canvas.addEventListener('wheel', onCameraWheel, { capture: true, passive: false });
     camera.panningSensibility = 0;
-    camera.useBouncingBehavior = false;
-    camera.keysUp = [];
-    camera.keysDown = [];
-    camera.keysLeft = [];
-    camera.keysRight = [];
-    camera.attachControl(canvas, true);
 
-    window.CORE_PLANETARY_ENVIRONMENT.create(scene);
-    if (!window.CORE_ASTRONOMICAL_ENVIRONMENT) {
-      throw new Error('The astronomical environment could not load.');
+    const hemi = new BABYLON.HemisphericLight('hemiLight', new BABYLON.Vector3(0, 1, 0), scene);
+    hemi.intensity = 1.05;
+    hemi.groundColor = new BABYLON.Color3(.18, .2, .26);
+    const sun = new BABYLON.DirectionalLight('sunLight', new BABYLON.Vector3(-.45, -.85, -.35), scene);
+    sun.intensity = 1.65;
+
+    const environment = window.CORE_PLANETARY_ENVIRONMENT.create(scene);
+    currentHex = environment.centerHex;
+
+    let astronomy = null;
+    if (window.CORE_ASTRONOMICAL_ENVIRONMENT) {
+      try {
+        // The astronomy module accepts the Babylon Scene as its first
+        // positional argument. Passing an options object breaks its internal
+        // scene lifecycle and can abort world startup.
+        const initialCameraDirection = camera.getDirection(BABYLON.Axis.Z);
+        const entryCameraHeading = camera.getTarget().subtract(camera.position).normalize() || initialCameraDirection;
+        astronomy = window.CORE_ASTRONOMICAL_ENVIRONMENT.create(
+          scene,
+          boot,
+          entryCameraHeading
+        );
+      } catch (error) {
+        console.error('CORE astronomy initialization failed; continuing with planetary rendering.', error);
+        astronomy = null;
+      }
     }
-    const geographyWorld = window.CORE_PLANETARY_ENVIRONMENT.geography?.world || {};
-    const astronomyBoot = {
-      ...boot,
-      world: { ...boot.world, ...geographyWorld, uwp: geographyWorld.uwp || boot.world?.uwp }
-    };
-    window.CORE_ASTRONOMICAL_ENVIRONMENT.create(
-      scene, astronomyBoot, camera.getTarget().subtract(camera.position).normalize()
-    );
 
-    return camera;
+    return { camera, astronomy };
+  }
+
+  function rotateVectorByQuaternion(vector, quaternion) {
+    // Quaternion-vector rotation without Matrix.FromQuaternion, which is not
+    // part of the Babylon.js 9.x Matrix API.
+    const qv = new BABYLON.Vector3(quaternion.x, quaternion.y, quaternion.z);
+    const twiceCross = BABYLON.Vector3.Cross(qv, vector).scale(2);
+    return vector.add(twiceCross.scale(quaternion.w))
+      .add(BABYLON.Vector3.Cross(qv, twiceCross));
+  }
+
+  function updateHud(astronomy, moving) {
+    const coordinates = window.CORE_PLANETARY_ENVIRONMENT.getCoordinates(groundPosition);
+    if (coordinatesNode) {
+      coordinatesNode.textContent = `${coordinates.latitude.toFixed(3)}°, ${coordinates.longitude.toFixed(3)}°`;
+    }
+    const timeState = astronomy?.getTimeState?.();
+    if (timeState) {
+      if (localTimeNode) {
+        const hours = String(Math.floor(timeState.localHour)).padStart(2, '0');
+        const minutes = String(Math.floor((timeState.localHour % 1) * 60)).padStart(2, '0');
+        localTimeNode.textContent = `${hours}:${minutes}`;
+      }
+      if (dayCountNode) dayCountNode.textContent = `Day ${timeState.dayIndex}`;
+      if (dayIconNode) {
+        dayIconNode.textContent = timeState.phase === 'day' ? '☀' : (timeState.phase === 'night' ? '☾' : '◐');
+        dayIconNode.setAttribute('aria-label', timeState.phase);
+      }
+    }
+    if (motionNode) {
+      motionNode.textContent = developerFlyMode
+        ? (moving ? `Flying (${flySpeed} km/s)` : 'Flying (hover)')
+        : (isUnderwater ? (moving ? 'Swimming' : 'Treading water') : (jumpHeight > .00002 ? 'Airborne' : (moving ? (pressed.has('shift') ? 'Running' : 'Walking') : 'Standing')));
+    }
+    if (mapOverlay && !mapOverlay.classList.contains('hidden')) updateWorldMapMarker();
   }
 
   async function start() {
-    let camera;
     try {
       await window.CORE_PLANETARY_ENVIRONMENT.load(boot);
-      camera = initializeScene();
+      const { camera, astronomy } = initializeScene();
+      // The distant globe is only a fallback. Do not declare the world ready
+      // until the high-resolution player terrain has finished building;
+      // otherwise the user can enter a sky-only scene while the local mesh is
+      // still being generated.
+      await window.CORE_PLANETARY_ENVIRONMENT.waitForLocalTerrainReady(30000);
+      window.CORE_TERRAIN_DIAGNOSTICS = (position = groundPosition) => {
+        const diagnostics = window.CORE_PLANETARY_ENVIRONMENT.getTerrainDiagnostics(position || window.CORE_PLANETARY_ENVIRONMENT.spawnPosition);
+        console.info('CORE terrain diagnostics', diagnostics);
+        return diagnostics;
+      };
       try {
         await loadCharacter();
-      } catch (modelError) {
-        console.warn('CORE test-world humanoid failed to load; using a primitive character.', modelError);
-        createFallbackCharacter(makeCharacterMaterial());
-        idleAnimation = createProceduralIdleAnimation([]);
+      } catch (characterError) {
+        // A missing or malformed avatar asset must not prevent the planetary
+        // scene from becoming playable. Keep the asset failure visible in the
+        // console and use the built-in capsule avatar for this session.
+        console.error('CORE humanoid asset failed to load; using fallback avatar.', characterError);
       }
-      if (!playerRoot) throw new Error('The character could not be spawned.');
-      // Final spawn-state guard: F6 is not required to initialize visibility.
-      playerRoot.setEnabled(true);
-      playerVisualRoot?.setEnabled(true);
-      playerRoot.position.copyFrom(window.CORE_PLANETARY_ENVIRONMENT.spawnPosition);
-      groundPosition = playerRoot.position.clone();
-      const initialNormal = window.CORE_PLANETARY_ENVIRONMENT.getSurfaceNormal(groundPosition);
-      // Establish a deterministic eastward tangent heading at the equatorial
-      // spawn (0° latitude, 0° longitude). The camera is elevated and angled
-      // for visibility; using its view vector here can project onto the local
-      // north/south axis, making ordinary forward travel appear to change
-      // latitude only. Subsequent A/D turns remain relative to the local
-      // surface normal, so the player can travel in every surface direction.
-      let facingDirection = window.CORE_PLANETARY_ENVIRONMENT.getEastTangent(playerRoot.position);
-      if (facingDirection.lengthSquared() < 0.0001) {
-        facingDirection = camera.getDirection(BABYLON.Axis.Z);
-        facingDirection.subtractInPlace(initialNormal.scale(BABYLON.Vector3.Dot(facingDirection, initialNormal)));
-      }
-      if (facingDirection.lengthSquared() < 0.0001) facingDirection = new BABYLON.Vector3(0, 0, 1);
-      facingDirection.normalize();
-      playerRoot.rotationQuaternion = orientCharacterToSurface(window.CORE_PLANETARY_ENVIRONMENT.getSurfaceNormal(groundPosition), facingDirection);
-      setAnimation(idleAnimation);
-      let cameraSurfaceNormal = window.CORE_PLANETARY_ENVIRONMENT.getSurfaceNormal(groundPosition);
-      let cameraTarget = playerRoot.position.add(cameraSurfaceNormal.scale(1.05));
-      positionCameraAboveSurface(camera, cameraTarget, cameraSurfaceNormal);
-      canvas.focus({ preventScroll: true });
-      await connectWorldMultiplayer();
-      if (multiplayerRoom) {
-        const initialLocal = window.CORE_PLANETARY_ENVIRONMENT.toLocalCoordinates(groundPosition);
-        authoritativeTransform = { x: initialLocal.x, y: 0, z: initialLocal.z, rotationY: 0 };
-        multiplayerRoom.send('set-position', { x: initialLocal.x, z: initialLocal.z });
-      }
-      currentHex = window.CORE_PLANETARY_ENVIRONMENT.getHexAt(groundPosition.x, groundPosition.z, groundPosition);
-      buildWorldMap();
-      // Initialize deterministic trees/rocks and cosmetic grass during world
-      // entry, independently of whether the player opens the Survey window.
-      void refreshSurfaceNodeWorldVisuals();
+      if (!playerRoot) createFallbackCharacter(makeCharacterMaterial());
+
+      groundPosition = window.CORE_PLANETARY_ENVIRONMENT.spawnPosition.clone();
+      lastReconciledPatchRevision = window.CORE_PLANETARY_ENVIRONMENT.localPatchRevision;
+      let previousNormal = window.CORE_PLANETARY_ENVIRONMENT.getSurfaceNormal(groundPosition);
+      playerRoot.position.copyFrom(groundPosition);
+      playerRoot.rotationQuaternion = orientCharacterToSurface(previousNormal, window.CORE_PLANETARY_ENVIRONMENT.getEastTangent(playerRoot.position));
+      positionCameraAboveSurface(camera, playerRoot.position.add(previousNormal.scale(0.0012)), previousNormal);
       renderProceduralGrass();
+      void refreshSurfaceNodeWorldVisuals();
 
-      let cameraMode = 'thirdPerson';
-      const thirdPersonRadius = camera.radius;
-      const setCameraMode = (mode, preserveRadius = false) => {
-        if (!['thirdPerson', 'close', 'firstPerson'].includes(mode)) return;
-        cameraMode = mode;
-        const normal = window.CORE_PLANETARY_ENVIRONMENT.getSurfaceNormal(groundPosition);
-        const targetHeight = mode === 'firstPerson' ? 1.62 : 1.05;
-        cameraTarget = playerRoot.position.add(normal.scale(targetHeight));
-        if (mode === 'firstPerson') cameraTarget.addInPlace(facingDirection.scale(.25));
-        cameraSurfaceNormal = normal.clone();
-        camera._coreFirstPersonMode = mode === 'firstPerson';
-        playerRoot.setEnabled(mode !== 'firstPerson');
-        camera.upVector = normal.clone();
-        camera.setTarget(cameraTarget);
-        if (mode === 'firstPerson') {
-          camera.lowerRadiusLimit = .25;
-          camera.upperRadiusLimit = .25;
-          camera.wheelDeltaPercentage = 0;
-          camera.inertialRadiusOffset = 0;
-          // ArcRotateCamera normally keeps its previous orbit angles when its
-          // radius is collapsed. That leaves first-person looking sideways or
-          // backward relative to the avatar's heading. Place the camera just
-          // behind the eye point so setPosition derives the correct orbit
-          // angles from the current tangent heading and planetary up vector.
-          camera.setPosition(cameraTarget.subtract(facingDirection.scale(.25)));
-          camera.radius = .25;
-          camera.inertialRadiusOffset = 0;
-        } else {
-          camera.lowerRadiusLimit = .28;
-          camera.upperRadiusLimit = 24;
-          camera.wheelDeltaPercentage = 0;
-          camera.radius = preserveRadius
-            ? Math.max(2.55, Math.min(24, camera.radius))
-            : (mode === 'close' ? 2.55 : Math.max(7.5, thirdPersonRadius));
-          keepCameraAboveTerrain(camera);
-        }
-      };
-      // Own the wheel gesture so Babylon's ArcRotateCamera cannot consume it
-      // before CORE can cross the first-person threshold. Capture phase plus
-      // stopImmediatePropagation prevents competing camera wheel handlers.
-      const onCameraWheel = event => {
-        event.preventDefault();
-        event.stopPropagation();
-        event.stopImmediatePropagation();
-        const direction = Math.sign(event.deltaY || 0);
-        if (!direction) return;
-        if (direction < 0) {
-          if (cameraMode === 'firstPerson') return;
-          const nextRadius = Math.max(.28, camera.radius * (event.deltaMode === 1 ? .78 : .84));
-          // Let the user move all the way into an extremely close third-person
-          // view first. Enter first-person on the following wheel notch, once
-          // the camera has actually reached the close-radius stop.
-          if (camera.radius <= .285) {
-            setCameraMode('firstPerson');
-          } else {
-            camera.radius = nextRadius;
-            if (cameraMode === 'thirdPerson' && camera.radius < 7.5) cameraMode = 'close';
-          }
-        } else {
-          if (cameraMode === 'firstPerson') {
-            setCameraMode('close');
-          } else if (cameraMode === 'close') {
-            setCameraMode('thirdPerson');
-          } else {
-            camera.radius = Math.min(24, camera.radius * (event.deltaMode === 1 ? 1.28 : 1.19));
-          }
-        }
-      };
-      canvas.addEventListener('wheel', onCameraWheel, { capture: true, passive: false });
-      const onKeyDown = event => {
-        const key = String(event.key || '').toLowerCase();
-        const target = event.target;
-        // Escape remains global, including while a select/input or developer
-        // fly mode has focus: it always clears gameplay UI and raises the menu.
-        if (key === 'escape' && !event.ctrlKey && !event.metaKey && !event.altKey) {
-          event.preventDefault();
-          if (event.repeat) return;
-          pressed.clear();
-          showMainMenu();
-          return;
-        }
-        // Browser/OS shortcuts (Ctrl+C, Ctrl+V, Cmd+C, Alt+Tab, etc.) must
-        // never be interpreted as unmodified gameplay keys.
-        if (event.ctrlKey || event.metaKey || event.altKey) return;
-        if (target && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))) return;
-        if (!overlay?.classList.contains('hidden') && overlay.classList.contains('world-overlay-game-menu')) return;
-        if (developerFlyMode && (key === 'pageup' || key === 'pagedown')) { pressed.add(key); event.preventDefault(); return; }
-        if (event.code === 'F6' || key === 'f6') {
-          event.preventDefault();
-          if (event.repeat) return;
-          developerFlyMode = !developerFlyMode;
-          if (!developerFlyMode) {
-            // Land at the surface directly beneath the current fly-camera
-            // position; never restore the avatar's pre-flight coordinates.
-            const landing = window.CORE_PLANETARY_ENVIRONMENT.getSurfacePosition(camera.position);
-            groundPosition.copyFrom(landing);
-            playerRoot.position.copyFrom(landing);
-            const landedNormal = window.CORE_PLANETARY_ENVIRONMENT.getSurfaceNormal(landing);
-            facingDirection = camera.getDirection(BABYLON.Axis.Z);
-            facingDirection.subtractInPlace(landedNormal.scale(BABYLON.Vector3.Dot(facingDirection, landedNormal)));
-            if (facingDirection.lengthSquared() < 0.0001) facingDirection = window.CORE_PLANETARY_ENVIRONMENT.getEastTangent(landing);
-            facingDirection.normalize();
-            playerRoot.rotationQuaternion = orientCharacterToSurface(landedNormal, facingDirection);
-            cameraMode = 'thirdPerson';
-            playerRoot.setEnabled(true);
-            camera._coreFirstPersonMode = false;
-            camera.lowerRadiusLimit = .28;
-            camera.upperRadiusLimit = 24;
-            camera.radius = Math.max(7.5, Math.min(24, camera.radius));
-            cameraTarget = landing.add(landedNormal.scale(1.05));
-            cameraSurfaceNormal = landedNormal.clone();
-            positionCameraAboveSurface(camera, cameraTarget, landedNormal);
-            if (multiplayerRoom) {
-              const local = window.CORE_PLANETARY_ENVIRONMENT.toLocalCoordinates(landing);
-              multiplayerRoom.send('set-position', { x: local.x, z: local.z, reason: 'flight-landing' });
-              authoritativeTransform = { x: local.x, y: 0, z: local.z, rotationY: 0 };
-            }
-          }
-          pressed.clear();
-          playerRoot.setEnabled(!developerFlyMode);
-          if (motionNode) motionNode.textContent = developerFlyMode ? 'Developer fly mode · F6 to return' : 'Standing by';
-          return;
-        }
-        if (developerFlyMode) {
-          if (['w', 'a', 's', 'd', 'arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'pageup', 'pagedown'].includes(key)) {
-            event.preventDefault();
-            pressed.add(key);
-          }
-          return;
-        }
-        const timeBackward = key === '[' || event.code === 'BracketLeft';
-        const timeForward = key === ']' || event.code === 'BracketRight';
-        if (timeBackward || timeForward) {
-          event.preventDefault();
-          if (event.repeat) return;
-          window.CORE_ASTRONOMICAL_ENVIRONMENT?.adjustTimeHours?.(timeBackward ? -1 : 1);
-          return;
-        }
-        if (key === 'f') {
-          event.preventDefault();
-          if (event.repeat) return;
-          const nextMode = cameraMode === 'firstPerson' ? 'thirdPerson' : 'firstPerson';
-          setCameraMode(nextMode);
-          return;
-        }
-        if (key === 'm' || key === 'c' || key === 'i' || key === 'v' || key === 'k' || key === 'r') {
-          event.preventDefault();
-          if (event.repeat) return;
-          pressed.clear();
-          if (key === 'm') openWorldMap();
-          else if (key === 'c') toggleGameplayWindow('character', showCharacterInfo);
-          else if (key === 'i') toggleGameplayWindow('inventory', showInventory);
-          else if (key === 'v') toggleGameplayWindow('environment', showEnvironmentalBriefing);
-          else if (key === 'k') toggleGameplayWindow('skills', showSkills);
-          else if (key === 'r') toggleGameplayWindow('crafting', showCrafting);
-          return;
-        }
-        // Compact Skills, Mining, and Inventory panels leave the world visible
-        // and allow movement; full-screen menus remain modal.
-        if (!overlay?.classList.contains('hidden') && !overlay.classList.contains('world-overlay-docked')) return;
-        if (key === ' ') {
-          event.preventDefault();
-          if (!event.repeat && jumpHeight <= 0.001 && jumpVelocity <= 0) {
-            jumpVelocity = jumpImpulse;
-            beginJumpAnimation();
-          }
-          return;
-        }
-        if (!movementKeys.has(key)) return;
-        event.preventDefault();
-        if (!actionAnimationBusy) pressed.add(key);
-      };
-      const onKeyUp = event => pressed.delete(event.key.toLowerCase());
-      overlay?.addEventListener('click', event => {
-        if (event.target.closest('[data-overlay-close]') || event.target.closest('[data-resume]')) { closePanels(); return; }
-        const menu = event.target.closest('[data-menu]');
-        if (menu) { showMenuSection(menu.dataset.menu); return; }
-        if (event.target.closest('[data-menu-back]')) showMainMenu();
-      });
-      mapOverlay?.addEventListener('click', event => { if (event.target.closest('[data-map-close]')) mapOverlay.classList.add('hidden'); });
-      const onBlur = () => pressed.clear();
-      window.addEventListener('keydown', onKeyDown);
-      window.addEventListener('keyup', onKeyUp);
-      window.addEventListener('blur', onBlur);
+      if (loading) loading.classList.add('hidden');
+      connectMultiplayer();
 
-      let lastUiUpdate = 0;
+      // Capture the camera/frustum/draw-list state after several completed frames.
+      // Vertex counts alone cannot distinguish an invisible mesh from one that
+      // is outside the camera frustum or rejected before the active-mesh list.
+      window.setTimeout(() => {
+        if (disposed || !scene || scene.isDisposed) return;
+        const camera = scene.activeCamera;
+        const terrain = scene.getMeshByName('core-local-terrain-relief');
+        const planet = scene.getMeshByName('core-planetary-terrain');
+        const avatarMeshes = playerRoot?.getChildMeshes?.(false) || [];
+        const summarizeMesh = mesh => {
+          if (!mesh) return null;
+          mesh.computeWorldMatrix(true);
+          const info = mesh.getBoundingInfo?.();
+          const box = info?.boundingBox;
+          let inFrustum = null;
+          try { inFrustum = Boolean(mesh.isInFrustum(scene.frustumPlanes)); } catch (_) {}
+          return {
+            name: mesh.name,
+            enabled: mesh.isEnabled(), visible: mesh.isVisible, visibility: mesh.visibility,
+            vertices: mesh.getTotalVertices(), triangles: (mesh.getIndices()?.length || 0) / 3,
+            position: mesh.getAbsolutePosition?.().asArray?.() || null,
+            boundsMin: box?.minimumWorld?.asArray?.() || null,
+            boundsMax: box?.maximumWorld?.asArray?.() || null,
+            boundingSphere: info?.boundingSphere?.centerWorld?.asArray?.() || null,
+            boundingRadius: info?.boundingSphere?.radiusWorld ?? null,
+            inFrustum,
+            layerMask: mesh.layerMask,
+            renderingGroupId: mesh.renderingGroupId,
+            subMeshCount: mesh.subMeshes?.length || 0,
+            material: mesh.material ? {
+              name: mesh.material.name, alpha: mesh.material.alpha,
+              backFaceCulling: mesh.material.backFaceCulling,
+              wireframe: mesh.material.wireframe,
+              alphaMode: mesh.material.alphaMode
+            } : null
+          };
+        };
+        const active = scene.getActiveMeshes?.();
+        const activeMeshNames = active?.data
+          ? Array.from({ length: active.length }, (_, index) => active.data[index]?.name).filter(Boolean)
+          : [];
+        const cameraTarget = camera?.getTarget?.();
+        const cameraDirection = camera?.getDirection?.(BABYLON.Axis.Z);
+        console.info('CORE render visibility audit v2', {
+          activeCamera: camera?.name || null,
+          cameraPosition: camera?.globalPosition?.asArray?.() || null,
+          cameraTarget: cameraTarget?.asArray?.() || null,
+          cameraDirection: cameraDirection?.asArray?.() || null,
+          cameraRadius: camera?.radius ?? null,
+          cameraMinZ: camera?.minZ, cameraMaxZ: camera?.maxZ,
+          reverseDepthBuffer: Boolean(engine.useReverseDepthBuffer),
+          frustumPlaneCount: scene.frustumPlanes?.length || 0,
+          activeMeshCount: active?.length ?? null,
+          renderPipeline: {
+            framesCompleted: typeof coreRenderedFrameCount === 'number' ? coreRenderedFrameCount : null,
+            canvasClientSize: { width: canvas?.clientWidth || 0, height: canvas?.clientHeight || 0 },
+            canvasBackingSize: { width: canvas?.width || 0, height: canvas?.height || 0 },
+            engineRenderSize: { width: engine.getRenderWidth(), height: engine.getRenderHeight() },
+            webglContextLost: Boolean(engine._gl?.isContextLost?.())
+          },
+          terrainInActiveMeshList: activeMeshNames.includes('core-local-terrain-relief'),
+          planetInActiveMeshList: activeMeshNames.includes('core-planetary-terrain'),
+          avatarInActiveMeshList: avatarMeshes.filter(mesh => activeMeshNames.includes(mesh.name)).map(mesh => mesh.name),
+          activeMeshNames: activeMeshNames.slice(0, 40),
+          planet: summarizeMesh(planet),
+          localTerrain: summarizeMesh(terrain),
+          avatar: {
+            rootEnabled: Boolean(playerRoot?.isEnabled?.()),
+            rootPosition: playerRoot?.getAbsolutePosition?.()?.asArray?.() || null,
+            meshCount: avatarMeshes.length,
+            meshes: avatarMeshes.map(summarizeMesh)
+          }
+        });
+        window.CORE_RENDER_DIAGNOSTICS?.();
+      }, 2000);
+
+      let hasSnappedToRenderedTerrain = false;
       engine.runRenderLoop(() => {
-        if (disposed || !scene || scene.isDisposed || !playerRoot) return;
+        if (disposed) return;
+        try {
         const now = performance.now();
-        const delta = Math.min(.05, Math.max(0, (now - lastFrame) / 1000));
+        const delta = Math.min(.05, Math.max(.001, (now - lastFrame) / 1000));
         lastFrame = now;
-        if (!groundPosition) groundPosition = playerRoot.position.clone();
-        if (!developerFlyMode && multiplayerRoom && authoritativeTransform) {
-          const blend = 1 - Math.exp(-delta * 18);
-          const authoritativePosition = window.CORE_PLANETARY_ENVIRONMENT.fromLocalCoordinates(authoritativeTransform.x, authoritativeTransform.z);
-          groundPosition.x += (authoritativePosition.x - groundPosition.x) * blend;
-          groundPosition.y += (authoritativePosition.y - groundPosition.y) * blend;
-          groundPosition.z += (authoritativePosition.z - groundPosition.z) * blend;
-        }
-        updateRemotePlayers(delta);
-        renderProceduralGrass();
 
-        if (developerFlyMode) {
-          const forward = camera.getDirection(BABYLON.Axis.Z).normalize();
-          const right = camera.getDirection(BABYLON.Axis.X).normalize();
-          const up = camera.upVector.clone().normalize();
-          const travel = BABYLON.Vector3.Zero();
-          if (pressed.has('w') || pressed.has('arrowup')) travel.addInPlace(forward);
-          if (pressed.has('s') || pressed.has('arrowdown')) travel.subtractInPlace(forward);
-          if (pressed.has('d') || pressed.has('arrowright')) travel.addInPlace(right);
-          if (pressed.has('a') || pressed.has('arrowleft')) travel.subtractInPlace(right);
-          if (pressed.has('pageup')) travel.addInPlace(up);
-          if (pressed.has('pagedown')) travel.subtractInPlace(up);
-          if (travel.lengthSquared() > 0.0001) {
-            travel.normalize().scaleInPlace(flySpeed * delta);
-            const target = camera.getTarget().add(travel);
-            camera.position.addInPlace(travel);
-            camera.setTarget(target);
-          }
-          window.CORE_PLANETARY_ENVIRONMENT.updateWater(delta);
-          window.CORE_ASTRONOMICAL_ENVIRONMENT.update(
-            delta, camera.position, camera.position, camera.getTarget().subtract(camera.position).normalize()
-          );
-          scene.render();
-          return;
+        const env = window.CORE_PLANETARY_ENVIRONMENT;
+        if (!hasSnappedToRenderedTerrain && !multiplayerRoom && jumpHeight <= 0.001 && !developerFlyMode && env.isLocalTerrainReady) {
+          groundPosition = env.getRenderedSurfacePosition(groundPosition);
+          lastReconciledPatchRevision = env.localPatchRevision;
+          hasSnappedToRenderedTerrain = true;
+        } else if (
+          env.isLocalTerrainReady
+          && env.localPatchRevision !== lastReconciledPatchRevision
+          && !developerFlyMode
+          && jumpHeight <= 0.001
+          && !multiplayerRoom
+          && !(pressed.has('w') || pressed.has('s') || pressed.has('arrowup') || pressed.has('arrowdown'))
+        ) {
+          groundPosition = env.getRenderedSurfacePosition(groundPosition);
+          lastReconciledPatchRevision = env.localPatchRevision;
         }
 
-        const forwardAmount = actionAnimationBusy ? 0 : ((pressed.has('w') || pressed.has('arrowup') ? 1 : 0)
-          - (pressed.has('s') || pressed.has('arrowdown') ? 1 : 0));
         const turnAmount = actionAnimationBusy ? 0 : ((pressed.has('d') || pressed.has('arrowright') ? 1 : 0)
           - (pressed.has('a') || pressed.has('arrowleft') ? 1 : 0));
-        const radial = window.CORE_PLANETARY_ENVIRONMENT.getSurfaceNormal(groundPosition);
-        // A/D are turning controls, not strafe controls. Rotate the tangent
-        // heading around the local surface normal, including while stationary.
-        if (turnAmount !== 0) {
+        const turnInput = turnAmount;
+        const moveInput = actionAnimationBusy ? 0 : ((pressed.has('w') || pressed.has('arrowup') ? 1 : 0)
+          - (pressed.has('s') || pressed.has('arrowdown') ? 1 : 0));
+        const moving = moveInput !== 0 || turnInput !== 0;
+
+        const surfaceNormal = env.getSurfaceNormal(groundPosition);
+        let currentQuat = playerRoot.rotationQuaternion || orientCharacterToSurface(previousNormal, BABYLON.Axis.Z);
+        let facingDirection = rotateVectorByQuaternion(BABYLON.Axis.Z, currentQuat);
+        facingDirection = rotateVectorBetweenNormals(facingDirection, previousNormal, surfaceNormal);
+        currentQuat = orientCharacterToSurface(surfaceNormal, facingDirection);
+
+        if (turnInput !== 0) {
+          const radial = surfaceNormal;
           const turnRotation = BABYLON.Matrix.RotationAxis(radial, turnAmount * 2.4 * delta);
-          facingDirection = BABYLON.Vector3.TransformNormal(facingDirection, turnRotation);
-          facingDirection.subtractInPlace(radial.scale(BABYLON.Vector3.Dot(facingDirection, radial))).normalize();
+          facingDirection = BABYLON.Vector3.TransformNormal(facingDirection, turnRotation).normalize();
+          currentQuat = orientCharacterToSurface(surfaceNormal, facingDirection);
         }
-        const moving = forwardAmount !== 0;
-        const direction = facingDirection.clone().scaleInPlace(forwardAmount);
-        const running = pressed.has('shift');
-        if (multiplayerRoom) {
-          if (now - lastInputSent >= 50) {
-            let inputForward = 0;
-            let inputStrafe = 0;
-            if (moving && direction.lengthSquared() > .0001) {
-              direction.normalize();
-              // The multiplayer server's map plane is X=east / Z=north.
-              // World-space XYZ cannot be copied directly: at the equator,
-              // east is world +Z and north is world +Y. Project onto the
-              // planet's local tangent basis before sending bounded input.
-              const localMovement = window.CORE_PLANETARY_ENVIRONMENT.getLocalMovementComponents(groundPosition, direction);
-              inputForward = Math.abs(localMovement.north) < .15 ? 0 : Math.sign(localMovement.north);
-              inputStrafe = Math.abs(localMovement.east) < .15 ? 0 : Math.sign(localMovement.east);
-            }
-            multiplayerRoom.send('move', { forward: inputForward, strafe: inputStrafe, running: moving && running, sequence: inputSequence++ });
-            lastInputSent = now;
-          }
-          if (moving) {
-            if (!isUnderwater && jumpHeight <= 0.001 && jumpVelocity <= 0 && jumpAnimationPhase === 'grounded') setAnimation(running ? runningAnimation : walkingAnimation);
-            if (motionNode) motionNode.textContent = running ? 'Running · server controlled' : 'Walking · server controlled';
+
+        if (moveInput !== 0) {
+          const forwardAmount = moveInput;
+          const direction = facingDirection.clone().scaleInPlace(forwardAmount).normalize();
+          const stepDirection = direction;
+          if (developerFlyMode) {
+            const stepDistance = flySpeed * (pressed.has('shift') ? 2.5 : 1) * delta;
+            groundPosition = groundPosition.add(stepDirection.scale(stepDistance));
           } else {
-            if (!isUnderwater && jumpHeight <= 0.001 && jumpVelocity <= 0 && jumpAnimationPhase === 'grounded') setAnimation(idleAnimation);
-            if (motionNode) motionNode.textContent = jumpHeight > 0.001 ? 'Jumping · server controlled' : 'Standing by · server controlled';
+            const speed = pressed.has('shift') ? speedRun : speedWalk;
+            const stepDistance = (speed * delta) / 1000;
+            const direction = stepDirection;
+            const running = pressed.has('shift');
+            const movementDeltaKm = delta / 1000;
+            groundPosition = CORE_PLANETARY_ENVIRONMENT.moveOnSurface(groundPosition, direction, (running ? speedRun : speedWalk) * movementDeltaKm, true);
           }
-        } else if (moving && direction.lengthSquared() > .0001) {
-          direction.normalize();
-          const previousNormal = radial.clone();
-          groundPosition.copyFrom(window.CORE_PLANETARY_ENVIRONMENT.moveOnSurface(groundPosition, direction, (running ? speedRun : speedWalk) * delta));
-          const movedNormal = window.CORE_PLANETARY_ENVIRONMENT.getSurfaceNormal(groundPosition);
-          // Transport the heading with the character as it moves over the sphere.
-          facingDirection = rotateVectorBetweenNormals(facingDirection, previousNormal, movedNormal).normalize();
-          if (!isUnderwater && jumpHeight <= 0.001 && jumpVelocity <= 0 && jumpAnimationPhase === 'grounded') setAnimation(running ? runningAnimation : walkingAnimation);
-          if (motionNode) motionNode.textContent = running ? 'Running · local only' : 'Walking · local only';
-        } else {
-          if (!isUnderwater && jumpHeight <= 0.001 && jumpVelocity <= 0 && jumpAnimationPhase === 'grounded') setAnimation(idleAnimation);
-          if (motionNode) motionNode.textContent = jumpHeight > 0 ? 'Jumping' : 'Standing by';
+          env.updateLocalPatch(groundPosition, false);
+        } else if (developerFlyMode || jumpHeight > 0 || multiplayerRoom) {
+          env.updateLocalPatch(groundPosition, false);
         }
-        const wasAirborne = jumpHeight > 0.001 || jumpVelocity > 0;
-        if (jumpVelocity !== 0 || jumpHeight > 0) {
-          jumpHeight = Math.max(0, jumpHeight + jumpVelocity * delta);
+
+        if (developerFlyMode) {
+          const verticalInput = (pressed.has('pageup') ? 1 : 0) - (pressed.has('pagedown') ? 1 : 0);
+          if (verticalInput !== 0) {
+            groundPosition = groundPosition.add(env.getSurfaceNormal(groundPosition).scale(flySpeed * delta * verticalInput));
+            env.updateLocalPatch(groundPosition, false);
+          }
+        }
+
+        const movedNormal = env.getSurfaceNormal(groundPosition);
+        if (turnInput !== 0 || moveInput !== 0 || BABYLON.Vector3.Dot(previousNormal, movedNormal) < .999999) {
+          facingDirection = rotateVectorBetweenNormals(facingDirection, surfaceNormal, movedNormal);
+          currentQuat = orientCharacterToSurface(movedNormal, facingDirection);
+        }
+        playerRoot.rotationQuaternion = currentQuat;
+
+        if (!developerFlyMode && (jumpHeight > 0 || jumpVelocity !== 0)) {
+          jumpHeight += jumpVelocity * delta;
           jumpVelocity -= gravityAcceleration * delta;
-          if (jumpHeight === 0) jumpVelocity = 0;
-        }
-        if (!isUnderwater && wasAirborne && jumpHeight === 0 && jumpVelocity === 0) beginLandingAnimation();
-        else if (!isUnderwater && jumpAnimationPhase === 'takeoff' && jumpVelocity <= 0) {
-          // The takeoff clip must not hold the character in that pose for its
-          // full authored duration. Switch at the physical apex so the airborne
-          // pose is present throughout descent, regardless of clip length.
-          jumpAnimationPhase = 'airborne';
-          if (jumpAirAnimation) setAnimation(jumpAirAnimation);
-        } else if (!isUnderwater && jumpHeight > 0.001 && jumpAnimationPhase === 'airborne' && activeAnimation !== jumpAirAnimation && jumpAirAnimation) setAnimation(jumpAirAnimation);
-        const surfaceNormal = window.CORE_PLANETARY_ENVIRONMENT.getSurfaceNormal(groundPosition);
-        playerRoot.position.copyFrom(groundPosition.add(surfaceNormal.scale(jumpHeight)));
-        playerRoot.rotationQuaternion = orientCharacterToSurface(surfaceNormal, facingDirection);
-        updateUnderwaterAnimation(surfaceNormal, moving);
-        // Camera mode is an explicit user choice. Do not infer mode changes
-        // from ArcRotateCamera radius: wheel inertia used to bounce first-person
-        // into close view and back while the update loop was also locking radius.
-        if (cameraMode === 'firstPerson') {
-          // In first-person, the ArcRotateCamera is an eye camera, not a
-          // third-person orbit camera collapsed to a tiny radius. Preserve its
-          // mouse-look heading, project it onto the local tangent plane, and
-          // move the eye with the avatar every frame.
-          const cameraLook = camera.getDirection(BABYLON.Axis.Z).normalize();
-          // Preserve pitch relative to the local planetary up vector. The prior
-          // implementation projected the whole look vector onto the tangent
-          // plane, deliberately deleting its vertical component every frame.
-          // Only the projected heading drives avatar yaw/movement; pitch stays
-          // with the camera so the player can look naturally at sky and ground.
-          const verticalLook = Math.max(-0.985, Math.min(0.985, BABYLON.Vector3.Dot(cameraLook, surfaceNormal)));
-          const pitch = Math.asin(verticalLook);
-          const horizontalLook = cameraLook.subtract(surfaceNormal.scale(verticalLook));
-          if (horizontalLook.lengthSquared() > 0.0001) facingDirection = horizontalLook.normalize();
-          const lookDirection = facingDirection.scale(Math.cos(pitch))
-            .add(surfaceNormal.scale(Math.sin(pitch))).normalize();
-          const eye = playerRoot.position.add(surfaceNormal.scale(1.62));
-          cameraTarget = eye.add(lookDirection.scale(.25));
-          cameraSurfaceNormal = surfaceNormal.clone();
-          camera.upVector = surfaceNormal.clone();
-          camera.setTarget(cameraTarget);
-          camera.setPosition(eye.subtract(lookDirection.scale(.25)));
-          camera.lowerRadiusLimit = .25;
-          camera.upperRadiusLimit = .25;
-          camera.inertialRadiusOffset = 0;
-        } else {
-          const nextCameraTarget = playerRoot.position.add(surfaceNormal.scale(1.05));
-          if (BABYLON.Vector3.DistanceSquared(nextCameraTarget, cameraTarget) > 0.000001
-            || BABYLON.Vector3.Dot(surfaceNormal, cameraSurfaceNormal) < 0.999999) {
-            positionCameraAboveSurface(camera, nextCameraTarget, surfaceNormal, cameraSurfaceNormal);
-            cameraTarget = nextCameraTarget;
-            cameraSurfaceNormal = surfaceNormal.clone();
+          if (jumpAnimationPhase === 'takeoff' && jumpVelocity <= 0) {
+            jumpAnimationPhase = 'airborne';
+            if (jumpAirAnimation) setAnimation(jumpAirAnimation);
           }
-          keepCameraAboveTerrain(camera);
-        }
-        window.CORE_PLANETARY_ENVIRONMENT.updateWater(delta);
-        window.CORE_ASTRONOMICAL_ENVIRONMENT.update(
-          delta, playerRoot.position, camera.position, camera.getTarget().subtract(camera.position).normalize()
-        );
-        if (now - lastUiUpdate > 100) {
-          currentHex = window.CORE_PLANETARY_ENVIRONMENT.getHexAt(groundPosition.x, groundPosition.z, groundPosition);
-          const coordinates = window.CORE_PLANETARY_ENVIRONMENT.getCoordinates(groundPosition);
-          if (coordinatesNode) {
-            const altitudeKm = window.CORE_PLANETARY_ENVIRONMENT.getAltitude(groundPosition);
-            const altitudeMeters = Math.round(altitudeKm * 1000);
-            coordinatesNode.textContent = `${coordinates.latitude.toFixed(3)}° · ${coordinates.longitude.toFixed(3)}° · ${altitudeMeters >= 0 ? '+' : ''}${altitudeMeters.toLocaleString()} m`;
+          if (jumpHeight <= 0) {
+            jumpHeight = 0;
+            jumpVelocity = 0;
+            groundPosition = env.getRenderedSurfacePosition(groundPosition);
+            beginLandingAnimation();
           }
-          const localTime = window.CORE_ASTRONOMICAL_ENVIRONMENT?.getTimeState?.();
-          if (localTimeNode && localTime) localTimeNode.textContent = localTime.time;
-          if (dayCountNode && localTime) dayCountNode.textContent = `Day ${localTime.day}`;
-          if (dayIconNode && localTime) {
-            const icon = localTime.phase === 'day' ? '☀' : (localTime.phase === 'twilight' ? '◐' : '☾');
-            dayIconNode.textContent = icon;
-            dayIconNode.setAttribute('aria-label', localTime.phase);
-            dayIconNode.title = localTime.phase === 'day' ? 'Daylight' : (localTime.phase === 'twilight' ? 'Twilight' : 'Night');
-          }
-          updateWorldMapMarker();
-          lastUiUpdate = now;
         }
-        scene.render();
+
+        playerRoot.position.copyFrom(groundPosition.add(movedNormal.scale(jumpHeight)));
+        positionCameraAboveSurface(camera, playerRoot.position.add(movedNormal.scale(0.0012)), movedNormal, previousNormal);
+        previousNormal = movedNormal;
+
+        if (!actionAnimationBusy && jumpAnimationPhase === 'grounded') {
+          if (moveInput !== 0) {
+            setAnimation(pressed.has('shift') ? runningAnimation : walkingAnimation);
+          } else {
+            restoreGroundedIdle();
+          }
+        }
+
+        updateUnderwaterAnimation(moving);
+        renderProceduralGrass();
+        env.updateWater(delta);
+        if (astronomy && window.CORE_ASTRONOMICAL_ENVIRONMENT) {
+          window.CORE_ASTRONOMICAL_ENVIRONMENT.update(delta, groundPosition, camera.position, camera.getTarget().subtract(camera.position).normalize());
+        }
+
+        if (multiplayerRoom) {
+          sendMultiplayerMove(moving);
+          if (!developerFlyMode && multiplayerRoom && authoritativeTransform && jumpHeight === 0) {
+            const target = window.CORE_PLANETARY_ENVIRONMENT.getRenderedSurfacePosition(window.CORE_PLANETARY_ENVIRONMENT.fromLocalCoordinates(authoritativeTransform.x, authoritativeTransform.z));
+            groundPosition = BABYLON.Vector3.Lerp(groundPosition, target, Math.min(1, delta * (moving ? 3.5 : 12)));
+          }
+          updateRemotePlayers(delta);
+        }
+
+        updateHud(astronomy, moving);
+        } catch (frameError) {
+          recordCoreRenderEvent('world-update-frame-failed', frameError);
+          console.error('CORE world update frame failed.', frameError);
+        } finally {
+          // Render failures must not silently terminate the loop. Keep the
+          // world interactive and expose a precise diagnostic if Babylon or
+          // the WebGL context rejects a frame.
+          if (scene && !scene.isDisposed) {
+            try {
+              scene.render();
+            } catch (renderError) {
+              coreRenderFailureCount++;
+              recordCoreRenderEvent('scene-render-failed', renderError);
+              console.error('CORE scene render failed.', {
+                failures: coreRenderFailureCount,
+                framesCompleted: coreRenderedFrameCount,
+                canvasWidth: canvas?.width || 0, canvasHeight: canvas?.height || 0,
+                webglContextLost: Boolean(engine?._gl?.isContextLost?.()),
+                error: renderError
+              });
+            }
+          }
+        }
       });
 
-      const resize = () => engine?.resize();
-      window.addEventListener('resize', resize);
-      window.addEventListener('pagehide', () => {
-        disposed = true;
-        canvas.removeEventListener('wheel', onCameraWheel, true);
-        window.removeEventListener('keydown', onKeyDown);
-        window.removeEventListener('keyup', onKeyUp);
-        window.removeEventListener('blur', onBlur);
-        window.removeEventListener('resize', resize);
-        if (multiplayerRoom) multiplayerRoom.leave();
-        window.CORE_ASTRONOMICAL_ENVIRONMENT?.dispose();
-        if (engine) engine.dispose();
-      }, { once: true });
-      if (loading) loading.classList.add('hidden');
+      if (!sceneLifecycle) {
+        window.addEventListener('resize', () => {
+          if (!disposed && engine) engine.resize();
+        });
+      }
+
+      window.addEventListener('keydown', event => {
+        const target = event.target;
+        if (event.ctrlKey || event.metaKey || event.altKey) return;
+        if (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
+        // Compact Skills, Mining, and Inventory panels leave the world visible; the map is a non-blocking HUD.
+        if (!overlay?.classList.contains('hidden') && !overlay.classList.contains('world-overlay-docked')) return;
+        const key = String(event.key || '').toLowerCase();
+        if (event.code === 'BracketLeft' || event.code === 'BracketRight') {
+          const timeBackward = event.code === 'BracketLeft';
+          astronomy?.adjustTimeHours?.(timeBackward ? -1 : 1);
+          event.preventDefault();
+          return;
+        }
+        if (movementKeys.has(key)) {
+          pressed.add(key);
+          if (key === ' ' && !developerFlyMode && jumpHeight === 0 && !isUnderwater && !actionAnimationBusy) {
+            jumpVelocity = jumpImpulse;
+            jumpHeight = .00001;
+            beginJumpAnimation();
+            event.preventDefault();
+          }
+        }
+        if (event.code === 'F6' || key === 'f6') {
+          developerFlyMode = !developerFlyMode;
+          jumpHeight = 0;
+          jumpVelocity = 0;
+          if (developerFlyMode) {
+            CORE_PLANETARY_ENVIRONMENT.updateLocalPatch(groundPosition, false);
+          } else {
+            groundPosition = CORE_PLANETARY_ENVIRONMENT.getSurfacePosition(camera.position);
+            if (multiplayerRoom) {
+              const local = CORE_PLANETARY_ENVIRONMENT.toLocalCoordinates(groundPosition);
+              multiplayerRoom.send('set-position', { x: local.x, z: local.z });
+            }
+          }
+          event.preventDefault();
+        }
+        if (key === 'f') {
+          const nextCameraMode = cameraMode === 'firstPerson' ? 'thirdPerson' : 'firstPerson';
+          setCameraMode(nextCameraMode);
+          event.preventDefault();
+        }
+        if (key === 'm') openWorldMap();
+        if (key === 'm') event.preventDefault();
+        if (key === 'v') toggleGameplayWindow('environment', showEnvironmentalBriefing);
+        if (key === 'v') event.preventDefault();
+        if (key === 'c') { toggleGameplayWindow('character', showCharacterInfo); event.preventDefault(); }
+        if (key === 'i') { toggleGameplayWindow('inventory', showInventory); event.preventDefault(); }
+        if (key === 'k') toggleGameplayWindow('skills', showSkills);
+        if (key === 'k') event.preventDefault();
+        if (key === 'r') { toggleGameplayWindow('crafting', showCrafting); event.preventDefault(); }
+        if (key === 'escape') {
+          if (menuContextActive) closePanels();
+          else showMainMenu();
+          event.preventDefault();
+        }
+      }, true);
+
+      window.addEventListener('keyup', event => {
+        pressed.delete(String(event.key || '').toLowerCase());
+      }, true);
+
+      overlay?.addEventListener('click', event => {
+        if (event.target.closest('[data-overlay-close], [data-resume]')) { closePanels(); return; }
+        if (event.target.closest('[data-menu-back]')) { showMainMenu(); return; }
+        const menuTrigger = event.target.closest('[data-menu]');
+        if (menuTrigger) { showMenuSection(menuTrigger.dataset.menu || ''); }
+      });
+
+      document.getElementById('worldMapClose')?.addEventListener('click', () => {
+        mapOverlay?.classList.add('hidden');
+      });
     } catch (error) {
-      console.error('CORE test world initialization failed', error);
-      if (engine) engine.dispose();
-      showError(`The test world could not be initialized: ${error.message || error}`);
+      showError(error?.message || 'Unable to initialize the planetary world.');
     }
   }
+
+  window.addEventListener('beforeunload', () => {
+    disposed = true;
+    if (craftingPollTimer) clearInterval(craftingPollTimer);
+    disposeItemModelCanvas('worldInventoryItemModelPreview');
+    disposeItemModelCanvas('worldItemModelViewerCanvas');
+    canvas.removeEventListener('wheel', onCameraWheel, true);
+    try { multiplayerRoom?.leave?.(); } catch (_) {}
+    try {
+      if (sceneLifecycle) sceneLifecycle.dispose();
+      else { engine?.stopRenderLoop?.(); engine?.dispose?.(); }
+    } catch (_) {}
+  });
 
   start();
 })();

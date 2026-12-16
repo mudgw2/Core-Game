@@ -1,0 +1,17 @@
+CORE 0.1.305 — Local terrain face visibility
+
+Scope
+- Gives the local spherical terrain patch a dedicated clone of the existing surface material.
+- Disables back-face culling and enables two-sided lighting on that local material only.
+- Leaves the planet-wide surface material and all other meshes unchanged.
+- Preserves the existing radial triangle-winding correction and normal recalculation.
+
+Reason
+The 0.1.304 screenshot shows wedge-shaped areas where the terrain appears open from the camera. The local patch shares the planet shell material. This update makes the local patch render both face orientations, guarding against a front-face convention mismatch without changing terrain geometry, elevations, water, starter-island derivation, resources, or persistent world data.
+
+Validation
+- node --check player/planetary-environment.js: PASS
+- No live browser/in-game test performed.
+
+Install
+Replace player/planetary-environment.js with the file in this patch. Ensure the browser receives the updated script (hard refresh/cache-bust if needed).

@@ -1,0 +1,21 @@
+CORE 0.1.307 — Planetary terrain patch-follow update
+
+Files in this patch:
+- player/planetary-environment.js
+
+Changes:
+- Automatically checks the current and next surface position for patch recentering from moveOnSurface().
+- Also checks getSurfacePosition() and getRenderedSurfacePosition() so callers using those surface-support APIs keep the patch following the queried position.
+- Uses the existing 25%-of-half-width threshold. For a 512 km patch this is 64 km from its current center.
+- Keeps the existing batched requestAnimationFrame build and latest-center queue. The active mesh remains in use while replacement geometry is computed; the completed geometry buffers are committed synchronously in one JavaScript task.
+- Keeps SURFACE_SUPPORT_OFFSET_KM at 0.025 km (25 m) for analytic support and local terrain vertices. No extra offset is added by this patch.
+- Adds a finite-coordinate guard to updateLocalPatch().
+
+Important source limitation:
+The uploaded file named world.js is another copy of the planetary-environment module (it defines window.CORE_PLANETARY_ENVIRONMENT and repeats the same terrain functions). It is NOT the actual player/world.js integration file. It is deliberately excluded from this patch and must not be installed over player/world.js.
+
+This patch does not change world generation, UWP, starter-island data, resource records, character data, or persistent world files. It does not implement water locomotion or character collision integration in player/world.js; that requires the actual player/world.js source.
+
+Validation:
+- JavaScript syntax checked with Node.js.
+- No live browser/gameplay test performed.

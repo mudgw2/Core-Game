@@ -1,0 +1,24 @@
+CORE 0.1.302 — Planetary terrain relief and ground-support correction
+
+Scope
+- Improve local terrain relief and avatar support for the existing planetary surface.
+- Preserve World 01-5 identity, UWP, generated geography, mining records, and all persisted player/world data.
+
+Changes
+- Increase local terrain grid from 320 to 512 subdivisions across the 512 km patch (nominal 1 km vertex spacing).
+- Rebalance procedural detail frequencies to avoid injecting terrain features substantially smaller than the local mesh can represent.
+- Increase signed multi-scale landform amplitude so hills and valleys are visible rather than nearly flat.
+- Allow strong ridge systems to form real mountain elevation on high-hydrographics starter islands, where the old normalized-land threshold could prevent mountains from ever forming.
+- Bound generated land elevation to -0.35 km through 12 km; authored terrain modifications remain applied afterward.
+- Increase the shared terrain/avatar radial support datum from 25 m to 60 m to provide additional clearance above the rendered triangles.
+- Increase the world map raster from 360 x 180 to 720 x 360 samples, using the same deterministic surface sampler and color field as the local terrain.
+
+Validation
+- Node syntax checks passed for player/planetary-environment.js and player/world.js.
+- PHP syntax checks passed for config/version.php and tests/run.php.
+- Automated suite: 285 passed, 3 failed. The three remaining failures are present in the supplied source snapshot: item catalog expectation (raw_wood is present as an extra item), inventory-stack API exposure, and authenticated inventory-stack route registration. No terrain-related regression assertion failed.
+- No live browser or in-game visual test was possible in this environment.
+
+Installation
+- Extract this updated-files patch into the CORE project root, preserving paths and overwriting the listed files.
+- No storage records, world JSON, character JSON, item catalog JSON, or other persistent data are included.

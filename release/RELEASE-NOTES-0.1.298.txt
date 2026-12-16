@@ -1,0 +1,29 @@
+CORE 0.1.298 — World 01-5 mineral terrain and surface geology
+===============================================================
+
+Scope
+-----
+- Adds more frequent, broader mountain belts to exotic-atmosphere terrain profiles.
+- Adds a non-terrestrial mineral palette for exotic-atmosphere land surfaces; water coloration and UWP hydrographics remain unchanged.
+- Makes the planetary reference geography identify more mountain regions on exotic worlds.
+- Expands deterministic surface geology from five to ten stone/mineral extraction patches.
+- Places the five additional mineral-ridge patches across a wider local area around the existing surface anchor.
+- Retains stable IDs and the existing first five generated patch IDs. Existing depletion state continues to overlay generated baselines through MiningService.
+- Does not modify world/player JSON, UWP values, world IDs, grass generation, avatar movement, collision, or multiplayer.
+
+Regression target
+-----------------
+Universe 1337 / Constellation 01 / System 01 / World 01-5
+World 01-5 remains UWP X8B930D1 (exotic atmosphere B, hydrographics 9). The patch does not silently change its atmosphere or remove its UWP-indicated water.
+
+Validation
+----------
+- PHP syntax checks passed for changed PHP files and tests.
+- Node syntax check passed for player/planetary-environment.js.
+- Full automated suite: 281 passed, 3 failed.
+- The three failures are existing source-archive failures unrelated to this patch:
+  1. Item catalog expected 17 entries but raw_wood makes 18.
+  2. Inventory stack transaction API exposure assertion.
+  3. Inventory stack authenticated route assertion.
+- The new World 01-5 regression test passes: mountain regions present, exotic terrain threshold configured, ten deterministic geological nodes, and new nodes distributed beyond the original spawn cluster.
+- No live browser or live-server QA was performed.

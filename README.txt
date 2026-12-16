@@ -1,20 +1,15 @@
-CORE 0.1.90 — Deterministic System World Generation
+CORE Babylon.js 9.40.0 load correction
 
-PATCH CONTENTS
-This focused release adds deterministic Traveller-inspired world profiles to each generated star system and displays those profiles when a player selects a system in the gameplay map.
+Target: player/world.php
 
-WORLD PROFILES
-- Each system receives 1–9 deterministic world profiles derived from the universe seed and stable system ID.
-- Each profile has a stable world ID, name, orbital slot, classification, and eight-character Universal World Profile (UWP).
-- UWP components are exposed as structured fields: starport, size, atmosphere, hydrographics, population, government, law level, and technology level.
-- Repeated generation with the same seed and system ID produces identical profiles.
-- Existing universe JSON is not modified; worlds are derived at runtime, so no player-data migration is required.
+Replace the two Babylon.js script elements in the <head> with the contents of:
+  player/BABYLON-LOAD-FIX.php-snippet
 
-INSTALLATION
-1. Back up the current CORE source.
-2. Extract this patch into the application root, preserving directory paths.
-3. Do not replace or merge storage/, .git/, or player data.
-4. Confirm config/version.php reports 0.1.90.
-5. Run php tests/run.php and the browser QA endpoint from the trusted development/private network.
+Important:
+- Keep both Babylon script elements as ordinary (non-defer, non-async) scripts.
+- Keep them before diagnostics.js, appearance.js, planetary-environment.js, astronomical-environment.js and world.js.
+- The pinned 9.40.0 CDN paths must include the literal /v9.40.0/ segment.
+- If the pinned CDN request fails, the onerror handler retries the official unversioned CDN URL. This is a fallback only; successful pinned loading remains 9.40.0.
+- Do not add defer or async to Babylon core; dependent gameplay scripts must not run before window.BABYLON exists.
 
-This patch contains code and documentation only. It does not include account, character, universe, log, backup, secret, or Git data.
+This is a surgical load fix, not the full renderer overhaul. It does not change terrain generation or persistent game data.

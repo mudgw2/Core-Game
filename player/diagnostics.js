@@ -15,6 +15,41 @@
     events.push({time:new Date().toISOString(),type,detail:safe(detail)});
     if (events.length > MAX_EVENTS) events.splice(0, events.length - MAX_EVENTS);
   };
+  const redact = value => {
+    let text = typeof value === 'string' ? value : JSON.stringify(value);
+    text = String(text || '').replace(/("?(?:password|token|csrf|secret|cookie|authorization|session_id|api_key)"?\s*[:=]\s*")[^"]*/gi, '$1[REDACTED]')
+      .replace(/(Bearer\s+)[A-Za-z0-9._~+\/-]+/gi, '$1[REDACTED]')
+      .replace(/((?:password|token|csrf|secret|session_id|api_key)\s*[=:]\s*)[^\s,;]+/gi, '$1[REDACTED]')
+      .replace(/([?&](?:token|csrf|key|session)=)[^&\s]+/gi, '$1[REDACTED]');
+    return text.length > 12000 ? text.slice(0,12000) + '[truncated]' : text;
+  };
+  // Instrument same-origin CORE API traffic without consuming the caller's response body.
+  if (!window.__CORE_FETCH_DIAGNOSTICS__) {
+    window.__CORE_FETCH_DIAGNOSTICS__ = true;
+    const nativeFetch = window.fetch.bind(window);
+    window.fetch = async (input, init = {}) => {
+      let url = ''; try { url = new URL(typeof input === 'string' ? input : input.url, location.href).href; } catch (_) {}
+      const isApi = url.startsWith(location.origin) && /\/api\//i.test(new URL(url).pathname);
+      if (!isApi) return nativeFetch(input, init);
+      const clientRequestId = (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`);
+      const headers = new Headers(init.headers || (input instanceof Request ? input.headers : undefined));
+      headers.set('X-CORE-Client-Request-ID', clientRequestId);
+      const requestInit = {...init, headers};
+      const started = performance.now();
+      try {
+        const response = await nativeFetch(input, requestInit);
+        let body = '';
+        try { body = await response.clone().text(); } catch (_) {}
+        const serverRequestId = response.headers.get('X-CORE-Request-ID') || null;
+        if (!response.ok) push('api_request_failed', {url:new URL(url).pathname,method:requestInit.method || (input instanceof Request ? input.method : 'GET'),status:response.status,statusText:response.statusText,duration_ms:Math.round(performance.now()-started),client_request_id:clientRequestId,server_request_id:serverRequestId,response_body:redact(body)});
+        else push('api_request_completed', {url:new URL(url).pathname,status:response.status,duration_ms:Math.round(performance.now()-started),client_request_id:clientRequestId,server_request_id:serverRequestId});
+        return response;
+      } catch (error) {
+        push('api_network_failure', {url:url ? new URL(url).pathname : '[unresolved]',duration_ms:Math.round(performance.now()-started),client_request_id:clientRequestId,error:{name:error?.name,message:error?.message,stack:error?.stack}});
+        throw error;
+      }
+    };
+  }
   const vector = v => v && Number.isFinite(v.x) ? {x:v.x,y:v.y,z:v.z} : null;
   const snapshotScene = (scene, label) => {
     if (!scene) return null;
@@ -73,6 +108,13 @@
             scripts:[...document.scripts].map(s=>({src:s.src||'inline',loaded:!!s.src&&!!s.sheet})).filter(s=>s.src!=='inline')}}};
     },
     async download() { const report=api.collect(); const blob=new Blob([JSON.stringify(report,null,2)],{type:'application/json'}); const url=URL.createObjectURL(blob); const a=document.createElement('a');a.href=url;a.download=`CORE-diagnostics-${report.report_id}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);return report; },
+    async selfTest() {
+      const response = await fetch(`${document.body.dataset.apiRoot||''}/api/diagnostics-self-test.php`, {method:'POST',credentials:'same-origin',headers:{'Accept':'application/json','X-CORE-CSRF':document.body.dataset.csrfToken||''}});
+      const result = await response.json().catch(()=>({ok:false,error:{code:`HTTP ${response.status}`}}));
+      if (!response.ok || !result.ok) throw new Error(result.error?.code || `HTTP ${response.status}`);
+      push('diagnostics_self_test_passed', result.diagnostics);
+      return result;
+    },
     async submit() {
       const report=api.collect(); const response=await fetch(`${document.body.dataset.apiRoot||''}/api/diagnostics-report.php`,{
         method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json','X-CORE-CSRF':document.body.dataset.csrfToken||''},
@@ -91,10 +133,11 @@
   document.addEventListener('visibilitychange',()=>push('visibility_change',{state:document.visibilityState}));
   const originalConsoleError=console.error.bind(console);
   console.error=(...args)=>{push('console_error',{arguments:args.map(safe)});originalConsoleError(...args);};
-  push('diagnostics_initialized',{href:location.pathname});
+  push('diagnostics_initialized',{href:location.pathname,core_version:document.querySelector('.build-tag')?.textContent?.trim()||'unknown',world_id:document.body.dataset.worldId||''});
   document.addEventListener('DOMContentLoaded',()=>{
     const status=document.getElementById('diagnosticsStatus');
     document.getElementById('diagnosticsDownload')?.addEventListener('click',async()=>{try{await api.download();if(status)status.textContent='Diagnostic JSON downloaded.';}catch(e){if(status)status.textContent=`Download failed: ${e.message}`;}});
+    document.getElementById('diagnosticsSelfTest')?.addEventListener('click',async()=>{try{const result=await api.selfTest();if(status)status.textContent=`Logger self-test ${result.diagnostics.ok?'passed':'failed'} (${result.diagnostics.test_id}).`;}catch(e){if(status)status.textContent=`Logger self-test failed: ${e.message}`;}});
     document.getElementById('diagnosticsSubmit')?.addEventListener('click',async()=>{const button=document.getElementById('diagnosticsSubmit');try{button.disabled=true;if(status)status.textContent='Submitting diagnostic report…';const result=await api.submit();if(status)status.textContent=`Saved. Report ID: ${result.report_id}`;}catch(e){if(status)status.textContent=`Submission failed: ${e.message}. Download the JSON and keep it for review.`;}finally{button.disabled=false;}});
   });
 })();

@@ -1,9 +1,26 @@
-CORE 0.1.238 — Updated-files-only patch
+CORE 0.1.317 — Ocean shader compile fix
 
-Purpose: Fix the Characters Workbench showing “No universe selected” after an administrator has selected a universe with Manage.
+Files:
+- player/planetary-environment.js
+- config/version.php
+- tests/run.php
 
-Root cause: assets/admin.js declared async function refreshCharacters() twice. The later legacy all-universe registry declaration shadowed the earlier managed-universe loader. applySelectedUniverse() therefore called the wrong function, and the visible Refresh button also had a duplicate legacy handler.
+Fix:
+- Removes the duplicated tangentB declaration in the coreOcean vertex shader.
+- Adds a regression test requiring exactly one tangentB declaration and verifies
+  that the tangent basis remains used for displaced-water normal estimation.
+- Bumps the application version to 0.1.317 for browser cache invalidation.
 
-Fix: Keep one refreshCharacters() declaration, which uses api/admin-characters.php?universe_id=... and explicitly requires currentUniverseId. Remove the conflicting global registry loader and rebind the hidden legacy refresh control to the scoped loader.
+Validation:
+- PHP syntax checks passed for tests/run.php and config/version.php.
+- Full automated QA: 290 passed, 0 failed.
 
-Install by extracting into the active /var/www/html/core-game directory, preserving paths and allowing overwrites. This patch updates the release version to 0.1.238.
+Important:
+- This patch fixes the GLSL compile error shown in the browser console.
+- It does NOT claim to fix the separate POST /api/world-clock.php 503.
+  That endpoint logs the underlying storage/lock failure server-side. The exact
+  runtime cause cannot be established from the browser console alone.
+- No world generation, world records, player data, or content catalog files
+  are changed.
+
+Install by extracting into the CORE application root, preserving paths.

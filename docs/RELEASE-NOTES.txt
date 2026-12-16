@@ -1,0 +1,17 @@
+CORE 0.1.309 — Updated files patch
+
+File: player/world.js
+
+Change:
+- Isolates CORE_ASTRONOMICAL_ENVIRONMENT.create() behind a guarded initialization boundary.
+- Validates that the Babylon scene exposes getUniqueId before invoking the optional astronomy layer.
+- If astronomy construction throws (including the reported “this._scene.getUniqueId is not a function” error), the exception is logged with its stack and the planetary world continues initializing without astronomical presentation/time HUD updates.
+- No changes to planetary terrain generation, world identity, UWP, persistent world data, character data, or multiplayer state.
+
+Verification:
+- JavaScript syntax check passed with Node.js.
+- ZIP contents verified.
+- Browser/runtime verification has not been performed.
+
+Purpose:
+This is a containment patch to prevent the optional astronomy subsystem from aborting the entire world initialization. The logged stack should identify the failing astronomy call path for a targeted permanent correction.

@@ -1,0 +1,8 @@
+CORE 0.1.311 updated-files patch
+
+Replace these files:
+- player/world.js
+- config/version.php
+- release/RELEASE-NOTES-0.1.311.txt
+
+No storage, world, character, inventory, item catalogue, or user data files are included.

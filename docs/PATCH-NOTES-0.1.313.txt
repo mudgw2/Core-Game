@@ -1,0 +1,57 @@
+CORE 0.1.313 — Diagnostics and logging reliability patch
+Baseline: CORE 0.1.312 (admin(3).zip)
+
+UPDATED FILES ONLY. No universe, character, account, inventory, item catalog,
+world state, or other mutable JSON data is included or replaced.
+
+Files:
+- bootstrap.php
+- app/Core/Logger.php
+- app/Http/Router.php
+- app/Modules/ModuleRegistry.php
+- api/diagnostics-report.php
+- api/diagnostics-self-test.php (new)
+- player/diagnostics.js
+- player/world.js
+- player/world.php
+- player/game.php
+- config/version.php
+
+Changes:
+1. CORE-owned structured logging. Primary core.log plus focused php-errors,
+   exceptions, fatal-errors, browser-errors, api-errors, world-runtime, and
+   diagnostics channels. Logger writes do not fall back to Apache/PHP error_log.
+   A logger-fallback.log is attempted beside the primary log if a write fails.
+2. Request correlation: server request ID response header and JSON error field;
+   client request ID is attached to API requests and included in server log context.
+3. PHP warning/notice capture, uncaught exception traces, previous-exception chain,
+   fatal shutdown capture, execution-stage context.
+4. Router errors include request ID and full server-side exception chain logging.
+   Module boot logs the original exception before wrapping it.
+5. Browser diagnostics record API status, timing, redacted response body, client
+   and server request IDs, network failures, world initialization milestones,
+   Babylon scene snapshot, window errors and unhandled promise rejections.
+6. Diagnostic report endpoint sanitizes sensitive fields, omits account ID,
+   limits payload size, and logs storage failures internally.
+7. Authenticated/CSRF-protected “Test Logs” action calls the new self-test endpoint.
+   It writes a test record into each required channel and returns per-channel status.
+
+Verification performed against the extracted 0.1.312 source:
+- PHP syntax checks: PASS for all 9 changed PHP files.
+- Node syntax checks: PASS for player/diagnostics.js and player/world.js.
+- Logger isolated self-test: PASS; all 8 channels writable and test records created.
+- Exception-chain test: PASS; previous exception recorded.
+- Redaction check: PASS; test token string absent from generated logs.
+
+Not claimed / still requires live-server verification:
+- Full existing CORE QA suite was not run in a live Apache/PHP environment.
+- Browser/API end-to-end report submission and permission behavior must be
+  verified on the target host using the in-game Test Logs button.
+- PHP cannot log failures that occur before PHP executes (e.g. web server rejects
+  the request before the application starts). No external server log is required
+  for errors that reach CORE's PHP runtime.
+
+Deployment: extract this patch into the CORE installation root, preserving paths.
+Do not replace the project ZIP or any storage/data or config/content JSON files.
+After deployment, open the world, use Diagnostics → Test Logs, then submit a
+browser diagnostic report if the original server error recurs.

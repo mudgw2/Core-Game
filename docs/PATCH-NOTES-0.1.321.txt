@@ -1,0 +1,15 @@
+CORE 0.1.321 — Updated-files-only patch
+
+BASE: CORE 0.1.320
+
+Install without CLI:
+1. Extract this archive directly into the existing CORE application root.
+2. Preserve the folder structure and allow the seven listed files to be overwritten.
+3. Refresh the CORE browser tab with Ctrl+F5.
+
+This patch intentionally contains no installer command and no mutable game data. It does not regenerate worlds or replace any JSON records.
+
+Updated files are listed in update/UPDATE-MANIFEST-0.1.321.txt.
+Release notes: release/RELEASE-NOTES-0.1.321.txt.
+
+The archive is built against the exact 0.1.320 files from admin(9).zip. If your live files have been locally modified since that source snapshot, do not overwrite those files blindly.

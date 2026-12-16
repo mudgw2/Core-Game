@@ -5,6 +5,7 @@ namespace Core\Modules;
 
 use RuntimeException;
 use Throwable;
+use Core\Core\Logger;
 
 /** Registers modules, validates dependencies, and boots them in dependency order. */
 final class ModuleRegistry
@@ -62,6 +63,7 @@ final class ModuleRegistry
                 $this->bootOrder[] = $name;
             }
         } catch (Throwable $e) {
+            Logger::exception('Module boot failed', $e, ['execution_stage' => 'module_boot', 'module' => $name ?? null]);
             // Do not retry a partially booted registry: module boot may have side effects.
             throw new RuntimeException('Module boot failed; inspect the original exception for details.', 0, $e);
         }

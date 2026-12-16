@@ -1,0 +1,22 @@
+CORE 0.1.300 — Planetary map resolution and terrain face integrity
+
+Planetary map
+- Increased global map sampling from 144 x 72 (2.5-degree cells) to 360 x 180 (1-degree cells).
+- Map pixels are sampled from the same deterministic surface sampler used by the local terrain, so the global water/land mask and broad terrain palette remain tied to the same world field.
+- The map is rasterized to a single image embedded in SVG, avoiding tens of thousands of individual SVG nodes.
+
+Terrain geometry
+- Local coastline clipping can produce independently triangulated faces. Every resulting triangle is now checked against its own radial direction rather than assuming the first triangle establishes winding for the entire mesh.
+- Reversed faces are corrected before Babylon back-face culling. Degenerate/non-finite faces are excluded, and normals are recomputed from the corrected indices.
+- Terrain build diagnostics now include corrected and discarded face counts.
+
+World 01-5 preservation
+- Regression target: Universe 1337 / Constellation 01 / System 01 / World 01-5.
+- UWP remains X8B930D1: exotic atmosphere B and hydrographics 9. Water and the runtime-derived starter island remain present.
+- World identity, seed, mining deposits, depletion state, characters, inventories, and all persistent records are unchanged.
+
+Validation
+- JavaScript syntax: PASS.
+- PHP syntax: PASS.
+- Automated tests: 284 PASS / 3 FAIL. The three failures are pre-existing item-catalog expected-count and inventory-stack API exposure/routing assertions.
+- No live browser QA was performed. Confirm map/terrain visual alignment and mountain-face closure in the browser after installation.

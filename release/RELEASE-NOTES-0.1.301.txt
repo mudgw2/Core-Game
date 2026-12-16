@@ -1,0 +1,30 @@
+CORE 0.1.301 — Continuous Local Terrain Grid
+===============================================
+
+- The local land mesh now retains every vertex and triangle from its original
+  regular grid instead of clipping and re-triangulating each land triangle at
+  the coastline.
+- Elevation and surface color are sampled onto that continuous grid from the
+  existing deterministic planetary surface field.
+- The local water/surf mesh remains separately clipped to the generated
+  water classification and coastal wash band.
+- The continuous land grid includes bathymetry below sea level; the water
+  surface covers it offshore. This avoids open terrain boundaries at every
+  coastline crossing.
+- Existing per-face outward winding validation and normal recalculation are
+  retained.
+- Updated regression assertions require continuous land topology and clipped
+  water presentation.
+
+Validation:
+- PHP syntax check: passed.
+- JavaScript syntax check: passed.
+- Automated suite: 284 passed, 3 failed. The three failures are the same
+  existing item-catalog count and inventory-stack API/routing assertions
+  present in the 0.1.300 source baseline. No new test failures were observed.
+- No live browser or in-game visual QA was performed.
+
+Preservation:
+- No persistent world/player data is modified.
+- No UWP, world ID, mining deposit, avatar, movement, multiplayer, or grass
+  system changes are included.

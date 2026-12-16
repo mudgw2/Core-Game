@@ -32,7 +32,7 @@ final class ItemCatalogMigrationService
         }
 
         // Share the same lock as ContentManagementService so migrations cannot race edits.
-        $lock = @fopen($this->contentDir . '/.content-management.lock', 'c+');
+        $lock = \Core\Storage\LockFile::open($this->contentDir . '/.content-management.lock');
         if ($lock === false) throw new RuntimeException('Could not open the content management lock.');
         try {
             if (!flock($lock, LOCK_EX)) throw new RuntimeException('Could not acquire the content management lock.');

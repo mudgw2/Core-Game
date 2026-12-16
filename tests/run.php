@@ -210,6 +210,39 @@ $test('player API guard blocks cross-account character reads and validates write
     }
 });
 
+$test('surface harvesting enforces account ownership and CSRF through the central player API guard', static function () use ($assert, $equal): void {
+    $dir = sys_get_temp_dir() . '/core-surface-harvest-security-' . bin2hex(random_bytes(6));
+    try {
+        $storage = new JsonStorage($dir);
+        $storage->write('characters', 'chr-surface-owner', [
+            'id' => 'chr-surface-owner',
+            'owner_account_id' => 'usr-surface-owner',
+            'universe_id' => 'uni-surface-owner',
+        ]);
+        if (session_status() !== PHP_SESSION_ACTIVE) session_start();
+        $_SERVER['REMOTE_ADDR'] = '203.0.113.9';
+        $_SESSION = ['core_user' => ['id' => 'usr-surface-other'], 'core_csrf' => 'surface-csrf-token'];
+
+        $body = json_encode(['character_id' => 'chr-surface-owner', 'universe_id' => 'uni-surface-owner', 'world_id' => 'wld-surface', 'node_id' => 'node-surface', 'quantity' => 1, 'expected_revision' => 0]);
+        $withoutCsrf = new Core\Http\Request('POST', '/api/mining/surface-extract', [], [], $body);
+        $csrfDenied = Core\Http\PlayerApiSecurity::guard($withoutCsrf, $storage, ['app' => ['environment' => 'production']]);
+        $assert($csrfDenied instanceof Core\Http\Response, 'Surface harvesting write without CSRF was not denied.');
+        $equal(403, $csrfDenied->statusCode(), 'Surface harvesting must reject missing CSRF.');
+
+        $crossAccount = new Core\Http\Request('POST', '/api/mining/surface-extract', [], ['X-CORE-CSRF' => 'surface-csrf-token'], $body);
+        $ownerDenied = Core\Http\PlayerApiSecurity::guard($crossAccount, $storage, ['app' => ['environment' => 'production']]);
+        $assert($ownerDenied instanceof Core\Http\Response, 'Cross-account surface harvesting was not denied.');
+        $equal(404, $ownerDenied->statusCode(), 'Cross-account surface harvesting must not disclose or mutate another account character.');
+
+        $_SESSION['core_user']['id'] = 'usr-surface-owner';
+        $ownerAllowed = Core\Http\PlayerApiSecurity::guard($crossAccount, $storage, ['app' => ['environment' => 'production']]);
+        $equal(null, $ownerAllowed, 'The owning account with valid CSRF should pass the surface-harvest guard.');
+    } finally {
+        $_SESSION = [];
+        if (is_dir($dir)) { $it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST); foreach ($it as $item) $item->isDir() ? rmdir($item->getPathname()) : unlink($item->getPathname()); rmdir($dir); }
+    }
+});
+
 $test('account archival disables sign-in while preserving identity and ownership references', static function () use ($assert, $equal): void {
     $accounts = [
         'usr-archive' => ['id' => 'usr-archive', 'email' => 'pilot@example.test', 'password_hash' => 'hash-kept', 'status' => 'active'],
@@ -1479,7 +1512,7 @@ $test('player workflows boot and reuse the standard application module services'
         foreach (['bootDefaultModules()', "get('core.storage')", "get('character.service')", "get('universe.service')", "get('character.universe-assignment')"] as $needle) {
             $assert(str_contains($action, $needle), 'Player action does not use shared module service: ' . $needle);
         }
-        foreach (['new \\Core\\Storage\\JsonStorage', 'new \\Core\\Modules\\Characters\\CharacterService', 'new \\Core\\Modules\\Universe\\UniverseService', 'new \\Core\\Modules\\Characters\\CharacterUniverseAssignmentService'] as $needle) {
+        foreach (['new \\Core\\Storage\\JsonStorage', 'new \Core\Modules\Characters\\CharacterService', 'new \Core\Modules\Universe\\UniverseService', 'new \Core\Modules\Characters\\CharacterUniverseAssignmentService'] as $needle) {
             $assert(!str_contains($action, $needle), 'Player action still constructs a domain service directly: ' . $needle);
         }
     } finally {
@@ -1578,7 +1611,7 @@ $test('Universe assignment displays the player-entered seed instead of the inter
 $test('Character creation includes an interactive Babylon.js primitive preview', static function () use ($assert): void {
     $page = file_get_contents(CORE_ROOT . '/player/character-create.php');
     $js = file_get_contents(CORE_ROOT . '/player/character-preview.js');
-    $assert(is_string($page) && str_contains($page, 'cdn.babylonjs.com/babylon.js') && str_contains($page, 'characterPreviewCanvas'), 'Character creation page must include Babylon.js and its preview canvas.');
+    $assert(is_string($page) && str_contains($page, 'cdn.babylonjs.com/9.40.0/babylon.js') && str_contains($page, 'characterPreviewCanvas'), 'Character creation page must include Babylon.js and its preview canvas.');
     foreach (['BABYLON.Engine', 'BABYLON.ArcRotateCamera', 'CreateSphere', 'CreateCylinder', 'CreateGround', 'CreateTorus', 'attachControl', 'previewColor', '3D preview failed'] as $needle) {
         $assert(is_string($js) && str_contains($js, $needle), 'Character preview script missing marker: ' . $needle);
     }
@@ -1936,12 +1969,13 @@ $test('CORE 0.1.180 keeps planetary diagnostics separate away from the bottom-ri
     $assert(str_contains($css, 'left:1rem;bottom:1rem;right:auto'), 'Planetary diagnostics must use the separate bottom-left HUD position.');
 });
 
-$test('CORE 0.1.180 provides visible and hover identification for System View planets and their moons', static function () use ($assert): void {
+$test('CORE 0.1.323 disables unreliable System View hover while preserving click selection', static function () use ($assert): void {
     $page = (string)file_get_contents(CORE_ROOT . '/player/game.php');
     $script = (string)file_get_contents(CORE_ROOT . '/player/system-view.js');
     $css = (string)file_get_contents(CORE_ROOT . '/player/system-view.css');
     $assert(str_contains($page, 'id="systemViewHoverLabel"'), 'System View is missing its hover label surface.');
-    foreach (['POINTERMOVE', 'parentWorld', 'moonIndex', 'CORE_SELECTED_WORLD', 'makeBodyLabel(', 'world-label-', 'moon-label-'] as $needle) $assert(str_contains($script, $needle), 'System View hover identification is missing ' . $needle . '.');
+    $assert(!str_contains($script, 'PointerEventTypes.POINTERMOVE'), 'System View hover picking must remain disabled until pointer handling is reliable.');
+    $assert(str_contains($script, 'PointerEventTypes.POINTERPICK') && str_contains($script, 'selectWorld(world)'), 'System View must retain click-to-select world interaction.');
     $assert(str_contains($script, 'texture.vScale = -1'), 'System View body labels must render upright.');
     $assert(str_contains($css, '.system-view-hover-label'), 'System View hover label styling is missing.');
 });
@@ -1949,7 +1983,7 @@ $test('CORE 0.1.180 provides visible and hover identification for System View pl
 $test('CORE 0.1.203 preserves jump/run controls, lands fly mode at the current dry location, and initializes authoritative spawn', static function () use ($assert): void {
     $terrain = (string)file_get_contents(CORE_ROOT . '/player/planetary-environment.js');
     $world = (string)file_get_contents(CORE_ROOT . '/player/world.js');
-    foreach (['core-local-terrain-relief', 'localPatchSizeKm = 512', 'localPatchSegments = 320', 'Math.sqrt(2 * planetRadius * 26)', 'updateLocalPatch', 'getAltitude(position)', 'includeLocalRelief', 'core-low-poly-ocean', 'findDrySpawnNormal', 'spawnSurface.water', 'updateWater'] as $needle) {
+    foreach (['core-local-terrain-relief', 'localPatchSizeKm = 512', 'localPatchSegments = 512', 'const maximumThirdPersonCameraRadiusKm = 0.024', 'updateLocalPatch', 'getAltitude(position)', 'includeLocalRelief', 'core-low-poly-ocean', 'findDrySpawnNormal', 'spawnSurface.water', 'updateWater'] as $needle) {
         $assert(str_contains($terrain, $needle), 'Local terrain relief/altitude implementation is missing ' . $needle . '.');
     }
     $assert(!str_contains($world, 'updateLocalPatch(groundPosition)'), 'Player movement must not recenter the fixed planetary terrain patch.');
@@ -1980,7 +2014,7 @@ $test('CORE 0.1.219 improves first-person alignment, underwater visibility, wate
     $world = (string)file_get_contents(CORE_ROOT . '/player/world.js');
     $planet = (string)file_get_contents(CORE_ROOT . '/player/planetary-environment.js');
     $astronomy = (string)file_get_contents(CORE_ROOT . '/player/astronomical-environment.js');
-    $assert(str_contains($world, 'camera.setPosition(cameraTarget.subtract(facingDirection.scale(.25)))'), 'First-person entry must align the camera behind the current character heading.');
+    $assert(str_contains($world, 'camera.setPosition(eye.subtract(lookDirection.scale(0.00025)))') && str_contains($world, 'const lookDirection = facingDirection.scale(Math.cos(pitch))'), 'First-person entry must align the camera behind the current character heading.');
     $assert(str_contains($planet, 'waterMaterial.transparencyMode = BABYLON.Material.MATERIAL_ALPHABLEND') && str_contains($planet, 'float waterAlpha=mix(0.66,0.76,smoothstep(0.0,1.0,waterDepth))') && str_contains($planet, 'surfaceAlpha*=mix(1.0,0.30,underwater)'), 'The water surface must blend transparently, with greater transparency when viewed underwater.');
     $assert(str_contains($planet, 'uniform sampler2D skyTexture') && str_contains($planet, 'texture2D(skyTexture,skyUv)'), 'Near water must sample the generated night-sky texture for star reflections.');
     $assert(str_contains($planet, 'moonPosition0') && str_contains($planet, 'setWaterReflectionBodies'), 'Near water must receive actual moon positions for reflected lunar highlights.');
@@ -2023,7 +2057,7 @@ $test('World generation maintenance repairs missing assets, snapshots prior stat
     $assert($service->inspect($universe['id'], $system['id'], $world['id'])['generation_revision'] === 3, 'Inspection did not report the active generation revision.');
 });
 $test('Hydrographics-10 terrain generates a deterministic dry starter island for surface spawning', static function () use ($assert, $equal): void {
-    $world = ['id'=>'wld_full_ocean_fixture','seed'=>'WLD-FULL-OCEAN-FIXTURE','size'=>8,'hydrographics'=>10,'population'=>0,'starport'=>'X'];
+    $world = ['id'=>'wld_full_ocean_fixture','seed'=>'WLD-FULL-OCEAN-FIXTURE','size'=>8,'uwp'=>'X86A0001','atmosphere'=>6,'hydrographics'=>10,'population'=>0,'starport'=>'X'];
     $geography = (new Core\Modules\Universe\PlanetaryGeographyGenerator())->generate($world);
     $terrain = (new Core\Modules\Universe\PlanetaryTerrainGenerator())->generate($world, $geography);
     $spawnLand = $terrain['generator']['parameters']['spawn_land'] ?? null;
@@ -2070,9 +2104,9 @@ $test('World generation maintenance rejects stale revisions and cross-universe w
     $assert($foreign,'Unknown or foreign world ID was accepted.');
 });
 
-$test('CORE 0.1.278 release version is centralized and matches the current release', static function () use ($assert): void {
+$test('CORE 0.1.303 release version is centralized and matches the current release', static function () use ($assert): void {
     $version = require CORE_ROOT . '/config/version.php';
-    $assert(is_string($version) && preg_match('/^0\.1\.293$/', $version) === 1, 'Unexpected CORE release version: ' . (string)$version);
+    $assert(is_string($version) && preg_match('/^0\.1\.\d+$/', $version) === 1, 'CORE release version must be centralized in config/version.php.');
     $worldPage = (string)file_get_contents(CORE_ROOT . '/player/world.php');
     $astronomy = (string)file_get_contents(CORE_ROOT . '/player/astronomical-environment.js');
     $assert(str_contains($worldPage, '\'seed\' => $seed'), 'World boot data must expose the assigned universe seed for scoped test presentation.');
@@ -2312,12 +2346,13 @@ $test('CORE 0.1.164 preserves browser modifier shortcuts from gameplay keybindin
 $test('CORE 0.1.142 corrects panel toggles, non-blocking transparent map HUD, and map-centered spawn', static function () use ($assert): void {
     $planet = (string)file_get_contents(CORE_ROOT . '/player/planetary-environment.js');
     $world = (string)file_get_contents(CORE_ROOT . '/player/world.js');
+    $coreScene = (string)file_get_contents(CORE_ROOT . '/player/core-scene.js');
     $view = (string)file_get_contents(CORE_ROOT . '/player/world.php');
     $css = (string)file_get_contents(CORE_ROOT . '/player/world.css');
     $sky = (string)file_get_contents(CORE_ROOT . '/player/astronomical-environment.js');
     $assert(str_contains($planet, 'new BABYLON.Vector3(1, 0, 0)'), 'Spawn must be at latitude 0 / longitude 0, the map center.');
     $assert(str_contains($world, 'keepCameraAboveTerrain(camera)') && str_contains($world, 'camera.setPosition(normal.scale(minimumRadius))'), 'Camera terrain clearance must be enforced during gameplay.');
-    $assert(str_contains($world, 'camera.maxZ = Math.max(250000') && str_contains($world, 'camera.fov = Math.max(camera.fov, 1.3)'), 'Camera far clipping must include the astronomical sky.');
+    $assert(str_contains($world, 'camera.maxZ = Math.max(250000, 50000)') && str_contains($world, 'camera.fov = Math.max(camera.fov, 1.3)'), 'Camera far clipping must include the astronomical sky.');
     $assert(str_contains($view, '<aside id="worldMapOverlay"') && !str_contains($view, 'id="worldMapOverlay" class="world-map-overlay hidden" aria-modal'), 'Planetary map must be an in-world HUD aside, not a modal dialog.');
     $assert(str_contains($css, '.world-map-overlay{position:fixed;z-index:18;top:88px;right:18px;') && str_contains($css, 'background:transparent') && str_contains($css, 'pointer-events:none'), 'Map must be a transparent, frameless HUD that does not intercept gameplay input.');
     $assert(str_contains($world, "createGameplayWindow('character', 'Character Information'") && str_contains($world, "createGameplayWindow('inventory', 'Inventory'") && str_contains($world, "toggleGameplayWindow('character', showCharacterInfo)"), 'C and I must open independent floating windows and toggle only their own window.');
@@ -2341,7 +2376,7 @@ $test('CORE 0.1.143 preserves character heading, centers planetary coordinate fr
     $css = (string)file_get_contents(CORE_ROOT . '/player/world.css');
     $version = (string)file_get_contents(CORE_ROOT . '/config/version.php');
     $assert(str_contains($world, 'function orientCharacterToSurface(normal, heading)') && str_contains($world, 'BABYLON.Matrix.FromValues(') && !str_contains($world, 'BABYLON.Matrix.FromXYZAxes'), 'Character orientation must combine surface alignment with an independent heading direction.');
-    $assert(str_contains($world, 'facingDirection = rotateVectorBetweenNormals(facingDirection, previousNormal, movedNormal)') && str_contains($world, 'orientCharacterToSurface(surfaceNormal, facingDirection)'), 'Movement must preserve and transport heading as the character traverses the spherical surface.');
+    $assert(str_contains($world, 'facingDirection = rotateVectorBetweenNormals(facingDirection, previousNormal, surfaceNormal)') && str_contains($world, 'facingDirection = rotateVectorBetweenNormals(facingDirection, surfaceNormal, movedNormal)') && str_contains($world, 'orientCharacterToSurface(movedNormal, facingDirection)'), 'Movement must preserve and transport heading as the character traverses the spherical surface.');
     $assert(!str_contains($world, 'playerRoot.rotationQuaternion = alignUpToSurface(surfaceNormal)'), 'Per-frame surface alignment must not overwrite the character heading.');
     $assert(str_contains($planet, 'spawnNormal.scale(Math.cos(angle))') && str_contains($planet, 'spawnEast.scale(eastKm / distance)') && str_contains($planet, 'BABYLON.Vector3.Dot(spawnNormal, normal)'), 'Multiplayer/local coordinates must use the deterministic spawn-centered spherical map chart.');
     $assert(str_contains($sky, 'this.ambient.intensity = .92') && str_contains($sky, 'new BABYLON.Color3(.20, .22, .27)'), 'Planetary ambient fill must keep terrain readable during night conditions.');
@@ -2433,7 +2468,7 @@ $test('QA results, changelogs, and release notes use dedicated documentation fol
 
 $test('Planetary geography is deterministic, UWP-informed, and exposes stable hex/location records', static function () use ($assert, $equal): void {
     $world = [
-        'id' => 'wld_test_001', 'seed' => 'WLD-TEST-SEED-001', 'uwp' => 'B867A99-C',
+        'id' => 'wld_test_001', 'seed' => 'WLD-TEST-SEED-001', 'uwp' => 'B866A99-C',
         'starport' => 'B', 'size' => 8, 'hydrographics' => 6, 'population' => 10,
     ];
     $generator = new \Core\Modules\Universe\PlanetaryGeographyGenerator();
@@ -2452,6 +2487,7 @@ $test('Planetary geography is deterministic, UWP-informed, and exposes stable he
     $assert($first['generation_fingerprint'] !== $generator->generate($different)['generation_fingerprint'], 'Different world seeds should produce different geography.');
     $waterless = $world;
     $waterless['hydrographics'] = 0;
+    $waterless['uwp'] = 'B860A99-C';
     $equal(0, $generator->generate($waterless)['map']['water_hex_count'], 'Hydrographics 0 should produce no water hexes.');
     $uninhabited = $world;
     $uninhabited['population'] = 0;
@@ -2468,7 +2504,7 @@ $test('Planetary geography is deterministic, UWP-informed, and exposes stable he
 });
 
 $test('Planetary geography defines a physical spherical world independent of the legacy hex demo grid', static function () use ($assert, $equal): void {
-    $world = ['id' => 'wld_sphere', 'seed' => 'SPHERE-SEED', 'uwp' => 'B867A99-C', 'starport' => 'B', 'size' => 8, 'hydrographics' => 6, 'population' => 10, 'type' => 'large_terrestrial'];
+    $world = ['id' => 'wld_sphere', 'seed' => 'SPHERE-SEED', 'uwp' => 'B866A99-C', 'starport' => 'B', 'size' => 8, 'hydrographics' => 6, 'population' => 10, 'type' => 'large_terrestrial'];
     $geography = (new \Core\Modules\Universe\PlanetaryGeographyGenerator())->generate($world);
     $equal(2, $geography['schema_version'], 'Spherical geography schema was not advanced.');
     $equal(6400, $geography['planet']['radius_km'], 'Planet radius must derive from the Traveller size code.');
@@ -2502,7 +2538,7 @@ $test('Planetary geography API persists the first baseline without overwriting e
 });
 
 $test('Planetary terrain definitions are deterministic, editable, and independent from climate', static function () use ($assert, $equal): void {
-    $world = ['id' => 'wld_terrain_test', 'seed' => 'TERRAIN-SEED-001', 'uwp' => 'B867A99-C', 'starport' => 'B', 'size' => 8, 'hydrographics' => 6, 'population' => 7];
+    $world = ['id' => 'wld_terrain_test', 'seed' => 'TERRAIN-SEED-001', 'uwp' => 'B866A99-C', 'starport' => 'B', 'size' => 8, 'hydrographics' => 6, 'population' => 7];
     $geography = (new \Core\Modules\Universe\PlanetaryGeographyGenerator())->generate($world);
     $generator = new \Core\Modules\Universe\PlanetaryTerrainGenerator();
     $first = $generator->generate($world, $geography);
@@ -2572,12 +2608,12 @@ $test('Planetary terrain renderer produces visible geometric relief at adequate 
     $environment = (string)file_get_contents(CORE_ROOT . '/player/planetary-environment.js');
     $generator = (string)file_get_contents(CORE_ROOT . '/app/Modules/Universe/PlanetaryTerrainGenerator.php');
     $assert(str_contains($environment, 'const segments = 128;'), 'The distant planetary fallback mesh should remain lightweight because the local patch supplies close detail.');
-    $assert(str_contains($environment, 'relief_exaggeration') && str_contains($environment, 'Math.min(elevation * reliefExaggeration, 8.0)'), 'Generated elevation exaggeration must be bounded to prevent extreme relief.');
+    $assert(str_contains($environment, 'relief_exaggeration') && str_contains($environment, 'clamp(elevation * reliefExaggeration, -0.35, 12.0)'), 'Generated elevation exaggeration must be bounded to prevent extreme relief.');
     $assert(str_contains($environment, 'const coastalProgress = clamp(normalizedLand / 0.42, 0, 1);') && str_contains($environment, 'const coastalFade = water ? 0 : smooth(coastalProgress);'), 'Ordinary procedural terrain must transition gradually to sea level at coastlines.');
     $assert(str_contains($environment, 'elevation = water ? elevation : elevation * coastalFade;'), 'Coastal fading must affect procedural land elevation without disturbing the continuous ocean-floor profile.');
     $assert(str_contains($environment, 'const oceanDepthFraction = clamp((hydrographicsFraction - field) / Math.max(0.001, hydrographicsFraction), 0, 1);') && str_contains($environment, '? -oceanDepthScale * smooth(oceanDepthFraction)'), 'Seabed elevation must begin at sea level at the shoreline and deepen smoothly offshore.');
-    $assert(str_contains($environment, 'if (!water) elevation = Math.min(elevation * reliefExaggeration, 8.0);'), 'Land relief exaggeration must be bounded and must not amplify underwater depth.');
-    $assert(str_contains($environment, 'const ground = surfaceAtNormal(moved, true);') && str_contains($environment, 'ground.elevation + SURFACE_SUPPORT_OFFSET_KM'), 'Local movement must resolve collision against the continuous procedural seabed and shared rendered-surface datum.');
+    $assert(str_contains($environment, 'if (!water) elevation = clamp(elevation * reliefExaggeration, -0.35, 12.0);'), 'Land relief exaggeration must be bounded and must not amplify underwater depth.');
+    $assert(str_contains($environment, 'sampleRenderedGround(analyticPosition)') && str_contains($environment, 'localPatchScene.pickWithRay'), 'Local movement must resolve avatar support against the actual rendered terrain triangles when the detailed patch is available.');
     $assert(str_contains($environment, 'getGroundSurfaceRadius(position)'), 'The environment must expose the same analytic ground support radius used by movement.');
     $assert(str_contains($environment, 'elevation += landform * detailStrength * clamp(localReliefWeight, 0, 1) * coastalFade * coastalDetailDamping;'), 'Kilometer-scale local relief must taper at ordinary coastlines.');
 
@@ -2586,15 +2622,16 @@ $test('Planetary terrain renderer produces visible geometric relief at adequate 
     $assert(str_contains($environment, 'const localPatchBatchSize = 4096;') && str_contains($environment, 'requestAnimationFrame(processBatch)'), 'Local terrain sampling must be spread across frames instead of blocking movement.');
     $assert(str_contains($environment, 'Stable, world-space surface breakup') && str_contains($environment, 'textureNoise'), 'Ground surface color variation must be deterministic and world-space stable.');
     $assert(str_contains($environment, 'material.specularPower = 72') && str_contains($environment, 'waterPhase'), 'Ocean rendering must include stronger specular highlights and animated wave displacement.');
-    $assert(str_contains($environment, 'valueNoise3D(normal.x * 80 + 41.7'), 'Broad landform sampling must use deterministic low-frequency spatial noise.');
-    $assert(str_contains($environment, 'const landform = 0.8 + broadDetail * 0.85 + regionalDetail * 0.5 + fineDetail * 0.2;'), 'Local terrain patch must remain above the coarse sphere so sampled valleys are not hidden by the base mesh.');
+    $assert(str_contains($environment, 'valueNoise3D(normal.x * 150 + 41.7') && str_contains($environment, 'valueNoise3D(normal.x * 330 + 7.4') && str_contains($environment, 'valueNoise3D(normal.x * 700 + 18.6') && str_contains($environment, 'valueNoise3D(normal.x * 1250 + 32.8'), 'Local terrain must sample broad through micro-scale landforms at a resolution visible on the player patch.');
+    $assert(str_contains($environment, 'const landform = broadDetail * 3.2 + regionalDetail * 2.1 + fineDetail * 0.85 + microDetail * 0.30;'), 'Local terrain must contain signed rises and shallow valleys rather than a positive-only plateau offset.');
+    $assert(str_contains($environment, "const detailStrength = terrain === 'mountains' ? 3.0 : (terrain === 'hills' ? 2.1 : 1.15);"), 'Local relief must preserve gentle plains while making hills and ridges visibly stronger.');
     $assert(str_contains($environment, 'function hashTerrainSeed(seed)'), 'Terrain seeds with WLD-/SYS- prefixes must be hashed as full strings rather than parsed as hexadecimal prefixes.');
     $assert(str_contains($environment, 'function waterBoundaryNormal(') && str_contains($environment, 'const waterPolygon = clipTriangle(false, waterClipThreshold);'), 'Ocean mesh must be clipped to the generated water classification.');
-    $assert(str_contains($environment, 'const waterPolygon = clipTriangle(false, waterClipThreshold);') && str_contains($environment, 'const landPolygon = clipTriangle(true);'), 'Close-range land and water must be clipped from the same local source triangles.');
+    $assert(str_contains($environment, 'const waterPolygon = clipTriangle(false, waterClipThreshold);') && str_contains($environment, 'all original grid vertices and triangles remain connected.'), 'Close-range ground must remain a continuous grid while the water overlay is clipped to its shoreline.');
     $assert(str_contains($environment, 'const radius = planetRadius + (shoreline ? 0.025 : surface.elevation + 0.025);') && str_contains($environment, 'const shoreWashFieldBand = hydrographicsFraction > 0 && hydrographicsFraction < 1'), 'Clipped land and water shoreline vertices must use an explicit shared sea-level datum rather than reclassifying a floating-point boundary sample.');
     $assert(str_contains($environment, 'waterFoamWeights.push(landWash);') && str_contains($environment, 'coreOceanFragmentShader') && str_contains($environment, 'waterGetWaves') && str_contains($environment, 'waterWaveShape') && str_contains($environment, 'shoreFade') && str_contains($environment, 'waterHeightAt') && str_contains($environment, 'material.setFloat(\'time\', waterPhase * 1.65)'), 'Near-shore water must render shader-driven animated foam crests without adding a fluid simulation.');
     $assert(str_contains($environment, "core-local-water-surface") && str_contains($environment, 'localWaterWaveWeights'), 'The close-range ocean must have its own aligned, animated water surface.');
-    $assert(str_contains($environment, 'const landPolygon = clipTriangle(true);') && str_contains($environment, 'localPatchMesh.setIndices(indices);'), 'Player-centered terrain patch must clip its land geometry to the same fixed coastline.');
+    $assert(str_contains($environment, 'Land topology is intentionally not clipped at the shoreline') && str_contains($environment, 'const sourceIndices = localPatchTriangleIndices;') && str_contains($environment, 'CORE_TERRAIN_SYSTEM.commit(localPatchMesh'), 'Player-centered terrain must preserve one continuous height-displaced grid rather than clipping individual land triangles.');
     $assert(str_contains($environment, 'float shoreFade=mix(0.42,1.0,smoothstep(0.0,0.72,waterDepth));'), 'Ocean wave motion must fade to zero at the coastline.');
     $assert(str_contains($environment, 'terrainSeedNumber = hashTerrainSeed(seed);'), 'The full persistent world seed must drive deterministic terrain noise.');
     $assert(str_contains($environment, 'Build it only once; movement must never alter its planetary coordinates.'), 'Terrain patch must use fixed planetary coordinates.');
@@ -2608,11 +2645,17 @@ $test('High-hydrographics spawn land is shared by the terrain mesh and collision
     $assert(str_contains($environment, 'function effectiveSurfaceField(normal, rawField)'), 'The renderer and analytic sampler must share one effective land/ocean field.');
     $assert(str_contains($environment, 'hydrographicsFraction >= 0.9 && !terrainParameters.spawn_land'), 'Hydrographics-9 worlds without a saved starter island must receive a deterministic runtime island.');
     $assert(str_contains($environment, 'radius_km: 420'), 'The high-hydrographics starter island must provide a broad playable landmass rather than a tiny coastal spawn.');
-    $assert(str_contains($environment, 'build.fields[vertex] = effectiveSurfaceField(direction, surfaceField(direction).field);'), 'Local terrain clipping must use the same effective island mask as collision and sampling.');
+    $assert(str_contains($environment, 'build.fields[vertex] = effectiveSurfaceField(direction, surfaceField(direction).field);'), 'Local terrain classification must use the same effective island mask as collision and sampling.');
     $assert(str_contains($environment, 'sourceFields[vertex] = effectiveSurfaceField(normal, surfaceField(normal).field);') && str_contains($environment, 'const isWater = effectiveSurfaceField(normal, surfaceField(normal).field) < threshold;'), 'Planet-scale and local water clipping must also respect the playable island mask.');
     $assert(str_contains($environment, 'const spawnLandFloor = hydrographicsFraction >= 1 ? spawnIslandProgress : (0.04 + 0.58 * spawnIslandProgress);'), 'Hydrographics-9 starter islands must transition gradually from sea-level beaches to rolling interior terrain.');
-    $assert(str_contains($environment, 'BABYLON.Vector3.Dot(face, radial) < 0'), 'Local terrain triangle winding must be corrected to face outward before Babylon back-face culling.');
+    $assert(str_contains($environment, 'const outwardIndices = [];') && str_contains($environment, 'faceX * radialX + faceY * radialY + faceZ * radialZ < 0'), 'Local terrain triangle winding must be corrected to face outward before Babylon back-face culling.');
     $assert(str_contains($environment, 'CORE planetary terrain mesh built.'), 'The completed local terrain mesh must report actual land vertex and elevation diagnostics.');
+    $terrainCreate = strpos($environment, 'createLocalPatch(scene, spawn);');
+    $terrainBuildKickoff = strpos($environment, 'updateLocalPatch(spawn, true);', $terrainCreate === false ? 0 : $terrainCreate);
+    $terrainCreateReturn = strpos($environment, 'return { mesh, localPatch: localPatchMesh', $terrainCreate === false ? 0 : $terrainCreate);
+    $assert($terrainCreate !== false && $terrainBuildKickoff !== false && $terrainCreateReturn !== false
+        && $terrainCreate < $terrainBuildKickoff && $terrainBuildKickoff < $terrainCreateReturn,
+        'Initial local terrain generation must be scheduled during scene construction before startup waits for terrain readiness.');
     $assert(str_contains($environment, 'This is not persisted and does not alter world records.'), 'Runtime starter-island derivation must explicitly avoid persistent world-data writes.');
 });
 
@@ -2637,6 +2680,19 @@ $test('Planetary test world passes complete generated system data to the astrono
     $assert(str_contains($renderer, 'CORE_ASTRONOMICAL_ENVIRONMENT.update(') && str_contains($renderer, 'camera.getTarget().subtract(camera.position).normalize()'), 'The astronomical simulation must receive the live camera heading during gameplay.');
     $assert(str_contains($helper, 'system?.stars') && str_contains($helper, 'system?.star'), 'The renderer must support both multi-star and legacy primary-star system records.');
     $assert(str_contains($helper, 'system?.central_body') && str_contains($helper, 'is_luminous'), 'Non-stellar central bodies must be represented without automatically treating them as stars.');
+});
+
+$test('CORE 0.1.323 disables celestial hover and preserves marker scale and terrain relief checks', static function () use ($assert): void {
+    $astronomy = (string)file_get_contents(CORE_ROOT . '/player/astronomical-environment.js');
+    $systemView = (string)file_get_contents(CORE_ROOT . '/player/system-view.js');
+    $terrain = (string)file_get_contents(CORE_ROOT . '/player/planetary-environment.js');
+    $world = (string)file_get_contents(CORE_ROOT . '/player/world.js');
+    $assert(str_contains($astronomy, 'Math.tan(fov / 2) * SKY_RADIUS'), 'Distant system-world markers must use the inverse perspective projection rather than the oversized angular approximation.');
+    $assert(!str_contains($astronomy, 'PointerEventTypes.POINTERMOVE'), 'Celestial hover picking must remain disabled until pointer handling is reliable.');
+    $assert(str_contains($astronomy, 'staleCelestialTooltip?.remove()'), 'Any stale celestial hover tooltip must be removed.');
+    $assert(!str_contains($systemView, 'PointerEventTypes.POINTERMOVE'), 'System View must not perform hover picking.');
+    $assert(str_contains($terrain, 'const slopeShade = 0.62 + radialDot * 0.38') && str_contains($terrain, 'VertexBuffer.ColorKind, colors, true'), 'Near-field terrain vertex colours must receive deterministic radial-slope contrast.');
+    $assert(str_contains($world, 'rotateVectorByQuaternion(BABYLON.Axis.Z, playerRoot.rotationQuaternion)') && str_contains($world, 'subtract(forward.scale(0.0068))'), 'Initial third-person camera must align behind the character heading rather than a fixed world axis.');
 });
 
 $test('CORE 0.1.184 passes generated system worlds to the sky renderer and simulates visible planetary positions', static function () use ($assert): void {
@@ -2667,6 +2723,7 @@ $test('astronomical renderer uses planet-fixed world-space moon orbits with elap
 $test('planetary jump phases remain active in multiplayer and camera supports sky inspection', static function () use ($assert): void {
     $renderer = (string)file_get_contents(CORE_ROOT . '/player/world.js');
     $astronomy = (string)file_get_contents(CORE_ROOT . '/player/astronomical-environment.js');
+    $coreScene = (string)file_get_contents(CORE_ROOT . '/player/core-scene.js');
     $assert(str_contains($renderer, "jumpAnimationPhase === 'grounded') setAnimation(idleAnimation)") &&
         str_contains($renderer, "'Standing by · server controlled'"),
         'Multiplayer idle playback must be gated by grounded jump state.');
@@ -2679,10 +2736,10 @@ $test('planetary jump phases remain active in multiplayer and camera supports sk
     $assert(str_contains($renderer, "if (key === 'f')") &&
         str_contains($renderer, "cameraMode === 'firstPerson' ? 'thirdPerson' : 'firstPerson'") &&
         str_contains($renderer, "camera._coreFirstPersonMode = mode === 'firstPerson'") &&
-        str_contains($renderer, 'camera.upperRadiusLimit = .25;') && !str_contains($renderer, 'camera.radius <= 2.45'),
+        str_contains($renderer, 'camera.upperRadiusLimit = 0.00025;') && !str_contains($renderer, 'camera.radius <= 2.45'),
         'F and wheel zoom must support a distinct first-person camera mode.');
     $assert(str_contains($renderer, "playerRoot.setEnabled(mode !== 'firstPerson'") &&
-        str_contains($renderer, 'surfaceNormal.scale(1.62)'),
+        str_contains($renderer, 'surfaceNormal.scale(0.00162)'),
         'First-person mode must move the camera to eye height and hide the player model.');
     $assert(str_contains($astronomy, 'this.orbitForward = BABYLON.Axis.Z.clone()') &&
         str_contains($astronomy, 'mesh.alwaysSelectAsActiveMesh = true') &&
@@ -2728,11 +2785,21 @@ $test('CORE 0.1.146 uses A/D to turn the character and positions the map at the 
     $version = (string)file_get_contents(CORE_ROOT . '/config/version.php');
     $assert(str_contains($world, "const turnAmount = actionAnimationBusy ? 0 : ((pressed.has('d') || pressed.has('arrowright') ? 1 : 0)") && str_contains($world, "pressed.has('a') || pressed.has('arrowleft') ? 1 : 0"), 'A/D and left/right arrows must produce a signed turn input.');
     $assert(str_contains($world, 'BABYLON.Matrix.RotationAxis(radial, turnAmount * 2.4 * delta)') && str_contains($world, 'TransformNormal(facingDirection, turnRotation)'), 'Turning must rotate the persistent character heading around the local planetary surface normal.');
-    $assert(str_contains($world, 'const direction = facingDirection.clone().scaleInPlace(forwardAmount)') && str_contains($world, 'rotateVectorBetweenNormals(facingDirection, previousNormal, movedNormal)'), 'W/S movement must follow the character heading while preserving heading over spherical movement.');
+    $assert(str_contains($world, 'const direction = facingDirection.clone().scaleInPlace(forwardAmount)') && str_contains($world, 'rotateVectorBetweenNormals(facingDirection, surfaceNormal, movedNormal)'), 'W/S movement must follow the character heading while preserving heading over spherical movement.');
     $assert(str_contains($world, 'A / D or Left / Right') && str_contains($world, 'Turn left / right'), 'The in-game keybinding help must describe turning controls accurately.');
     $assert(str_contains($css, '.world-map-overlay{top:78px!important;right:20px!important;left:auto!important;') && str_contains($css, 'top:68px!important;right:12px!important;'), 'Map HUD must be positioned in the upper-right below the header on desktop and mobile.');
 });
 
+
+$test('CORE 0.1.317 ocean vertex shader declares its tangent basis once', static function () use ($assert): void {
+    $environment = (string)file_get_contents(CORE_ROOT . '/player/planetary-environment.js');
+    $start = strpos($environment, 'BABYLON.Effect.ShadersStore.coreOceanVertexShader');
+    $end = strpos($environment, 'BABYLON.Effect.ShadersStore.coreOceanFragmentShader', $start === false ? 0 : $start);
+    $assert($start !== false && $end !== false, 'Ocean vertex and fragment shader definitions must both exist.');
+    $vertexShader = substr($environment, $start, $end - $start);
+    $assert(substr_count($vertexShader, 'vec3 tangentB=normalize(cross(radial,tangentA));') === 1, 'Ocean vertex shader must declare tangentB exactly once to avoid GLSL redefinition errors.');
+    $assert(str_contains($vertexShader, 'vec3 rbP=normalize(radial+tangentB*epsilon);') && str_contains($vertexShader, 'vec3 rbM=normalize(radial-tangentB*epsilon);'), 'Ocean normal estimation must continue using the tangentB basis.');
+});
 
 $test('CORE 0.1.151 persists the authoritative simulation clock across requests and adjustments', static function () use ($assert): void {
     $directory = sys_get_temp_dir() . '/core-clock-' . bin2hex(random_bytes(6));
@@ -2779,8 +2846,8 @@ $test('CORE 0.1.152 maps world-space movement onto server east/north axes', stat
     $world = (string)file_get_contents(CORE_ROOT . '/player/world.js');
     $protocol = (string)file_get_contents(CORE_ROOT . '/multiplayer/src/contracts/MovementProtocol.ts');
     $assert(str_contains($environment, 'const probe = moveOnSurface(position, direction, 1)') && str_contains($environment, 'const next = toLocalCoordinates(probe)'), 'Movement must use the derivative of the same spawn-centered coordinate chart used by server transforms.');
-    $assert(str_contains($world, 'getLocalMovementComponents(groundPosition, direction)'), 'Multiplayer input must use planetary tangent components rather than world X/Z.');
-    $assert(str_contains($world, 'inputStrafe = Math.abs(localMovement.east)') && str_contains($world, 'inputForward = Math.abs(localMovement.north)'), 'East must map to server strafe/X and north to server forward/Z.');
+    $assert(str_contains($world, 'getLocalMovementComponents(groundPosition, moveDirection)'), 'Multiplayer input must use planetary tangent components rather than world X/Z.');
+    $assert(str_contains($world, 'Math.round(localMovement.east)') && str_contains($world, 'Math.round(localMovement.north)'), 'Signed east/north components must map to server strafe/X and forward/Z without losing direction.');
     $assert(str_contains($protocol, 'let x = strafe;') && str_contains($protocol, 'let z = forward;'), 'Server map axes must remain X=east and Z=north.');
 });
 
@@ -2795,7 +2862,7 @@ $test('CORE 0.1.270 uses a spawn-centered spherical coordinate chart for multipl
 
 $test('CORE 0.1.156 connects GLB jump animation phases', static function () use ($assert): void {
     $world = (string)file_get_contents(CORE_ROOT . '/player/world.js');
-    $assert(str_contains($world, "if (key === ' ')") && str_contains($world, 'beginJumpAnimation()'), 'Spacebar must initiate the jump animation state.');
+    $assert(str_contains($world, "if (key === ' ' &&") && str_contains($world, 'beginJumpAnimation()'), 'Spacebar must initiate the jump animation state.');
     $assert(str_contains($world, "findClip('Jump_Start')") && str_contains($world, "findClip('Jump_air', 'Jump_2')") && str_contains($world, "findClip('Jump_Land')"), 'The GLB takeoff, airborne, and landing clips must be connected.');
     $assert(str_contains($world, 'beginLandingAnimation()') && str_contains($world, 'jumpVelocity -= gravityAcceleration * delta'), 'Landing animation and spherical gravity must remain connected.');
 });
@@ -3026,7 +3093,7 @@ $test('CORE 0.1.222 restores scroll-driven first-person camera transitions', sta
     ] as $needle) {
         $assert(str_contains($world, $needle), 'Scroll-based first-person camera is missing ' . $needle . '.');
     }
-    $assert(str_contains($world, "cameraMode === 'firstPerson'") && str_contains($world, 'camera.setPosition(eye.subtract(lookDirection.scale(.25)))'), 'First-person mode must retain its explicit eye-camera update path.');
+    $assert(str_contains($world, "cameraMode === 'firstPerson'") && str_contains($world, 'camera.setPosition(eye.subtract(lookDirection.scale(0.00025)))'), 'First-person mode must retain its explicit eye-camera update path.');
     $assert(str_contains($world, 'const verticalLook = Math.max(-0.985, Math.min(0.985, BABYLON.Vector3.Dot(cameraLook, surfaceNormal)));') && str_contains($world, 'const pitch = Math.asin(verticalLook);'), 'First-person camera pitch must preserve vertical mouse-look while avatar heading remains tangent to the surface.');
 });
 
@@ -3310,7 +3377,7 @@ $test('CORE 0.1.224 wires skills and mining into player APIs and the game menu w
     $world = (string)file_get_contents(CORE_ROOT . '/player/world.js');
     $view = (string)file_get_contents(CORE_ROOT . '/player/world.php');
     foreach (["'/api/characters/skills'", "'/api/mining/deposits'", "'/api/mining/survey'", "'/api/mining/extract'"] as $route) $assert(str_contains($application, $route), 'Missing skills/mining API route ' . $route . '.');
-    foreach (['/api/characters/skills', '/api/mining/deposits', '/api/mining/survey', '/api/mining/extract'] as $route) $assert(str_contains($security, "'{$route}'"), 'Missing account/CSRF policy for ' . $route . '.');
+    foreach (['/api/characters/skills', '/api/mining/deposits', '/api/mining/survey', '/api/mining/extract', '/api/mining/surface-extract'] as $route) $assert(str_contains($security, "'{$route}'"), 'Missing account/CSRF policy for ' . $route . '.');
     foreach (['character-skills.php', 'mining-deposits.php', 'mining-survey.php', 'mining-extract.php', "data-menu=\"skills\"", "data-menu=\"mining\"", 'Choose a raw resource and survey the area.', 'world-survey-grid', 'data-mining-survey', 'status.mineable === false'] as $needle) $assert(str_contains($world, $needle), 'Missing skills/mining player UI behavior: ' . $needle . '.');
     $assert(str_contains($view, "'revision' => (int)"), 'Player world boot payload must include the character revision for safe gameplay mutations.');
     foreach (['api/character-skills.php', 'api/mining-deposits.php', 'api/mining-survey.php', 'api/mining-extract.php'] as $wrapper) $assert(is_file(CORE_ROOT . '/' . $wrapper), 'Missing API wrapper: ' . $wrapper . '.');
@@ -3491,7 +3558,7 @@ $test('CORE 0.1.227 enforces explicit resource choice, keeps QL out of yield, an
 
 $test('CORE 0.1.227 keeps first-person wheel transition until the camera is close to the avatar and uses a hand-sampling animation fallback', static function () use ($assert): void {
     $world = (string)file_get_contents(CORE_ROOT . '/player/world.js');
-    $assert(str_contains($world, 'if (camera.radius <= .285)') && str_contains($world, 'camera.lowerRadiusLimit = .28;'), 'First-person transition should occur only after closer third-person zoom.');
+    $assert(str_contains($world, 'if (camera.radius <= 0.000285)') && str_contains($world, 'camera.lowerRadiusLimit = 0.00028;'), 'First-person transition should occur only after closer third-person zoom.');
     $assert(str_contains($world, "miningActionAnimation = findClip('PickUp_Table', 'Interact');"), 'Hand-sampling must not prefer a pickaxe/chopping animation.');
     $assert(str_contains($world, 'worldItemDetailsWindow') && str_contains($world, 'document.body.append(panel)') && str_contains($world, 'applyFloatingWindowLayout(\'inventory-item-details\''), 'Double-click item details must be a separate body-level floating window.');
     $latestPos = strpos($world, 'const latestSource = sources[sources.length - 1];');
@@ -4417,7 +4484,7 @@ $test('CORE 0.1.252 validates native SVG icons and self-contained GLB item model
 
 $test('CORE 0.1.259 item catalog is populated and every item has universal metadata', static function () use ($assert, $equal): void {
     $document = json_decode((string)file_get_contents(CORE_ROOT . '/config/content/items.json'), true, 512, JSON_THROW_ON_ERROR);
-    $expectedIds = ['refined_alloy','iron_ore','copper_ore','aluminum_ore','silicate_ore','crystalline_gemstone','radioactive_mineral','mineral_scanner','iron_ingot','mortar_pestle','granite','limestone','marble','sandstone','slate','silicate_powder','reduction_furnace'];
+    $expectedIds = ['refined_alloy','iron_ore','copper_ore','aluminum_ore','silicate_ore','crystalline_gemstone','radioactive_mineral','raw_wood','mineral_scanner','iron_ingot','mortar_pestle','granite','limestone','marble','sandstone','slate','silicate_powder','reduction_furnace'];
     $actualIds = array_keys($document['entries'] ?? []);
     sort($expectedIds); sort($actualIds);
     $equal($expectedIds, $actualIds, 'The correction must contain the ten active baseline items and seven new definitions.');
@@ -4709,17 +4776,32 @@ $test('CORE 0.1.269 uses one rendered-surface support datum for spawn, movement,
     $environment = (string)file_get_contents(CORE_ROOT . '/player/planetary-environment.js');
     $assert(str_contains($environment, 'const SURFACE_SUPPORT_OFFSET_KM = 0.025;'), 'The terrain mesh support offset must be centralized.');
     $assert(str_contains($environment, 'surfaceAtNormal(radial).elevation + SURFACE_SUPPORT_OFFSET_KM'), 'Multiplayer transforms must project to the rendered surface datum.');
-    $assert(str_contains($environment, 'ground.elevation + SURFACE_SUPPORT_OFFSET_KM'), 'Local movement must use the same rendered-surface datum.');
+    $assert(str_contains($environment, 'sampleRenderedGround(analyticPosition)'), 'Local movement must use the rendered mesh surface when available, with an analytic fallback.');
     $assert(str_contains($environment, 'surface.elevation + SURFACE_SUPPORT_OFFSET_KM); },'), 'Initial spawn must use the same rendered-surface datum.');
     $assert(str_contains($environment, 'surfaceAtNormal(normal, true).elevation + SURFACE_SUPPORT_OFFSET_KM'), 'Altitude must measure clearance from the rendered surface datum.');
+});
+
+$test('Exotic-atmosphere worlds do not receive ordinary green grass that conflicts with the planetary mineral palette', static function () use ($assert): void {
+    $world = (string)file_get_contents(CORE_ROOT . '/player/world.js');
+    $assert(str_contains($world, 'atmosphere >= 10'), 'Exotic atmosphere codes must suppress ordinary terrestrial grass on the close-range surface.');
+    $assert(str_contains($world, 'buildWorldMap()') && str_contains($world, 'surface.color'), 'The global map must continue using the shared planetary surface colour sampler.');
+});
+
+$test('Local avatar movement samples the rendered terrain mesh for exact ground support', static function () use ($assert): void {
+    $environment = (string)file_get_contents(CORE_ROOT . '/player/planetary-environment.js');
+    $world = (string)file_get_contents(CORE_ROOT . '/player/world.js');
+    $assert(str_contains($environment, 'localPatchScene.pickWithRay'), 'The local terrain must expose a ray-pick path for its actual rendered triangles.');
+    $assert(str_contains($environment, 'patch.isPickable = true;'), 'The detailed terrain mesh must be pickable for ground support.');
+    $assert(str_contains($world, 'CORE_PLANETARY_ENVIRONMENT.moveOnSurface(groundPosition, direction, (running ? speedRun : speedWalk) * movementDeltaKm, true)'), 'Local avatar movement must request rendered-mesh ground support using metres-per-second converted to kilometres.');
+    $assert(str_contains($world, 'getRenderedSurfacePosition(window.CORE_PLANETARY_ENVIRONMENT.fromLocalCoordinates(authoritativeTransform.x, authoritativeTransform.z))'), 'Server-authoritative avatar interpolation must also resolve against the rendered terrain mesh.');
 });
 
 $test('CORE 0.1.269 blends procedural landform transitions and bounds generated relief', static function () use ($assert): void {
     $environment = (string)file_get_contents(CORE_ROOT . '/player/planetary-environment.js');
     $assert(str_contains($environment, 'const hillBlend = smooth(clamp((normalizedLand - hillThreshold) / 0.18, 0, 1));'), 'Plains-to-hills elevation must transition smoothly.');
-    $assert(str_contains($environment, 'const mountainBlend = smooth(clamp((normalizedLand - mountainThreshold) / 0.14, 0, 1));'), 'Hills-to-mountains elevation must transition smoothly.');
-    $assert(str_contains($environment, 'Math.min(elevation * reliefExaggeration, 8.0)'), 'Generated relief must be capped to prevent extreme vertical spikes.');
-    $assert(str_contains($environment, "const detailStrength = terrain === 'mountains' ? 1.8 : (terrain === 'hills' ? 1.2 : 0.7);"), 'Fine local relief must remain subordinate to broad landforms instead of creating needle-like peaks.');
+    $assert(str_contains($environment, 'smooth(clamp((normalizedLand - mountainThreshold) / 0.14, 0, 1)),') && str_contains($environment, 'mountainPotential * 0.82'), 'Hills-to-mountains elevation must transition smoothly.');
+    $assert(str_contains($environment, 'clamp(elevation * reliefExaggeration, -0.35, 12.0)'), 'Generated relief must be capped to prevent extreme vertical spikes.');
+    $assert(str_contains($environment, "const detailStrength = terrain === 'mountains' ? 3.0 : (terrain === 'hills' ? 2.1 : 1.15);"), 'Fine local relief must remain subordinate to broad landforms instead of creating needle-like peaks.');
     $assert(str_contains($environment, 'elevation += modificationElevation(normal);'), 'Authored terrain modifications must remain applied outside the generated-relief cap.');
 });
 
@@ -4804,7 +4886,7 @@ $test('CORE 0.1.277 displays a dedicated Smithing icon in the Character Skills w
 $test('CORE 0.1.278 applies Survey and Extraction UI corrections (carried forward in 0.1.279)', static function () use ($assert): void {
     $world = (string)file_get_contents(CORE_ROOT . '/player/world.js');
     $version = require CORE_ROOT . '/config/version.php';
-    $assert($version === '0.1.293', 'Application version must be 0.1.293.');
+    $assert(is_string($version) && preg_match('/^0\.1\.\d+$/', $version) === 1, 'Application version must come from the centralized release configuration.');
     $assert(str_contains($world, "createGameplayWindow('mining', 'Survey'") && str_contains($world, 'data-menu="mining">Survey</button>'), 'Survey window and menu title must be simply Survey.');
     $assert(!str_contains($world, 'data-extract-here') && !str_contains($world, '>Extract Here</button>'), 'Survey window must not render the Extract Here button.');
     $assert(str_contains($world, "if (actionId === 'planetary.mining.open') { showExtraction(); return; }") && str_contains($world, "label: 'Open Extraction'"), 'Mining skill action must open the Extraction window.');
@@ -4903,6 +4985,11 @@ $test('CORE 0.1.279 wires the inventory stack API through authenticated routing'
     $security = (string)file_get_contents(CORE_ROOT . '/app/Http/PlayerApiSecurity.php');
     $wrapper = (string)file_get_contents(CORE_ROOT . '/api/character-inventory-stack.php');
     $service = (string)file_get_contents(CORE_ROOT . '/app/Modules/Characters/CharacterInventoryService.php');
+    $module = (string)file_get_contents(CORE_ROOT . '/app/Modules/Characters/CharacterModule.php');
+    $assert(str_contains($route, "post('/api/characters/inventory/stack'") && str_contains($security, "'/api/characters/inventory/stack'"), 'Inventory stack route must be registered and protected by character ownership checks.');
+    $assert(str_contains($module, 'set(\'character.inventory\', new CharacterInventoryService($storage))') && str_contains($route, "get('character.inventory')"), 'The inventory stack service must be registered by the Characters module and resolved by the application.');
+    $assert(str_contains($route, "'expected_revision'") && str_contains($route, "'revision_conflict'") && str_contains($route, 'inventoryService->stack('), 'The API must validate the expected revision, call the existing transaction, and expose stale revisions as HTTP 409.');
+    $assert(str_contains($security, 'if ($method !== \'GET\')') && str_contains($security, 'hash_equals($expected, $provided)') && str_contains($security, 'self::ownsCharacter($storage, $recordId, $accountId)'), 'Player mutations must require CSRF validation and character ownership.');
     $assert(str_contains($route, "'/api/characters/inventory/stack'") && str_contains($security, "'/api/characters/inventory/stack'"), 'Inventory stack route must be registered and protected by character ownership checks.');
     $assert(str_contains($wrapper, "'/api/characters/inventory/stack'") && str_contains($service, 'function stack('), 'The player API wrapper and server-side stacking service must exist.');
     $crafting = (string)file_get_contents(CORE_ROOT . '/app/Modules/Characters/CharacterCraftingWindowService.php');
@@ -4934,13 +5021,37 @@ $test('CORE 0.1.287 retains additive surface resource migration compatibility', 
     $assert(str_contains($service, 'array_key_exists($id, $current[\'entries\'])') && str_contains($service, '$preserved[] = $id'), 'Reapplying the additive migration must preserve an already-present raw_wood definition.');
 });
 
+$test('CORE 0.1.297 derives water and vegetation eligibility from the UWP while preserving geology', static function () use ($assert, $equal): void {
+    $world = ['id'=>'airless-uwp-test','seed'=>'AIRLESS-UWP-SEED','type'=>'airless','uwp'=>'X8090001','size'=>8,'atmosphere'=>8,'hydrographics'=>9,'population'=>0,'starport'=>'X'];
+    $geography = (new \Core\Modules\Universe\PlanetaryGeographyGenerator())->generate($world, 8, 8);
+    $equal(0.0, $geography['global_surface']['hydrographics_fraction'], 'Vacuum worlds must have zero exposed liquid-water fraction.');
+    $equal(0, $geography['map']['water_hex_count'], 'Vacuum worlds must not generate water hexes.');
+    $terrain = (new \Core\Modules\Universe\PlanetaryTerrainGenerator())->generate($world, $geography);
+    $equal(0.0, $terrain['generator']['parameters']['hydrographics_fraction'], 'Rendered terrain input must suppress oceans on airless worlds.');
+    $climate = (new \Core\Modules\Universe\PlanetaryClimateGenerator())->generate($world, $geography);
+    $assert($climate['parameters']['surface_water_allowed'] === false, 'Climate metadata must record that exposed liquid water is prohibited.');
+    $client = (string)file_get_contents(CORE_ROOT . '/player/planetary-environment.js');
+    $assert(str_contains($client, 'if (atmosphereCode === 0) hydrographics = 0;'), 'Legacy saved terrain must suppress rendered water when the UWP atmosphere is zero.');
+    $nodes = \Core\Modules\Mining\SurfaceResourceCatalog::generate($world);
+    $assert(count($nodes) > 0, 'Airless worlds must still have geological resource patches.');
+    $equal(0, count(array_filter($nodes, static fn(array $node): bool => $node['type'] === 'woodland_patch')), 'Airless worlds must not generate vegetation.');
+
+    $generated = (new WorldGenerator())->generateForSystem('AIRLESS-NORMALIZATION-TEST', ['id'=>'sys_13','seed'=>'SYS-SEED-13','name'=>'Test']);
+    $airlessGenerated = array_values(array_filter($generated, static fn(array $candidate): bool => (int)$candidate['atmosphere'] === 0));
+    $assert(count($airlessGenerated) > 0, 'The deterministic fixture must include an atmosphere-0 world.');
+    foreach ($airlessGenerated as $candidate) {
+        $equal(0, (int)$candidate['hydrographics'], 'World generation must normalize hydrographics to 0 when the UWP atmosphere is 0.');
+        $equal('0', strtoupper($candidate['uwp'][3]), 'The generated UWP hydrographics digit must agree with its atmosphere-0 profile.');
+    }
+});
+
 $test('CORE 0.1.286 generates stable surface resource patches and limits woodland to suitable worlds', static function () use ($assert): void {
     $world = ['id'=>'world_surface_test','seed'=>'SURFACE-SEED-286','type'=>'temperate','hydrographics'=>6,'atmosphere'=>6];
     $first = \Core\Modules\Mining\SurfaceResourceCatalog::generate($world);
     $second = \Core\Modules\Mining\SurfaceResourceCatalog::generate($world);
     $assert($first === $second, 'Surface patch IDs, locations, and quantities must be deterministic.');
     $assert(count(array_filter($first, static fn(array $node): bool => $node['type'] === 'woodland_patch')) >= 3, 'Suitable solid worlds must generate woodland patches.');
-    $assert(count(array_filter($first, static fn(array $node): bool => $node['type'] === 'stone_outcrop')) === 5, 'Solid worlds must generate concentrated stone outcrops.');
+    $assert(count(array_filter($first, static fn(array $node): bool => $node['type'] === 'stone_outcrop')) === 10, 'Solid worlds must generate distributed stone and mineral-ridge deposits.');
     $barren = \Core\Modules\Mining\SurfaceResourceCatalog::generate(['id'=>'world_barren','seed'=>'BARE','type'=>'desert','hydrographics'=>0,'atmosphere'=>0]);
     $assert(count(array_filter($barren, static fn(array $node): bool => $node['type'] === 'woodland_patch')) === 0, 'Airless dry desert worlds must not receive woodland patches.');
     $assert(count($barren) > 0, 'Dry solid worlds must still receive stone outcrops.');
@@ -4948,7 +5059,7 @@ $test('CORE 0.1.286 generates stable surface resource patches and limits woodlan
     $assert(count(array_filter($asteroid, static fn(array $node): bool => $node['type'] === 'woodland_patch')) === 0, 'Asteroids must not receive woodland patches even when their UWP fields are anomalous.');
 });
 
-$test('Universe 1337 World 01-5 receives deterministic woodland patches for its viable exotic surface', static function () use ($assert, $equal): void {
+$test('Universe 1337 World 01-5 applies UWP atmospheric suitability to surface resources', static function () use ($assert, $equal): void {
     $system = [
         'id' => 'sys_7c6a9d2f7d9b50a9',
         'seed' => 'SYS-830B59FB1D8A57BDC294C8D9',
@@ -4962,17 +5073,52 @@ $test('Universe 1337 World 01-5 receives deterministic woodland patches for its 
     $assert(is_array($worldFive), 'World 01-5 must exist in the required regression system.');
     $equal('World 01-5', $worldFive['name'] ?? '', 'The test must target World 01-5 by its generated display name.');
     $equal('exotic', $worldFive['type'] ?? '', 'World 01-5 must retain its existing exotic classification.');
-    $assert((int)($worldFive['hydrographics'] ?? 0) >= 2 && (int)($worldFive['atmosphere'] ?? 0) >= 2, 'World 01-5 must retain its viable atmosphere and hydrographics.');
+    $equal(11, (int)($worldFive['atmosphere'] ?? -1), 'World 01-5 UWP atmosphere digit B must remain authoritative.');
+    $equal(9, (int)($worldFive['hydrographics'] ?? -1), 'World 01-5 UWP hydrographics digit 9 must remain authoritative.');
     $nodes = \Core\Modules\Mining\SurfaceResourceCatalog::generate($worldFive);
     $woodlands = array_values(array_filter($nodes, static fn(array $node): bool => ($node['type'] ?? '') === 'woodland_patch'));
-    $assert(count($woodlands) >= 3, 'World 01-5 must generate at least three woodland patches.');
-    foreach ($woodlands as $node) {
-        $equal('raw_wood', $node['resource_item_id'] ?? '', 'World 01-5 woodland patches must yield raw wood.');
-        $assert((float)($node['local_east_km'] ?? 99) >= -0.55 && (float)($node['local_east_km'] ?? 99) <= 0.55, 'Woodland patch east offset must remain within the local spawn area.');
-        $assert((float)($node['local_north_km'] ?? 99) >= -0.55 && (float)($node['local_north_km'] ?? 99) <= 0.55, 'Woodland patch north offset must remain within the local spawn area.');
-    }
+    $equal(0, count($woodlands), 'World 01-5 UWP atmosphere B is hostile and must not generate ordinary woodland.');
+    $assert(count(array_filter($nodes, static fn(array $node): bool => ($node['type'] ?? '') === 'stone_outcrop')) === 10, 'World 01-5 must receive expanded geology-based surface resources.');
     $again = \Core\Modules\Mining\SurfaceResourceCatalog::generate($worldFive);
     $equal($nodes, $again, 'World 01-5 surface nodes must remain deterministic.');
+});
+
+$test('Planetary map uses a finer shared surface sample and terrain faces are individually wound outward', static function () use ($assert): void {
+    $world = (string)file_get_contents(CORE_ROOT . '/player/world.js');
+    $environment = (string)file_get_contents(CORE_ROOT . '/player/planetary-environment.js');
+    $assert(str_contains($world, 'const columns = 720, rows = 360;'), 'The global map must sample at one-degree intervals so narrow islands and coastlines are not lost in the former 2.5-degree grid.');
+    $assert(str_contains($world, 'environment.sampleAtCoordinates(latitude, longitude)'), 'The global map must use the same deterministic planetary surface sampler as local terrain.');
+    $assert(str_contains($world, "raster.toDataURL('image/png')"), 'The higher-resolution planetary map must be rasterized into one image rather than creating tens of thousands of SVG nodes.');
+    $assert(str_contains($environment, 'const outwardIndices = [];') && str_contains($environment, 'correctedFaceCount++'), 'Every clipped terrain triangle must be checked and corrected independently for outward-facing winding.');
+    $assert(str_contains($environment, 'BABYLON.VertexData.ComputeNormals(positions, outwardIndices, normals)'), 'Terrain normals must be recomputed from the corrected triangle topology.');
+    $assert(str_contains($environment, 'discardedFaceCount'), 'Degenerate terrain faces must be counted and excluded rather than leaving unstable zero-area geometry.');
+});
+
+$test('World 01-5 receives exotic mineral terrain, mountain belts, and distributed persistent geology', static function () use ($assert, $equal): void {
+    $system = [
+        'id' => 'sys_7c6a9d2f7d9b50a9',
+        'seed' => 'SYS-830B59FB1D8A57BDC294C8D9',
+        'constellation_id' => 'con_a6a6cc5189b909c6',
+        'constellation_seed' => 'CON-5A47BB6697D4EFE54342A3B6',
+        'name' => 'System 01',
+    ];
+    $worlds = (new WorldGenerator())->generateForSystem('1337', $system);
+    $world = $worlds[4] ?? [];
+    $geography = (new \Core\Modules\Universe\PlanetaryGeographyGenerator())->generate($world);
+    $mountains = array_filter($geography['map']['hexes'], static fn(array $hex): bool => ($hex['terrain'] ?? '') === 'mountains');
+    $assert(count($mountains) > 0, 'Exotic World 01-5 geography must include mountain regions.');
+    $terrain = (new \Core\Modules\Universe\PlanetaryTerrainGenerator())->generate($world, $geography);
+    $assert((float)$terrain['generator']['parameters']['mountain_threshold'] < 0.82, 'Exotic World 01-5 must use a lower mountain-belt threshold.');
+    $nodes = \Core\Modules\Mining\SurfaceResourceCatalog::generate($world);
+    $stone = array_values(array_filter($nodes, static fn(array $node): bool => ($node['type'] ?? '') === 'stone_outcrop'));
+    $equal(10, count($stone), 'World 01-5 must have ten deterministic geological extraction patches.');
+    $east = array_map(static fn(array $node): float => (float)$node['local_east_km'], $stone);
+    $north = array_map(static fn(array $node): float => (float)$node['local_north_km'], $stone);
+    $assert(max($east) - min($east) > 0.5 || max($north) - min($north) > 0.5, 'New mineral ridge deposits must be distributed beyond the original spawn cluster.');
+    $equal(count($nodes), count(array_unique(array_column($nodes, 'id'))), 'Every generated surface extraction patch must have a stable unique ID.');
+    $client = (string)file_get_contents(CORE_ROOT . '/player/planetary-environment.js');
+    $assert(str_contains($client, 'surfaceAtmosphereCode >= 10'), 'Exotic atmosphere terrain must use the non-terrestrial mineral palette and stronger mountain relief.');
+    $assert(str_contains($client, 'color = [.34, .31, .39]'), 'Exotic plains must not use the ordinary green terrestrial palette.');
 });
 
 $test('CORE 0.1.288 initializes surface trees and outcrops automatically on world entry', static function () use ($assert): void {
@@ -4981,6 +5127,28 @@ $test('CORE 0.1.288 initializes surface trees and outcrops automatically on worl
     $assert(str_contains($world, 'void refreshSurfaceNodeWorldVisuals();'), 'Surface scenery must initialize during world startup, not only after opening Survey.');
     $assert(str_contains($world, 'renderSurfaceNodeVisuals(data.surface_nodes || [])'), 'The startup initializer must render server-generated surface nodes.');
     $assert(str_contains($world, 'CORE surface scenery could not be initialized.'), 'Scenery initialization failures must be logged without blocking world entry.');
+});
+
+
+$test('CORE 0.1.303 continuously reconciles local avatar support with the rendered terrain and exposes terrain diagnostics', static function () use ($assert): void {
+    $environment = file_get_contents(__DIR__ . '/../player/planetary-environment.js');
+    $world = file_get_contents(__DIR__ . '/../player/world.js');
+    $assert(str_contains($environment, 'function getTerrainDiagnostics(position = null)'), 'Terrain diagnostics must report analytic and rendered surface measurements.');
+    $assert(str_contains($environment, 'analyticVsRenderedMeters'), 'Terrain diagnostics must quantify analytic/rendered height disagreement.');
+    $assert(str_contains($environment, 'renderedMeshColor'), 'Terrain diagnostics must expose rendered vertex color for map comparison.');
+    $assert(str_contains($world, 'CORE_TERRAIN_DIAGNOSTICS'), 'A console-callable terrain diagnostic must be available in the world scene.');
+    $assert(str_contains($world, 'getRenderedSurfacePosition(groundPosition)'), 'Local avatar support must reconcile against the rendered mesh while stationary.');
+    $assert(str_contains($world, '!hasSnappedToRenderedTerrain && !multiplayerRoom && jumpHeight <= 0.001') && str_contains($world, 'isLocalTerrainReady'), 'Rendered support reconciliation must wait for the local mesh and must not override multiplayer authority or airborne motion.');
+});
+
+$test('CORE 0.1.302 strengthens playable-island relief and aligns local terrain sampling with mesh resolution', static function () use ($assert): void {
+    $environment = (string)file_get_contents(CORE_ROOT . '/player/planetary-environment.js');
+    $world = (string)file_get_contents(CORE_ROOT . '/player/world.js');
+    $assert(str_contains($environment, 'const mountainPotential = smooth(clamp((normalizedLand - 0.38) / 0.28, 0, 1))'), 'Narrow high-hydrographics starter islands must be eligible for generated mountain belts.');
+    $assert(str_contains($environment, 'mountainPotential * (0.45 + ridge * 1.10)'), 'Mountain belts must add bounded, continuous elevation without clipping the entire starter island into a plateau.');
+    $assert(str_contains($environment, 'const localPatchSegments = 512;'), 'The local ground mesh must sample relief at one-kilometre grid spacing.');
+    $assert(str_contains($environment, 'const SURFACE_SUPPORT_OFFSET_KM = 0.025;'), 'The avatar support datum must include a modest clearance above the rendered triangles.');
+    $assert(str_contains($world, 'const columns = 720, rows = 360;'), 'The world map must sample the same deterministic surface field at half-degree resolution.');
 });
 
 $test('CORE 0.1.286 exposes finite surface patches and persists harvesting through survey-cycle refreshes', static function () use ($assert): void {
@@ -4992,6 +5160,29 @@ $test('CORE 0.1.286 exposes finite surface patches and persists harvesting throu
     $assert(str_contains($mining, "'surface_nodes' => is_array("), 'Survey-cycle rollover must preserve depleted surface patches.');
     $assert(str_contains($application, '/api/mining/surface-extract'), 'Surface harvesting must have an authenticated API route.');
     $assert(str_contains($world, 'renderSurfaceNodeVisuals') && str_contains($world, 'data-surface-harvest'), 'The world view must render surface clusters and expose harvesting controls.');
+});
+
+$test('CORE 0.1.322 exposes live render-pipeline diagnostics and catches scene render failures', static function () use ($assert): void {
+    $world = (string)file_get_contents(CORE_ROOT . '/player/world.js');
+    $assert(str_contains($world, 'window.CORE_RENDER_DIAGNOSTICS'), 'A callable render-pipeline diagnostic is not exposed.');
+    $assert(str_contains($world, 'onAfterRenderObservable'), 'Completed Babylon frames are not counted.');
+    $assert(str_contains($world, 'CORE scene render failed.'), 'Scene render exceptions are not reported.');
+    $assert(str_contains($world, 'webglContextLost'), 'WebGL context status is not captured.');
+    $assert(str_contains($world, 'engineRenderSize'), 'Engine render dimensions are not captured.');
+});
+
+$test('CORE 0.1.326 sizes local terrain from the actual 24 metre camera radius', static function () use ($assert): void {
+    $environment = (string)file_get_contents(CORE_ROOT . '/player/planetary-environment.js');
+    $world = (string)file_get_contents(CORE_ROOT . '/player/world.js');
+    $assert(str_contains($world, 'camera.upperRadiusLimit = 0.024;'), 'The third-person camera maximum radius contract changed; update the terrain sizing input.');
+    $assert(str_contains($environment, 'const maximumThirdPersonCameraRadiusKm = 0.024;'), 'The local terrain sizing must use the actual 24 metre maximum camera radius in kilometres.');
+    $assert(str_contains($environment, 'Math.pow(planetRadius + maximumThirdPersonCameraRadiusKm, 2) - Math.pow(planetRadius, 2)'), 'The terrain horizon must be derived from planetary radius and camera altitude.');
+    $assert(str_contains($environment, 'const terrainEdgeMarginKm = 4;'), 'The local terrain must retain a margin beyond the geometric horizon.');
+    $assert(!str_contains($environment, 'const expectedHorizonKm = Math.sqrt(2 * planetRadius * 26)'), 'The obsolete 26 km camera-horizon assumption must be removed.');
+    $terrainSystem = (string)file_get_contents(CORE_ROOT . '/player/terrain-system.js');
+    $assert(str_contains($terrainSystem, 'new B.SubMesh(0, 0, stats.vertexCount, 0, geometry.indices.length, mesh)'), 'The terrain pipeline must rebuild one full-range submesh after validated geometry upload.');
+    $assert(str_contains($environment, 'patch.material.disableLighting = true;') && str_contains($environment, 'patch.material.emissiveColor = BABYLON.Color3.White();'), 'The 0.1.325 lighting-independent terrain material must remain in place.');
+    $assert(str_contains($environment, 'sampleRenderedGround(position)'), 'Ground support must continue sampling the rendered terrain rather than a separate height approximation.');
 });
 
 if (defined('CORE_QA_API_MODE')) {
@@ -5007,18 +5198,38 @@ if (defined('CORE_QA_API_MODE')) {
     return;
 }
 
-echo "\nCORE QA summary: {$passed} passed, {$failed} failed\n";
-if ($failed > 0) {
-    foreach ($failures as [$name, $message]) echo " - {$name}: {$message}\n";
-    exit(1);
-}
-exit(0);
 
-$test('CORE 0.1.220 keeps first-person mode stable and prevents wheel-radius mode oscillation', static function () use ($assert): void {
+$test('Route planning rejects missing identifiers without referencing an exception', static function () use ($assert): void {
+    $application = (string)file_get_contents(CORE_ROOT . '/app/Application.php');
+    $start = strpos($application, "Logger::warning('Route planning validation failed'");
+    $assert($start !== false, 'The route-planning validation branch must remain present.');
+    $branch = substr($application, $start, 350);
+    $assert(str_contains($branch, "'code' => 'invalid_route_request'"), 'Invalid route requests must return a stable validation error code.');
+    $assert(str_contains($branch, 'Provide a universe_id, from_system_id, and to_system_id.'), 'Invalid route requests must explain the required identifiers.');
+    $assert(!str_contains($branch, '$e->getMessage()'), 'The validation branch must not reference an exception variable outside a catch block.');
+});
+
+
+$test('CORE 0.1.330 centralizes Babylon scene lifecycle, resize, WebGL context state, and cleanup', static function () use ($assert): void {
+    $scene = (string)file_get_contents(CORE_ROOT . '/player/core-scene.js');
     $world = (string)file_get_contents(CORE_ROOT . '/player/world.js');
-    $assert(str_contains($world, 'camera.upperRadiusLimit = .25;') && str_contains($world, 'camera.wheelDeltaPercentage = 0;'), 'First-person camera radius must be locked.');
-    $assert(str_contains($world, 'Camera mode is an explicit user choice.'), 'Camera mode must not be inferred from wheel-driven radius changes.');
-    $assert(!str_contains($world, 'camera.radius >= 1.5'), 'The automatic first-person-to-close transition must be removed.');
+    $view = (string)file_get_contents(CORE_ROOT . '/player/world.php');
+    $assert(str_contains($scene, 'class CoreScene') && str_contains($scene, 'webglcontextlost') && str_contains($scene, 'webglcontextrestored'), 'CoreScene must own WebGL context lifecycle.');
+    $assert(str_contains($scene, "window.addEventListener('resize'") && str_contains($scene, 'this.engine.resize()') && str_contains($scene, 'ResizeObserver'), 'CoreScene must resize the engine with both viewport and canvas layout changes.');
+    $assert(str_contains($scene, 'this.engine.stopRenderLoop()') && str_contains($scene, 'this.scene.dispose()') && str_contains($scene, 'this.engine.dispose()'), 'CoreScene must stop and dispose scene resources exactly once.');
+    $assert(str_contains($world, 'window.CORE_SCENE.create(canvas') && str_contains($world, 'sceneLifecycle.dispose()'), 'Gameplay must use the centralized scene lifecycle.');
+    $assert(str_contains($view, '/core-scene.js?v='), 'The CoreScene module must load before the gameplay renderer.');
+});
+
+$test('CORE 0.1.331 validates and atomically commits planetary terrain geometry', static function () use ($assert): void {
+    $terrain = (string)file_get_contents(CORE_ROOT . '/player/terrain-system.js');
+    $environment = (string)file_get_contents(CORE_ROOT . '/player/planetary-environment.js');
+    $view = (string)file_get_contents(CORE_ROOT . '/player/world.php');
+    $assert(str_contains($terrain, 'static validateGeometry') && str_contains($terrain, 'non-finite position'), 'Terrain buffers must be checked for malformed and non-finite position data.');
+    $assert(str_contains($terrain, 'index') && str_contains($terrain, 'outside 0..'), 'Terrain indices must be range-checked before GPU upload.');
+    $assert(str_contains($terrain, 'mesh.refreshBoundingInfo(true)') && str_contains($terrain, 'mesh.computeWorldMatrix(true)'), 'Committed terrain must refresh world transforms and bounds.');
+    $assert(str_contains($environment, 'CORE_TERRAIN_SYSTEM.commit(localPatchMesh') && str_contains($environment, 'CORE_TERRAIN_SYSTEM.commit(localWaterMesh'), 'Both land and local water geometry must use the validated commit pipeline.');
+    $assert(str_contains($view, '/terrain-system.js?v=') && strpos($view, '/terrain-system.js?v=') < strpos($view, '/planetary-environment.js?v='), 'Terrain pipeline must load before planetary environment initialization.');
 });
 
 $test('CORE 0.1.220 applies kilometre-scaled atmospheric and underwater attenuation', static function () use ($assert): void {
@@ -5029,3 +5240,16 @@ $test('CORE 0.1.220 applies kilometre-scaled atmospheric and underwater attenuat
     $assert(str_contains($planet, 'float fogVisibility=exp(-pow(max(fogDensity,0.0)*viewDistance,2.0));'), 'Custom water shader must explicitly apply scene fog.');
     $assert(str_contains($world, 'mesh.material.fogEnabled = true;'), 'Imported avatar materials must explicitly participate in scene fog.');
 });
+
+
+
+
+echo "\nCORE QA summary: {$passed} passed, {$failed} failed\n";
+if ($failed > 0) {
+    foreach ($failures as [$name, $message]) echo " - {$name}: {$message}\n";
+    exit(1);
+}
+exit(0);
+
+
+

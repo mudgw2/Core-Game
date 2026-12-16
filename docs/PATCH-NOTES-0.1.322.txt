@@ -1,0 +1,12 @@
+CORE 0.1.322 — updated files only
+
+Fix
+- Starts the high-resolution local planetary terrain build immediately when the planetary scene is created.
+- Previously, world startup awaited waitForLocalTerrainReady() before starting the main render loop, while the first local terrain build was only requested by movement updates inside that render loop. This circular dependency prevented the initial terrain mesh from ever becoming ready; the canvas could remain sky-only.
+- The local terrain build is now explicitly scheduled from create() using the validated spawn position. It remains asynchronous and does not modify persisted world data.
+
+Regression coverage
+- Added a QA assertion that verifies the initial local terrain build is kicked off after local patch creation and before scene construction returns.
+
+Scope
+- No persistent universe, world, character, item catalog, or player data is changed.

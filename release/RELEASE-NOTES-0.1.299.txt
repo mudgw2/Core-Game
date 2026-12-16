@@ -1,0 +1,28 @@
+CORE 0.1.299 — Rendered-terrain avatar support and UWP-aligned surface palette
+
+Scope
+- Fix intermittent avatar sinking by resolving local movement support against the actual triangulated local terrain mesh, rather than relying only on the continuous analytic height field.
+- Apply the same rendered-mesh support to server-authoritative avatar interpolation and landing-position resolution, with the analytic terrain sampler retained as a safe fallback when the local patch is not ready or the ray does not hit land.
+- Make the detailed local terrain mesh pickable for this targeted radial ground query. This does not add a physics engine or alter terrain geometry, movement speeds, avatar animation, or multiplayer server logic.
+- Suppress ordinary green grass on exotic-atmosphere worlds (atmosphere codes 10–15). World 01-5 has atmosphere B, so its close-range surface no longer receives Earth-like green grass that conflicts with its mineral/volcanic terrain palette.
+- Keep the global map and close-range terrain on the same shared planetary surface colour sampler. Water and the existing UWP hydrographics coverage are unchanged.
+
+Regression target
+Universe 1337 / Constellation 01 / System 01 / World 01-5.
+UWP remains X8B930D1 (atmosphere B, hydrographics 9). This patch does not change UWP, water coverage, world identity, terrain seed, geology, mining nodes, or persistent world/player state.
+
+Files changed
+- config/version.php
+- player/planetary-environment.js
+- player/world.js
+- tests/run.php
+
+Validation
+- Node syntax checks passed for player/planetary-environment.js and player/world.js.
+- PHP syntax check passed for tests/run.php and config/version.php.
+- Automated suite: 283 PASS, 3 FAIL. The three failures are existing unrelated item-catalog expected-count and inventory-stack API exposure/routing assertions. No new regression assertions failed.
+- No live Apache/browser session was available for visual or movement verification. User runtime confirmation is still required.
+
+Data safety
+- No storage, world, character, inventory, item catalog, or mining-depletion data files are included.
+- No IDs, seeds, UWP values, or saved player/world records are rewritten.

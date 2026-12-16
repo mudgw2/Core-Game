@@ -1,0 +1,15 @@
+CORE 0.1.321 — Planetary visual and celestial hover correction
+
+- The initial third-person camera now starts behind the character's actual planetary heading instead of a fixed global axis. This addresses the side-on presentation of the imported humanoid at many spawn longitudes.
+- Near-field terrain vertex colours receive deterministic radial-slope contrast to make low-poly relief more legible.
+- Distant system-world marker diameters now use the inverse perspective projection, correcting the previous near-2x oversizing.
+- Planetary celestial hover and System View hover now pick using the current pointer event relative to the actual canvas, rather than potentially stale scene pointer coordinates. Tooltips clear when the pointer leaves the canvas.
+- No generated world, world identity, character, inventory, item, recipe, account, or other mutable gameplay data is changed.
+
+Verification:
+- tests/run.php: 291 passed, 0 failed.
+- tests/world-identity-regression.php: 10 passed, 0 failed.
+- tests/lockfile-regression.php: all checks passed.
+- JavaScript syntax checks passed for all four updated player scripts.
+
+Visual browser confirmation is still required; these checks do not substitute for runtime rendering QA.

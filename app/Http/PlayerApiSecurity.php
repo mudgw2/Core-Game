@@ -132,7 +132,7 @@ final class PlayerApiSecurity
             '/api/characters/fit', '/api/characters/discoveries/investigate',
             '/api/characters/location', '/api/characters/travel',
             '/api/characters/lifecycle', '/api/characters/skills', '/api/characters/inventory/stack',
-            '/api/mining/deposits', '/api/mining/survey', '/api/mining/extract', '/api/mining/analyze', '/api/mining/equip-scanner',
+            '/api/mining/deposits', '/api/mining/survey', '/api/mining/extract', '/api/mining/surface-extract', '/api/mining/analyze', '/api/mining/equip-scanner',
         ];
         if (in_array($path, $characterRoutes, true)) return 'character';
 

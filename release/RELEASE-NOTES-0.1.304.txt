@@ -1,0 +1,14 @@
+CORE 0.1.304 — Terrain index iteration stack-overflow fix
+
+Fix
+- Fixed a fatal RangeError during asynchronous local terrain construction. The mesh builder expanded the entire terrain triangle-index array into Array.push() using spread syntax. The large argument list exceeded the JavaScript engine's call-argument limit.
+- Terrain face validation now reads the original index array directly in its existing loop. This avoids the oversized function call and avoids creating an unnecessary duplicate index array.
+
+Scope
+- No terrain generation parameters, elevations, colors, water coverage, world identity, UWP, mining records, player records, inventory, grass, or multiplayer behavior changed.
+- This is a crash fix only; it does not claim to resolve the separate terrain appearance or avatar-grounding concerns.
+
+Validation
+- JavaScript syntax check: PASS (player/planetary-environment.js).
+- PHP syntax check: PASS (config/version.php).
+- Automated suite and live browser/in-game QA: not run for this narrow JavaScript-only fix.

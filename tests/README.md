@@ -1,9 +1,20 @@
-# CORE automated QA (0.1.9)
+# CORE automated QA
 
-Routine QA is available from the browser Workbench using **Run automated tests**. The optional CLI runner checks PHP syntax and core behaviors: `php tests/run.php`. All persistence tests use temporary directories.
+Current source baseline: **0.1.328**.
 
+Run the dependency-free PHP regression suite from the project root:
 
-The 0.1.49 suite also verifies module registration, dependency resolution, cycle and duplicate detection, shared service injection, and the demonstration module. The browser QA suite reports its release version from `api/qa.php`.
+```sh
+php tests/run.php
+```
 
+The PHP suite exercises deterministic generation, JSON storage and transactions, account ownership/CSRF guards, gameplay services, data-management safeguards, and source-contract regressions. It also includes targeted checks for the security policy applied to player-facing mutation routes.
 
-Release 0.1.52 adds the public player website, initial account registration/sign-in, a gated player portal, system detail fields, and route-based travel controls. The 0.1.51 Babylon.js sizing and diagnostic improvements remain.
+The multiplayer service has a separate TypeScript build and Node test suite:
+
+```sh
+cd multiplayer
+npm test
+```
+
+Passing automated tests do **not** establish browser/WebGL rendering correctness. Visual gameplay acceptance still requires running CORE in a browser and checking the relevant world, camera, terrain, avatar, UI, and interaction flows. The current unresolved planetary rendering issue must not be marked fixed from syntax checks or source-level assertions alone.

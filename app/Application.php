@@ -119,6 +119,7 @@ final class Application
         $scanService = $this->services->get('character.scan');
         $discoveryService = $this->services->get('character.discovery');
         $craftingService = $this->services->get('character.crafting');
+        $inventoryService = $this->services->get('character.inventory');
         $craftingWindowService = new \Core\Modules\Characters\CharacterCraftingWindowService($storage, CORE_ROOT . '/storage/data/universe-recipes', CORE_ROOT . '/config/content/workbench-recipes.json');
         $fittingService = $this->services->get('character.fitting');
         $lifecycleService = $this->services->get('character.lifecycle');
@@ -618,7 +619,7 @@ final class Application
                 return Response::json(['ok' => true, 'clock' => $clock]);
             } catch (\Throwable $e) {
                 \Core\Core\Logger::error('Simulation clock update failed', ['message' => $e->getMessage()]);
-                return Response::json(['ok' => false, 'error' => ['code' => 'simulation_clock_unavailable', 'message' => 'The simulation clock could not be updated.']], 500);
+                return Response::json(['ok' => false, 'error' => ['code' => 'simulation_clock_unavailable', 'message' => 'Simulation time is temporarily unavailable. No time adjustment was applied.', 'request_id' => defined('CORE_REQUEST_ID') ? CORE_REQUEST_ID : null]], 503);
             }
         });
 
@@ -687,10 +688,15 @@ final class Application
                         'world_id' => $worldId, 'created_at' => gmdate('c'), 'geography' => $geography,
                     ]);
                 }
+                $storedGeography = $geographyRecord['geography'] ?? null;
+                $storedGeographyWorld = is_array($storedGeography) && is_array($storedGeography['world'] ?? null)
+                    ? $storedGeography['world'] : [];
                 if ((string)($geographyRecord['universe_id'] ?? '') !== $universeId
                     || (string)($geographyRecord['system_id'] ?? '') !== $systemId
-                    || !is_array($geographyRecord['geography'] ?? null)) {
-                    return Response::json(['ok' => false, 'error' => ['code' => 'geography_record_conflict']], 409);
+                    || !is_array($storedGeography)
+                    || ((string)($storedGeographyWorld['id'] ?? '') !== '' && (string)$storedGeographyWorld['id'] !== $worldId)
+                    || ((string)($storedGeographyWorld['seed'] ?? '') !== '' && (string)$storedGeographyWorld['seed'] !== (string)($world['seed'] ?? ''))) {
+                    return Response::json(['ok' => false, 'error' => ['code' => 'geography_record_conflict', 'message' => 'Saved geography identity does not match the selected world. No saved data was changed.']], 409);
                 }
                 $terrain = $storage->read('world_terrain', $worldId);
                 if ($terrain === null) {
@@ -709,10 +715,15 @@ final class Application
                     ]);
                 }
                 foreach ([['record' => $terrain, 'key' => 'terrain'], ['record' => $climate, 'key' => 'climate']] as $entry) {
+                    $definition = $entry['record'][$entry['key']] ?? null;
+                    $definitionWorld = is_array($definition) && is_array($definition['world'] ?? null)
+                        ? $definition['world'] : [];
                     if ((string)($entry['record']['universe_id'] ?? '') !== $universeId
                         || (string)($entry['record']['system_id'] ?? '') !== $systemId
-                        || !is_array($entry['record'][$entry['key']] ?? null)) {
-                        return Response::json(['ok' => false, 'error' => ['code' => $entry['key'] . '_record_conflict']], 409);
+                        || !is_array($definition)
+                        || ((string)($definitionWorld['id'] ?? '') !== '' && (string)$definitionWorld['id'] !== $worldId)
+                        || ((string)($definitionWorld['seed'] ?? '') !== '' && (string)$definitionWorld['seed'] !== (string)($world['seed'] ?? ''))) {
+                        return Response::json(['ok' => false, 'error' => ['code' => $entry['key'] . '_record_conflict', 'message' => 'Saved ' . $entry['key'] . ' identity does not match the selected world. No saved data was changed.']], 409);
                     }
                 }
                 return Response::json([
@@ -771,14 +782,19 @@ final class Application
                     ]);
                 }
 
+                $storedGeography = $record['geography'] ?? null;
+                $storedWorld = is_array($storedGeography) && is_array($storedGeography['world'] ?? null)
+                    ? $storedGeography['world'] : [];
                 if ((string)($record['universe_id'] ?? '') !== $universeId
                     || (string)($record['system_id'] ?? '') !== $systemId
                     || (string)($record['world_id'] ?? '') !== $worldId
-                    || !is_array($record['geography'] ?? null)) {
-                    return Response::json(['ok' => false, 'error' => ['code' => 'geography_record_conflict']], 409);
+                    || !is_array($storedGeography)
+                    || ((string)($storedWorld['id'] ?? '') !== '' && (string)$storedWorld['id'] !== $worldId)
+                    || ((string)($storedWorld['seed'] ?? '') !== '' && (string)$storedWorld['seed'] !== (string)($world['seed'] ?? ''))) {
+                    return Response::json(['ok' => false, 'error' => ['code' => 'geography_record_conflict', 'message' => 'Saved geography identity does not match the selected world. No saved data was changed.']], 409);
                 }
 
-                return Response::json(['ok' => true, 'geography' => $record['geography']]);
+                return Response::json(['ok' => true, 'geography' => $storedGeography]);
             } catch (Throwable $e) {
                 return Response::json(['ok' => false, 'error' => ['code' => 'geography_generation_failed', 'message' => $e->getMessage()]], 400);
             }
@@ -926,7 +942,7 @@ final class Application
             $toSystemId = $request->query('to_system_id', '');
             if (!is_string($universeId) || trim($universeId) === '' || !is_string($fromSystemId) || trim($fromSystemId) === '' || !is_string($toSystemId) || trim($toSystemId) === '') {
                 Logger::warning('Route planning validation failed', ['error_code' => 'invalid_route_request']);
-                return Response::json(['ok' => false, 'error' => ['code' => 'invalid_universe_request', 'message' => $e->getMessage()]], 400);
+                return Response::json(['ok' => false, 'error' => ['code' => 'invalid_route_request', 'message' => 'Provide a universe_id, from_system_id, and to_system_id.']], 400);
             }
             try {
                 return Response::json($routeService->plan($universeId, $fromSystemId, $toSystemId));
@@ -1076,6 +1092,48 @@ final class Application
                 if (str_contains($message, 'does not exist')) return Response::json(['ok' => false, 'error' => ['code' => 'universe_not_found', 'message' => $message]], 404);
                 Logger::warning('Workbench character creation rejected', ['universe_id' => $universeId, 'message' => $message]);
                 return Response::json(['ok' => false, 'error' => ['code' => 'admin_character_create_rejected', 'message' => $message]], 400);
+            }
+        });
+
+        $this->router->post('/api/characters/inventory/stack', static function (Request $request) use ($inventoryService, $config): Response {
+            if (!self::gameplayRequestAllowed($config)) {
+                return Response::json(['ok' => false, 'error' => ['code' => 'inventory_api_disabled', 'message' => 'Inventory management requires an authenticated player session.']], 403);
+            }
+
+            $body = $request->jsonBody();
+            $universeId = is_string($body['universe_id'] ?? null) ? trim($body['universe_id']) : '';
+            $characterId = is_string($body['character_id'] ?? null) ? trim($body['character_id']) : '';
+            $expectedRevision = $body['expected_revision'] ?? null;
+            if ($universeId === '' || $characterId === '' || !is_int($expectedRevision) || $expectedRevision < 0) {
+                return Response::json(['ok' => false, 'error' => [
+                    'code' => 'invalid_inventory_stack_request',
+                    'message' => 'Provide universe_id, character_id, and a non-negative integer expected_revision.',
+                ]], 400);
+            }
+
+            try {
+                $result = $inventoryService->stack($universeId, $characterId, $expectedRevision);
+                return Response::json(['ok' => true] + $result);
+            } catch (Throwable $e) {
+                $message = $e->getMessage();
+                if (str_contains($message, 'revision conflict')) {
+                    return Response::json(['ok' => false, 'error' => ['code' => 'revision_conflict', 'message' => $message]], 409);
+                }
+                if (str_contains($message, 'does not exist') || str_contains($message, 'not found')) {
+                    return Response::json(['ok' => false, 'error' => ['code' => 'inventory_target_not_found', 'message' => $message]], 404);
+                }
+                if (str_contains($message, 'required') || str_contains($message, 'must be') || str_contains($message, 'does not belong')
+                    || str_contains($message, 'disabled') || str_contains($message, 'locked') || str_contains($message, 'not playable')) {
+                    return Response::json(['ok' => false, 'error' => ['code' => 'inventory_stack_rejected', 'message' => $message]], 409);
+                }
+                Logger::error('Character inventory stack failed', [
+                    'universe_id' => $universeId, 'character_id' => $characterId,
+                    'exception' => $e::class, 'message' => $message,
+                ]);
+                return Response::json(['ok' => false, 'error' => [
+                    'code' => 'inventory_stack_failed',
+                    'message' => 'Inventory stacks could not be consolidated. Check CORE logs.',
+                ]], 500);
             }
         });
 

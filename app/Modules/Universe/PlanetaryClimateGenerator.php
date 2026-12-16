@@ -14,6 +14,7 @@ final class PlanetaryClimateGenerator
         $hash = hash('sha256', "CORE-PLANETARY-CLIMATE-V1\n" . $seed . "\n" . $worldId);
         $radius = PlanetaryGeographyGenerator::physicalRadiusKm($world, $geography);
         $size = (int)($world['size'] ?? 0);
+        $environment = WorldEnvironmentProfile::fromWorld($world);
         return [
             'schema_version' => 1,
             'world' => ['id' => $worldId, 'seed' => $seed],
@@ -24,8 +25,11 @@ final class PlanetaryClimateGenerator
                 'elevation_lapse_rate_c_per_km' => 6.5,
                 'axial_tilt_degrees' => (float)($world['physical']['axial_tilt_degrees'] ?? 0),
                 'moisture_seed' => substr($hash, 8, 24),
-                'hydrographics_fraction' => max(0, min(10, (int)($world['hydrographics'] ?? 5))) / 10,
-                'atmosphere_profile' => (string)($world['atmosphere'] ?? 'uncharacterized'),
+                'hydrographics_fraction' => (float)$environment['surface_hydrographics_fraction'],
+                'atmosphere_profile' => (string)$environment['atmosphere_code'],
+                'atmosphere_code' => (int)$environment['atmosphere_code'],
+                'surface_water_allowed' => (bool)$environment['surface_water_allowed'],
+                'ordinary_vegetation_allowed' => (bool)$environment['ordinary_vegetation_allowed'],
                 'world_radius_km' => $radius,
                 'world_size_code' => $size,
             ],

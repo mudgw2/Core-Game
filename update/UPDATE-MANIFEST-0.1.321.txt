@@ -1,0 +1,13 @@
+CORE 0.1.321 incremental update
+Base release: 0.1.320
+
+Updated files:
+- player/world.js
+- player/planetary-environment.js
+- player/astronomical-environment.js
+- player/system-view.js
+- config/version.php
+- tests/run.php
+- tests/world-identity-regression.php
+
+No mutable world, universe, character, inventory, item-catalogue, recipe, or account data is included.

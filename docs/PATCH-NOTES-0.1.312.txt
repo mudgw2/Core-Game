@@ -1,0 +1,28 @@
+CORE 0.1.312 — Account storage and runtime error-capture hardening
+
+Updated files:
+- app/Modules/Accounts/PlayerAccountStore.php (new)
+- player/account.php
+- api/player-accounts-admin.php
+- app/Core/Logger.php
+- bootstrap.php
+- config/version.php
+- tests/player-account-storage.php (new)
+
+Changes:
+- Centralized player login/registration account persistence behind PlayerAccountStore.
+- Bounded account lock waits to 3 seconds; lock-open failures and lock timeouts are now distinct and logged with filesystem diagnostics.
+- Account JSON read/parse failures fail closed. Corrupt or unreadable account data is never silently interpreted as an empty account list.
+- Account writes use unique same-directory temporary files, complete-write checks, flush/fsync where available, JSON round-trip verification, atomic rename, and post-commit hash verification.
+- Player account administration now uses bounded nonblocking lock acquisition, fail-closed JSON parsing, verified atomic writes, and request-correlated error logging.
+- Logger verifies that its destination can be opened and falls back to PHP's configured error_log when CORE log writes fail.
+- Bootstrap captures unsuppressed PHP runtime errors, uncaught exceptions, and fatal shutdown errors; player-facing failures no longer expose filesystem paths or stack traces and include a request reference.
+- Added focused storage tests for atomic persistence, corrupt JSON preservation, lock timeout, and recovery.
+
+Validation performed against the supplied 0.1.311 source:
+- All PHP files pass `php -l`.
+- Focused account storage tests: 4 PASS, 0 FAIL.
+- Existing `php tests/run.php`: 256 PASS, 33 FAIL (same 256/33 baseline reported for 0.1.311; historical failures remain, including surface scenery startup and terrain diagnostic checks).
+
+Scope note:
+This patch addresses the confirmed player-account storage failure path and strengthens the existing PHP runtime logger/bootstrap. It is not a claim that every subsystem has been comprehensively refactored or that browser/Babylon.js diagnostics are complete. Do not treat this as a full-system stability certification.

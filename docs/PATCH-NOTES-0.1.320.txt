@@ -1,0 +1,24 @@
+CORE 0.1.320 — updated files only
+
+Files:
+- player/world.js
+- config/version.php
+
+Changes:
+- Corrected the Colyseus client protocol: movement now sends bounded forward/strafe/running/sequence input fields accepted by MovementProtocol instead of sending client-authored coordinates.
+- Initializes the multiplayer session at the validated local spawn and consumes the server's player-transforms, world-state, player-joined, and player-left messages.
+- Reconciles the local avatar against server transforms projected onto the rendered terrain mesh; reconciliation is disabled during developer flight.
+- Adds remote-player capsule presentation, nameplates, transform interpolation, shortest-angle heading interpolation, and appearance tint/saturation/brightness handling.
+- Initializes the character's surface heading from the local east tangent and transports heading as the avatar moves over the sphere.
+- Keeps the underwater swim animation latched until the head clears the hysteresis band.
+- Keeps M as a map toggle without clearing other gameplay windows.
+- Release version: 0.1.320.
+
+Validation performed:
+- php tests/run.php: 275 PASS / 14 FAIL (up from 269 PASS / 20 FAIL on 0.1.319).
+- node --check player/world.js: PASS.
+- php -l config/version.php: PASS.
+
+Remaining QA failures are not suppressed or deleted. They concern first-person camera entry/wheel/pitch behavior, time-key controls, continuous terrain-grid topology, multiplayer jump-state animation gating, movement-turn and local tangent input assertions, and related camera mode behavior. Browser rendering and live multiplayer were not verified in this environment.
+
+No persistent universe, world, character, inventory, or content catalog data is included.

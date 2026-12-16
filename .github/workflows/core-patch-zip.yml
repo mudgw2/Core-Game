@@ -1,0 +1,38 @@
+name: CORE patch ZIP
+on:
+  push:
+    branches: [core-babylon-rebuild-0.1.335]
+    paths:
+      - 'player/**'
+      - 'config/version.php'
+      - '.github/workflows/core-patch-zip.yml'
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Package changed files against main
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          BASE="$(git merge-base origin/main HEAD)"
+          mkdir -p /tmp/core-patch
+          git diff --name-only --diff-filter=ACMRT "$BASE" HEAD > /tmp/changed.txt
+          while IFS= read -r file; do
+            [ -n "$file" ] || continue
+            mkdir -p "/tmp/core-patch/$(dirname "$file")"
+            git show "HEAD:$file" > "/tmp/core-patch/$file"
+          done < /tmp/changed.txt
+          printf '%s\n' 'CORE Babylon renderer rebuild patch 0.1.335' '' 'Extract over the existing CORE installation. Do not replace storage or player data.' 'This patch establishes the new renderer lifecycle boundary; it is not the completed 3D renderer replacement.' > /tmp/core-patch/PATCH-INFO.md
+          cd /tmp
+          zip -qr CORE-babylon-rebuild-0.1.335.zip core-patch
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CORE-babylon-rebuild-0.1.335
+          path: /tmp/CORE-babylon-rebuild-0.1.335.zip
+          if-no-files-found: error

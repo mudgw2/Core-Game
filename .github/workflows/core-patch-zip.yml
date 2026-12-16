@@ -27,8 +27,8 @@ jobs:
           Extract this archive into the existing CORE installation root and allow the three updated files to overwrite their existing counterparts.
           This patch does not reset or replace player/world data.
           EOF
-          cd /tmp
-          zip -qr CORE-patch-0.1.334.zip core-patch
+          cd /tmp/core-patch
+          zip -qr /tmp/CORE-patch-0.1.334.zip .
       - uses: actions/upload-artifact@v4
         with:
           name: CORE-patch-0.1.334

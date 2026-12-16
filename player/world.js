@@ -2605,8 +2605,8 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
   }
 
   function initializeScene() {
-    if (window.CORE_SCENE?.create) {
-      sceneLifecycle = window.CORE_SCENE.create(canvas, {
+    if (window.CORE_RENDERER?.create) {
+      sceneLifecycle = window.CORE_RENDERER.create(canvas, {
         onContextLost: () => recordCoreRenderEvent('webgl-context-lost', 'WebGL context lost; browser restoration may be attempted.'),
         onContextRestored: () => recordCoreRenderEvent('webgl-context-restored', 'WebGL context restored.')
       });

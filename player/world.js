@@ -2506,6 +2506,29 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
   }
 
   function createRemoteNameplate(sessionId, displayName) {
+    if (scene?.isScene && window.CORE_THREE_RENDERER?.THREE) {
+      const THREE = window.CORE_THREE_RENDERER.THREE;
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 80;
+      const context = canvas.getContext('2d');
+      context.clearRect(0, 0, canvas.width, canvas.height);
+      context.font = 'bold 42px Arial';
+      context.textAlign = 'center';
+      context.textBaseline = 'middle';
+      context.shadowColor = 'rgba(0,0,0,.9)';
+      context.shadowBlur = 8;
+      context.fillStyle = '#ffffff';
+      context.fillText(String(displayName || 'Explorer').slice(0, 32), 256, 40, 480);
+      const texture = new THREE.CanvasTexture(canvas);
+      texture.colorSpace = THREE.SRGBColorSpace;
+      const material = new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+      const plane = new THREE.Mesh(new THREE.PlaneGeometry(0.0022, 0.00034), material);
+      plane.name = `remote-name-${sessionId}`;
+      plane.position.y = 0.00205;
+      plane.userData.coreBillboard = true;
+      return plane;
+    }
     const plane = BABYLON.MeshBuilder.CreatePlane(`remote-name-${sessionId}`, { width: 0.0022, height: 0.00034 }, scene);
     plane.billboardMode = BABYLON.Mesh.BILLBOARDMODE_ALL;
     plane.position.y = 0.00205;
@@ -2522,6 +2545,25 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
   }
 
   function createRemoteAvatar(sessionId, snapshot) {
+    if (scene?.isScene && window.CORE_THREE_RENDERER?.THREE) {
+      const THREE = window.CORE_THREE_RENDERER.THREE;
+      const root = new THREE.Group();
+      root.name = `remote-player-${sessionId}`;
+      const tint = /^#[0-9a-f]{6}$/i.test(String(snapshot.appearanceTint || '')) ? String(snapshot.appearanceTint) : '#e29d52';
+      const saturation = Math.max(0, Math.min(200, Number(snapshot.appearanceSaturation) || 100)) / 100;
+      const color = new THREE.Color(tint);
+      const gray = new THREE.Color(0x808080);
+      color.lerp(gray, 1 - saturation);
+      const material = new THREE.MeshStandardMaterial({ color, emissive: color.clone().multiplyScalar(.14), roughness: .78, metalness: .02 });
+      const body = new THREE.Mesh(new THREE.CapsuleGeometry(.0003, .00085, 4, 10), material);
+      body.name = `remote-body-${sessionId}`;
+      body.position.y = .0009;
+      root.add(body);
+      const nameplate = createRemoteNameplate(sessionId, snapshot.displayName);
+      root.add(nameplate);
+      scene.add(root);
+      return { root, body, nameplate, target: null, targetYaw: 0, running: false, appearanceSaturation: saturation, isThree: true };
+    }
     const root = new BABYLON.TransformNode(`remote-player-${sessionId}`, scene);
     const body = BABYLON.MeshBuilder.CreateCapsule(`remote-body-${sessionId}`, { height: 0.00145, radius: 0.0003, tessellation: 10 }, scene);
     body.position.y = .0009;
@@ -2542,7 +2584,11 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
     remotePlayers.forEach(entry => {
       if (!entry.target) return;
       const blend = Math.min(1, Math.max(.05, deltaSeconds * 10));
-      entry.root.position = BABYLON.Vector3.Lerp(entry.root.position, entry.target, blend);
+      if (entry.isThree) {
+        entry.root.position.lerp(entry.target, blend);
+      } else {
+        entry.root.position = BABYLON.Vector3.Lerp(entry.root.position, entry.target, blend);
+      }
       if (Number.isFinite(entry.targetYaw)) entry.root.rotation.y += shortestAngle(entry.root.rotation.y, entry.targetYaw) * blend;
       const remote = entry;
       if (remote.running) remote.body.scaling.y = 1.015; else remote.body.scaling.y = 1;
@@ -2561,9 +2607,12 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
       remotePlayers.set(sessionId, entry);
     }
     const transform = snapshot.transform || snapshot;
-    entry.target = window.CORE_PLANETARY_ENVIRONMENT.getRenderedSurfacePosition(
+    const renderedPosition = window.CORE_PLANETARY_ENVIRONMENT.getRenderedSurfacePosition(
       window.CORE_PLANETARY_ENVIRONMENT.fromLocalCoordinates(Number(transform.x) || 0, Number(transform.z) || 0)
     );
+    entry.target = entry.isThree
+      ? new window.CORE_THREE_RENDERER.THREE.Vector3(renderedPosition.x, renderedPosition.y, renderedPosition.z)
+      : renderedPosition;
     entry.targetYaw = Number(transform.rotationY) || 0;
     entry.running = snapshot.running === true;
     const brightness = Math.max(50, Math.min(150, Number(snapshot.appearanceBrightness) || 100)) / 100;
@@ -2574,7 +2623,19 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
   function removeRemotePlayer(sessionId) {
     const entry = remotePlayers.get(sessionId);
     if (!entry) return;
-    entry.root.dispose();
+    if (entry.isThree) {
+      entry.root.removeFromParent();
+      entry.root.traverse(object => {
+        object.geometry?.dispose?.();
+        const materials = Array.isArray(object.material) ? object.material : [object.material];
+        materials.filter(Boolean).forEach(material => {
+          material.map?.dispose?.();
+          material.dispose?.();
+        });
+      });
+    } else {
+      entry.root.dispose();
+    }
     remotePlayers.delete(sessionId);
   }
 

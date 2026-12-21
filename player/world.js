@@ -3259,6 +3259,12 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
     playerRoot.position.set(groundPosition.x, groundPosition.y, groundPosition.z);
     playerRoot.quaternion.copy(orientCharacterToSurface(previousNormal, facingDirection));
     runtime.setCameraTarget(playerRoot.position);
+    runtime.setCameraDistance(0.0072);
+    positionCameraAboveSurface(
+      camera,
+      playerRoot.position.clone().addScaledVector(previousNormal, 0.0012),
+      previousNormal
+    );
     if (loading) loading.classList.add('hidden');
     currentHex = env.spawnHex || currentHex;
     connectMultiplayer();

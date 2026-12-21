@@ -2476,8 +2476,8 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
     root.add(nameplate);
     scene.add(root);
     return {
-      root, instance, nameplate, target: null, targetYaw: 0,
-      running: false, currentAnimation: null, isThree: true
+      root, instance, nameplate, target: null, targetQuaternion: null,
+      running: false, currentAnimation: null, hasReceivedTransform: false, isThree: true
     };
   }
 
@@ -2498,7 +2498,7 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
       if (!entry.target) return;
       const blend = Math.min(1, Math.max(.05, deltaSeconds * 10));
       entry.root.position.lerp(entry.target, blend);
-      if (Number.isFinite(entry.targetYaw)) entry.root.rotation.y += shortestAngle(entry.root.rotation.y, entry.targetYaw) * blend;
+      if (entry.targetQuaternion) entry.root.quaternion.slerp(entry.targetQuaternion, blend);
       entry.instance?.mixer?.update(deltaSeconds);
       setRemoteAvatarAnimation(entry, entry.running);
     });
@@ -2516,11 +2516,23 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
       remotePlayers.set(sessionId, entry);
     }
     const transform = snapshot.transform || snapshot;
-    const renderedPosition = window.CORE_PLANETARY_ENVIRONMENT.getRenderedSurfacePosition(
-      window.CORE_PLANETARY_ENVIRONMENT.fromLocalCoordinates(Number(transform.x) || 0, Number(transform.z) || 0)
-    );
-    entry.target = new window.CORE_THREE_RENDERER.THREE.Vector3(renderedPosition.x, renderedPosition.y, renderedPosition.z);
-    entry.targetYaw = Number(transform.rotationY) || 0;
+    const env = window.CORE_PLANETARY_ENVIRONMENT;
+    const surfacePosition = env.fromLocalCoordinates(Number(transform.x) || 0, Number(transform.z) || 0);
+    const renderedPosition = env.getRenderedSurfacePosition(surfacePosition);
+    const THREE = window.CORE_THREE_RENDERER.THREE;
+    entry.target = new THREE.Vector3(renderedPosition.x, renderedPosition.y, renderedPosition.z);
+
+    // Remote players stand perpendicular to the local planetary surface just
+    // like the local player; rotating around global Y breaks this on curved worlds.
+    const surfaceNormal = toThreeVector(env.getSurfaceNormal(surfacePosition)).normalize();
+    const northTangent = toThreeVector(env.getNorthTangent(surfacePosition)).normalize();
+    const yaw = Number(transform.rotationY) || 0;
+    const remoteHeading = northTangent.applyAxisAngle(surfaceNormal, -yaw).normalize();
+    entry.targetQuaternion = orientCharacterToSurface(surfaceNormal, remoteHeading);
+    if (!entry.hasReceivedTransform) {
+      entry.root.quaternion.copy(entry.targetQuaternion);
+      entry.hasReceivedTransform = true;
+    }
     entry.running = snapshot.running === true;
     setRemoteAvatarAnimation(entry, entry.running);
   }

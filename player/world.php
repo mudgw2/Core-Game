@@ -174,6 +174,7 @@ $boot = [
     {"imports":{"three":"<?=world_h($base)?>/../assets/vendor/three/0.170.0/three.module.js"}}
   </script>
   <script type="module" src="<?=world_h($base)?>/three-renderer.js?v=<?=rawurlencode((string)$releaseVersion)?>"></script>
+  <script type="module" src="<?=world_h($base)?>/three-world-runtime.js?v=<?=rawurlencode((string)$releaseVersion)?>"></script>
   <script defer src="https://unpkg.com/colyseus.js@0.16.22/dist/colyseus.js" onerror="window.CORE_COLYSEUS_SDK_ERROR=true"></script>
   <script>window.CORE_WORLD_BOOT = <?=json_encode($boot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES)?>;</script>
   <script defer src="<?=world_h($base)?>/diagnostics.js?v=<?=rawurlencode((string)$releaseVersion)?>"></script>

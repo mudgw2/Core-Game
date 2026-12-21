@@ -914,8 +914,7 @@
         // Commit the complete land buffer through the shared terrain pipeline.
         // It validates all attributes and index bounds before touching GPU buffers,
         // then refreshes the world matrix and world-space bounds as one operation.
-        const normals = [];
-        BABYLON.VertexData.ComputeNormals(positions, outwardIndices, normals);
+        const normals = computeGeometryNormals(positions, outwardIndices);
         const terrainGeometryStats = window.CORE_TERRAIN_SYSTEM.commit(localPatchMesh, {
           positions, indices: outwardIndices, colors, normals
         }, { isPickable: true, layerMask: 0x0FFFFFFF });
@@ -946,8 +945,7 @@
           const hasWaterGeometry = waterPositions.length >= 9 && waterIndices.length >= 3;
           if (hasWaterGeometry) {
             try {
-              const localWaterNormals = [];
-              BABYLON.VertexData.ComputeNormals(waterPositions, waterIndices, localWaterNormals);
+              const localWaterNormals = computeGeometryNormals(waterPositions, waterIndices);
               window.CORE_TERRAIN_SYSTEM.commit(localWaterMesh, {
                 positions: waterPositions, indices: waterIndices, colors: waterColors, normals: localWaterNormals
               }, { isPickable: false, layerMask: 0x0FFFFFFF });
@@ -1546,7 +1544,8 @@
     // camera/frustum calculations use the actual elevated terrain envelope.
     mesh.refreshBoundingInfo(true);
     mesh.setVerticesData(BABYLON.VertexBuffer.ColorKind, colors);
-    BABYLON.VertexData.ComputeNormals(positions, mesh.getIndices(), normals);
+    const computedNormals = computeGeometryNormals(positions, mesh.getIndices());
+    normals.push(...computedNormals);
     mesh.setVerticesData(BABYLON.VertexBuffer.NormalKind, normals);
     const material = new BABYLON.StandardMaterial('core-planetary-terrain-material', scene);
     material.diffuseColor = BABYLON.Color3.White();

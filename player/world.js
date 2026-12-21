@@ -2296,8 +2296,6 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
 
   async function loadThreeCharacter() {
     const THREE = window.CORE_THREE_RENDERER.THREE;
-    const { GLTFLoader } = await import('../assets/vendor/three/0.170.0/examples/jsm/loaders/GLTFLoader.js');
-    const loader = new GLTFLoader();
     const { loadAvatarAsset } = await import('./avatar/avatar-asset.js');
     const { gltf } = await loadAvatarAsset(THREE);
 

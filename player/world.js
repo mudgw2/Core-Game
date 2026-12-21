@@ -2343,9 +2343,16 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
     window.CORE_ANIMATION_CATALOG = avatarAnimationSet.catalog;
     window.CORE_AVATAR_ANIMATION_DIAGNOSTICS = () => avatarAnimationSet.diagnostics;
     window.CORE_PLAY_ANIMATION = (name, loop = false) => {
-      const group = actions.get(String(name || '').toLowerCase());
-      if (!group) return false;
-      if (activeAnimation) activeAnimation.stop();
+      const key = String(name || '').trim().toLowerCase();
+      const group = avatarThreeActions.get(key);
+      if (!group?.action) {
+        console.warn('CORE avatar: requested animation was not found.', {
+          requested: key,
+          available: [...avatarThreeActions.keys()]
+        });
+        return false;
+      }
+      if (activeAnimation && activeAnimation !== group) activeAnimation.stop();
       activeAnimation = group;
       group.action.reset().setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, loop ? Infinity : 1);
       group.action.clampWhenFinished = !loop;

@@ -49,9 +49,15 @@
   }
 
   function applyToMaterial(material, appearance) {
-    if (!material || !window.BABYLON) return;
+    if (!material) return;
     const [r, g, b] = colorComponents(appearance);
-    material.diffuseColor = new BABYLON.Color3(r, g, b);
+    if (material.color?.setRGB) {
+      const THREE = window.CORE_THREE_RENDERER?.THREE;
+      material.color.setRGB(r, g, b, THREE?.SRGBColorSpace);
+      material.needsUpdate = true;
+      return;
+    }
+    if (material.diffuseColor?.set) material.diffuseColor.set(r, g, b);
   }
 
   window.CORE_APPEARANCE = Object.freeze({ defaults: DEFAULTS, normalize, colorComponents, applyToMaterial });

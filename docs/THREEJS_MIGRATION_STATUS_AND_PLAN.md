@@ -369,3 +369,13 @@ Test at minimum:
 - player/astronomical-environment.js now contains zero Babylon references. The universe/constellation navigation renderer and other remaining production paths still need migration/audit; Babylon removal is not complete.
 - Application version: 0.1.368.
 - Classic-script syntax validation passed. Browser runtime, orbital visual regression, and clock/network integration tests remain outstanding.
+
+## Update — 2026-12-20: migrate character creation and roster previews to Three.js
+
+- Replaced the character roster portrait and star-system preview renderers with Three.js, using the local r170 renderer and locally vendored GLTFLoader.
+- Replaced the character creation humanoid preview with Three.js, retaining the neutral idle/rest-pose preference, GLB loading, primitive fallback, appearance controls, orbit/zoom interaction, and status messaging.
+- Removed Babylon CDN script dependencies from Character Selection and Character Creation pages.
+- Updated appearance material application to support Three.js material colors.
+- The universe/constellation navigation, active world, system viewer, planetary environment, astronomy, character creation preview, and roster previews now have Three.js implementations. Remaining repository-wide references and any non-preview production pages still require a complete audit; this is not a claim that Babylon has been removed from every production path.
+- Application version: 0.1.369.
+- Classic/module syntax checks and browser visual regression testing remain to be run in the deployed environment.

@@ -175,170 +175,107 @@
     const safeClass = /^[a-z0-9 _-]+$/i.test(className) ? className : 'core-resource-icon';
     return `<img class="${safeClass}" src="${escapeHtml(`${root}/api/content-item-asset.php?${query}`)}" alt="" aria-hidden="true" draggable="false" loading="lazy">`;
   };
+  function requireThreeVector(value, label) {
+    if (!value?.isVector3 || !window.CORE_THREE_RENDERER?.THREE) {
+      throw new TypeError(`${label} requires a Three.js Vector3.`);
+    }
+    return value;
+  }
+
   function alignUpToSurface(normal) {
-    if (normal?.isVector3 && window.CORE_THREE_RENDERER?.THREE) {
-      const THREE = window.CORE_THREE_RENDERER.THREE;
-      return new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), normal.clone().normalize());
-    }
-    const target = normal.clone().normalize();
-    const up = BABYLON.Axis.Y;
-    const dot = Math.max(-1, Math.min(1, BABYLON.Vector3.Dot(up, target)));
-    if (dot > 0.999999) return BABYLON.Quaternion.Identity();
-    if (dot < -0.999999) return BABYLON.Quaternion.RotationAxis(BABYLON.Axis.X, Math.PI);
-    const axis = BABYLON.Vector3.Cross(up, target).normalize();
-    return BABYLON.Quaternion.RotationAxis(axis, Math.acos(dot));
-  }
-  function orientCharacterToSurface(normal, heading) {
-    if (normal?.isVector3 && heading?.isVector3 && window.CORE_THREE_RENDERER?.THREE) {
-      const THREE = window.CORE_THREE_RENDERER.THREE;
-      const up = normal.clone().normalize();
-      const forward = heading.clone().addScaledVector(up, -heading.dot(up));
-      if (forward.lengthSq() < 0.000001) forward.set(0, 0, 1).addScaledVector(up, -up.z);
-      forward.normalize();
-      const right = new THREE.Vector3().crossVectors(up, forward).normalize();
-      const correctedForward = new THREE.Vector3().crossVectors(right, up).normalize();
-      const basis = new THREE.Matrix4().makeBasis(right, up, correctedForward);
-      return new THREE.Quaternion().setFromRotationMatrix(basis);
-    }
-    const up = normal.clone().normalize();
-    const forward = heading.clone().subtract(up.scale(BABYLON.Vector3.Dot(heading, up)));
-    if (forward.lengthSquared() < 0.000001) {
-      forward.copyFrom(BABYLON.Axis.Z).subtractInPlace(up.scale(BABYLON.Vector3.Dot(BABYLON.Axis.Z, up)));
-    }
-    forward.normalize();
-    const right = BABYLON.Vector3.Cross(up, forward).normalize();
-    const correctedForward = BABYLON.Vector3.Cross(right, up).normalize();
-    const basis = BABYLON.Matrix.FromValues(
-      right.x, right.y, right.z, 0,
-      up.x, up.y, up.z, 0,
-      correctedForward.x, correctedForward.y, correctedForward.z, 0,
-      0, 0, 0, 1
+    const THREE = window.CORE_THREE_RENDERER?.THREE;
+    requireThreeVector(normal, 'Surface alignment');
+    return new THREE.Quaternion().setFromUnitVectors(
+      new THREE.Vector3(0, 1, 0),
+      normal.clone().normalize()
     );
-    return BABYLON.Quaternion.FromRotationMatrix(basis);
   }
+
+  function orientCharacterToSurface(normal, heading) {
+    const THREE = window.CORE_THREE_RENDERER?.THREE;
+    requireThreeVector(normal, 'Surface orientation');
+    requireThreeVector(heading, 'Character heading');
+    const up = normal.clone().normalize();
+    const forward = heading.clone().addScaledVector(up, -heading.dot(up));
+    if (forward.lengthSq() < 0.000001) forward.set(0, 0, 1).addScaledVector(up, -up.z);
+    forward.normalize();
+    const right = new THREE.Vector3().crossVectors(up, forward).normalize();
+    const correctedForward = new THREE.Vector3().crossVectors(right, up).normalize();
+    return new THREE.Quaternion().setFromRotationMatrix(
+      new THREE.Matrix4().makeBasis(right, up, correctedForward)
+    );
+  }
+
   function rotateVectorBetweenNormals(vector, fromNormal, toNormal) {
-    if (vector?.isVector3 && fromNormal?.isVector3 && toNormal?.isVector3 && window.CORE_THREE_RENDERER?.THREE) {
-      const THREE = window.CORE_THREE_RENDERER.THREE;
-      const from = fromNormal.clone().normalize();
-      const to = toNormal.clone().normalize();
-      const dot = Math.max(-1, Math.min(1, from.dot(to)));
-      if (dot > 0.999999) return vector.clone();
-      let axis = new THREE.Vector3().crossVectors(from, to);
-      if (axis.lengthSq() < 0.000001) axis.crossVectors(from, Math.abs(from.x) < .8 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1));
-      axis.normalize();
-      return vector.clone().applyAxisAngle(axis, Math.acos(dot));
-    }
+    const THREE = window.CORE_THREE_RENDERER?.THREE;
+    requireThreeVector(vector, 'Vector rotation');
+    requireThreeVector(fromNormal, 'Source surface normal');
+    requireThreeVector(toNormal, 'Destination surface normal');
     const from = fromNormal.clone().normalize();
     const to = toNormal.clone().normalize();
-    const dot = Math.max(-1, Math.min(1, BABYLON.Vector3.Dot(from, to)));
+    const dot = Math.max(-1, Math.min(1, from.dot(to)));
     if (dot > 0.999999) return vector.clone();
-    let axis = BABYLON.Vector3.Cross(from, to);
-    if (axis.lengthSquared() < 0.000001) {
-      axis = BABYLON.Vector3.Cross(from, Math.abs(from.x) < 0.8 ? BABYLON.Axis.X : BABYLON.Axis.Z);
+    const axis = new THREE.Vector3().crossVectors(from, to);
+    if (axis.lengthSq() < 0.000001) {
+      axis.crossVectors(from, Math.abs(from.x) < .8
+        ? new THREE.Vector3(1, 0, 0)
+        : new THREE.Vector3(0, 0, 1));
     }
     axis.normalize();
-    const rotation = BABYLON.Matrix.RotationAxis(axis, Math.acos(dot));
-    return BABYLON.Vector3.TransformNormal(vector, rotation);
+    return vector.clone().applyAxisAngle(axis, Math.acos(dot));
   }
 
   function positionCameraAboveSurface(camera, target, normal, previousNormal = null) {
-    if (target?.isVector3 && normal?.isVector3 && window.CORE_THREE_RENDERER?.THREE) {
-      const THREE = window.CORE_THREE_RENDERER.THREE;
-      const surfaceUp = normal.clone().normalize();
-      let offset;
-      if (previousNormal?.isVector3) {
-        const previousTarget = camera._coreTarget?.clone?.() || target.clone();
-        const currentOffset = camera.position.clone().sub(previousTarget);
-        offset = rotateVectorBetweenNormals(currentOffset, previousNormal, surfaceUp);
-      } else {
-        let forward = playerRoot?.quaternion
-          ? rotateVectorByQuaternion(new THREE.Vector3(0, 0, 1), playerRoot.quaternion)
-          : new THREE.Vector3(0, 0, 1);
+    const THREE = window.CORE_THREE_RENDERER?.THREE;
+    requireThreeVector(target, 'Camera target');
+    requireThreeVector(normal, 'Camera surface normal');
+    const surfaceUp = normal.clone().normalize();
+    let offset;
+    if (previousNormal?.isVector3) {
+      const previousTarget = camera._coreTarget?.clone?.() || target.clone();
+      const currentOffset = camera.position.clone().sub(previousTarget);
+      offset = rotateVectorBetweenNormals(currentOffset, previousNormal, surfaceUp);
+    } else {
+      let forward = playerRoot?.quaternion
+        ? rotateVectorByQuaternion(new THREE.Vector3(0, 0, 1), playerRoot.quaternion)
+        : new THREE.Vector3(0, 0, 1);
+      forward.addScaledVector(surfaceUp, -forward.dot(surfaceUp));
+      if (forward.lengthSq() < 0.0001) {
+        forward = window.CORE_PLANETARY_ENVIRONMENT?.getEastTangent?.(target) || new THREE.Vector3(0, 0, 1);
         forward.addScaledVector(surfaceUp, -forward.dot(surfaceUp));
-        if (forward.lengthSq() < 0.0001) {
-          forward = window.CORE_PLANETARY_ENVIRONMENT?.getEastTangent?.(target) || new THREE.Vector3(0, 0, 1);
-          forward.addScaledVector(surfaceUp, -forward.dot(surfaceUp));
-        }
-        forward.normalize();
-        offset = surfaceUp.clone().multiplyScalar(0.0032).addScaledVector(forward, -0.0068);
       }
-      camera.up.copy(surfaceUp);
-      if (cameraMode === 'firstPerson' || camera._coreFirstPersonMode === true) {
-        const facingDirection = playerRoot?.quaternion
-          ? rotateVectorByQuaternion(new THREE.Vector3(0, 0, 1), playerRoot.quaternion).normalize()
-          : new THREE.Vector3(0, 0, 1);
-        const cameraLook = target.clone().sub(camera.position).normalize();
-        const verticalLook = Math.max(-0.985, Math.min(0.985, cameraLook.dot(surfaceUp)));
-        const pitch = Math.asin(verticalLook);
-        const lookDirection = facingDirection.multiplyScalar(Math.cos(pitch))
-          .addScaledVector(surfaceUp, Math.sin(pitch)).normalize();
-        const eye = groundPosition.clone().addScaledVector(surfaceUp, 0.00162);
-        camera.position.copy(eye).addScaledVector(lookDirection, -0.00025);
-        camera._coreTarget = eye.clone().add(lookDirection);
-        camera.lookAt(camera._coreTarget);
-        camera.updateMatrixWorld();
-        return;
-      }
-      const radialOffset = offset.dot(surfaceUp);
-      if (radialOffset < 0.0025) offset.addScaledVector(surfaceUp, 0.0025 - radialOffset);
-      const cameraPosition = target.clone().add(offset);
-      const cameraNormal = window.CORE_PLANETARY_ENVIRONMENT.getSurfaceNormal(cameraPosition);
-      const cameraCoordinates = window.CORE_PLANETARY_ENVIRONMENT.getCoordinates(cameraPosition);
-      const cameraTerrain = window.CORE_PLANETARY_ENVIRONMENT.sampleAtCoordinates(cameraCoordinates.latitude, cameraCoordinates.longitude);
-      const minimumCameraRadius = window.CORE_PLANETARY_ENVIRONMENT.radius + cameraTerrain.elevation + 0.002;
-      if (cameraPosition.dot(cameraNormal) < minimumCameraRadius) cameraPosition.copy(cameraNormal).multiplyScalar(minimumCameraRadius);
-      camera.position.copy(cameraPosition);
-      camera._coreTarget = target.clone();
+      forward.normalize();
+      offset = surfaceUp.clone().multiplyScalar(0.0032).addScaledVector(forward, -0.0068);
+    }
+    camera.up.copy(surfaceUp);
+    if (cameraMode === 'firstPerson' || camera._coreFirstPersonMode === true) {
+      const facingDirection = playerRoot?.quaternion
+        ? rotateVectorByQuaternion(new THREE.Vector3(0, 0, 1), playerRoot.quaternion).normalize()
+        : new THREE.Vector3(0, 0, 1);
+      const cameraLook = target.clone().sub(camera.position).normalize();
+      const verticalLook = Math.max(-0.985, Math.min(0.985, cameraLook.dot(surfaceUp)));
+      const pitch = Math.asin(verticalLook);
+      const lookDirection = facingDirection.multiplyScalar(Math.cos(pitch))
+        .addScaledVector(surfaceUp, Math.sin(pitch)).normalize();
+      const eye = groundPosition.clone().addScaledVector(surfaceUp, 0.00162);
+      camera.position.copy(eye).addScaledVector(lookDirection, -0.00025);
+      camera._coreTarget = eye.clone().add(lookDirection);
       camera.lookAt(camera._coreTarget);
       camera.updateMatrixWorld();
       return;
     }
-    const surfaceUp = normal.clone().normalize();
-    let offset;
-    if (previousNormal) {
-      const previousTarget = camera.getTarget().clone();
-      const currentOffset = camera.position.subtract(previousTarget);
-      offset = rotateVectorBetweenNormals(currentOffset, previousNormal, surfaceUp);
-    } else {
-      let forward = playerRoot?.rotationQuaternion
-        ? rotateVectorByQuaternion(BABYLON.Axis.Z, playerRoot.rotationQuaternion)
-        : BABYLON.Axis.Z.clone();
-      forward.subtractInPlace(surfaceUp.scale(BABYLON.Vector3.Dot(forward, surfaceUp)));
-      if (forward.lengthSquared() < 0.0001) {
-        forward = window.CORE_PLANETARY_ENVIRONMENT?.getEastTangent?.(target) || BABYLON.Axis.Z.clone();
-        forward.subtractInPlace(surfaceUp.scale(BABYLON.Vector3.Dot(forward, surfaceUp)));
-      }
-      forward.normalize();
-      offset = surfaceUp.scale(0.0032).subtract(forward.scale(0.0068));
-    }
-    if (cameraMode === 'firstPerson' || camera._coreFirstPersonMode === true) {
-      const surfaceNormal = surfaceUp.clone();
-      camera.upVector = surfaceNormal.clone();
-      const facingDirection = playerRoot?.rotationQuaternion
-        ? rotateVectorByQuaternion(BABYLON.Axis.Z, playerRoot.rotationQuaternion).normalize()
-        : BABYLON.Axis.Z.clone();
-      const cameraLook = camera.getTarget().subtract(camera.position).normalize();
-      const verticalLook = Math.max(-0.985, Math.min(0.985, BABYLON.Vector3.Dot(cameraLook, surfaceNormal)));
-      const pitch = Math.asin(verticalLook);
-      const lookDirection = facingDirection.scale(Math.cos(pitch)).add(surfaceNormal.scale(Math.sin(pitch))).normalize();
-      const eye = groundPosition.add(surfaceNormal.scale(0.00162));
-      camera.setTarget(eye.add(lookDirection));
-      camera.setPosition(eye.subtract(lookDirection.scale(0.00025)));
-      return;
-    }
-    const radialOffset = BABYLON.Vector3.Dot(offset, surfaceUp);
-    if (radialOffset < 0.0025) offset.addInPlace(surfaceUp.scale(0.0025 - radialOffset));
-    camera.upVector = surfaceUp.clone();
-    camera.setTarget(target);
-    const cameraPosition = target.add(offset);
+    const radialOffset = offset.dot(surfaceUp);
+    if (radialOffset < 0.0025) offset.addScaledVector(surfaceUp, 0.0025 - radialOffset);
+    const cameraPosition = target.clone().add(offset);
     const cameraNormal = window.CORE_PLANETARY_ENVIRONMENT.getSurfaceNormal(cameraPosition);
     const cameraCoordinates = window.CORE_PLANETARY_ENVIRONMENT.getCoordinates(cameraPosition);
     const cameraTerrain = window.CORE_PLANETARY_ENVIRONMENT.sampleAtCoordinates(cameraCoordinates.latitude, cameraCoordinates.longitude);
     const minimumCameraRadius = window.CORE_PLANETARY_ENVIRONMENT.radius + cameraTerrain.elevation + 0.002;
-    if (BABYLON.Vector3.Dot(cameraPosition, cameraNormal) < minimumCameraRadius) {
-      cameraPosition.copyFrom(cameraNormal.scale(minimumCameraRadius));
-    }
-    camera.setPosition(cameraPosition);
+    if (cameraPosition.dot(cameraNormal) < minimumCameraRadius) cameraPosition.copy(cameraNormal).multiplyScalar(minimumCameraRadius);
+    camera.position.copy(cameraPosition);
+    camera._coreTarget = target.clone();
+    camera.lookAt(camera._coreTarget);
+    camera.updateMatrixWorld();
   }
 
   function keepCameraAboveTerrain(camera) {
@@ -348,16 +285,11 @@
     const coordinates = window.CORE_PLANETARY_ENVIRONMENT.getCoordinates(position);
     const terrain = window.CORE_PLANETARY_ENVIRONMENT.sampleAtCoordinates(coordinates.latitude, coordinates.longitude);
     const minimumRadius = window.CORE_PLANETARY_ENVIRONMENT.radius + terrain.elevation + 0.002;
-    if (position?.isVector3) {
-      if (position.dot(normal) < minimumRadius) {
-        camera.position.copy(normal).multiplyScalar(minimumRadius);
-        camera.lookAt(camera._coreTarget || new window.CORE_THREE_RENDERER.THREE.Vector3());
-        camera.updateMatrixWorld();
-      }
-      return;
+    if (position?.isVector3 && position.dot(normal) < minimumRadius) {
+      camera.position.copy(normal).multiplyScalar(minimumRadius);
+      camera.lookAt(camera._coreTarget || new window.CORE_THREE_RENDERER.THREE.Vector3());
+      camera.updateMatrixWorld();
     }
-    const radialDistance = BABYLON.Vector3.Dot(position, normal);
-    if (radialDistance < minimumRadius) camera.setPosition(normal.scale(minimumRadius));
   }
 
   function getGameplayPanelElement() {
@@ -2730,13 +2662,10 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
   
 
   function rotateVectorByQuaternion(vector, quaternion) {
-    if (vector?.isVector3 && quaternion?.isQuaternion) return vector.clone().applyQuaternion(quaternion);
-    // Quaternion-vector rotation without Matrix.FromQuaternion, which is not
-    // part of the Babylon.js 9.x Matrix API.
-    const qv = new BABYLON.Vector3(quaternion.x, quaternion.y, quaternion.z);
-    const twiceCross = BABYLON.Vector3.Cross(qv, vector).scale(2);
-    return vector.add(twiceCross.scale(quaternion.w))
-      .add(BABYLON.Vector3.Cross(qv, twiceCross));
+    if (!vector?.isVector3 || !quaternion?.isQuaternion) {
+      throw new TypeError('Vector rotation requires Three.js Vector3 and Quaternion values.');
+    }
+    return vector.clone().applyQuaternion(quaternion);
   }
 
   function asPlanetDirection(value) {

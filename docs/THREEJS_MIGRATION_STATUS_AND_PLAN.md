@@ -332,3 +332,13 @@ Test at minimum:
 - Colyseus room names, message names, payload fields, sequencing, and server-authoritative movement reconciliation are unchanged.
 - Babylon compatibility remains in planetary terrain and astronomy modules; full removal is not yet complete.
 - Application version: `0.1.364`. Browser startup and gameplay testing remain outstanding.
+
+
+## Update — 2026-12-20: remove Babylon vector compatibility from gameplay camera helpers
+
+- Converted the remaining surface-alignment, character-orientation, surface-normal rotation, camera placement, terrain-clearance, and quaternion-vector helpers in the active gameplay controller to Three.js-only implementations.
+- Removed the legacy Babylon vector/matrix fallbacks from `player/world.js`; the file now contains no Babylon engine or API references.
+- Added explicit Three.js input validation at the shared vector-helper boundary so a renderer-type mismatch fails with a clear error instead of invoking an undefined legacy global.
+- Preserved the Three.js camera offsets, first-person behavior, terrain-clearance calculations, and surface-orientation math.
+- Application version: `0.1.365`.
+- Classic-script JavaScript syntax validation passed. Browser startup, camera interaction, and gameplay visual regression testing remain outstanding.

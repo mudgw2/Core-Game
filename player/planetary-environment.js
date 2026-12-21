@@ -995,12 +995,44 @@
   }
 
   function createLocalPatch(scene, centerPosition) {
-    const source = BABYLON.MeshBuilder.CreateGround('core-local-terrain-topology-source', { width: localPatchSizeKm, height: localPatchSizeKm, subdivisions: localPatchSegments }, scene);
-    const positions = source.getVerticesData(BABYLON.VertexBuffer.PositionKind);
-    localPatchOffsets = new Float32Array((positions.length / 3) * 2);
-    for (let i = 0, j = 0; i < positions.length; i += 3, j += 2) { localPatchOffsets[j] = positions[i]; localPatchOffsets[j + 1] = positions[i + 2]; }
-    localPatchTriangleIndices = source.getIndices().slice();
-    source.dispose();
+    // Build the fixed tangent-grid topology as plain typed arrays. The old
+    // implementation created a temporary Babylon ground mesh just to read
+    // back its vertex offsets and triangle indices. Terrain sampling and
+    // topology are renderer-independent; only the final mesh upload belongs
+    // to a renderer adapter.
+    const segments = Math.max(1, Math.floor(Number(localPatchSegments) || 1));
+    const side = segments + 1;
+    const halfSize = Number(localPatchSizeKm) / 2;
+    const step = Number(localPatchSizeKm) / segments;
+    const vertexCount = side * side;
+    localPatchOffsets = new Float32Array(vertexCount * 2);
+    for (let row = 0; row < side; row++) {
+      const z = -halfSize + row * step;
+      for (let column = 0; column < side; column++) {
+        const vertex = row * side + column;
+        localPatchOffsets[vertex * 2] = -halfSize + column * step;
+        localPatchOffsets[vertex * 2 + 1] = z;
+      }
+    }
+    // Two triangles per cell. Face winding is corrected later against each
+    // sampled radial direction, so this deterministic grid order is safe for
+    // both Babylon and Three.js consumers.
+    localPatchTriangleIndices = new Uint32Array(segments * segments * 6);
+    let indexCursor = 0;
+    for (let row = 0; row < segments; row++) {
+      for (let column = 0; column < segments; column++) {
+        const a = row * side + column;
+        const b = a + 1;
+        const c = a + side;
+        const d = c + 1;
+        localPatchTriangleIndices[indexCursor++] = a;
+        localPatchTriangleIndices[indexCursor++] = c;
+        localPatchTriangleIndices[indexCursor++] = b;
+        localPatchTriangleIndices[indexCursor++] = b;
+        localPatchTriangleIndices[indexCursor++] = c;
+        localPatchTriangleIndices[indexCursor++] = d;
+      }
+    }
     const patch = new BABYLON.Mesh('core-local-terrain-relief', scene);
     // Give the near-field terrain its own robust two-sided vertex-colour
     // material. Sharing a material with the distant globe made visibility

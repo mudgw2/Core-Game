@@ -1529,7 +1529,6 @@
     }, scene);
     const positions = mesh.getVerticesData(BABYLON.VertexBuffer.PositionKind);
     const colors = [];
-    const normals = [];
     for (let i = 0; i < positions.length; i += 3) {
       const normal = new BABYLON.Vector3(positions[i], positions[i + 1], positions[i + 2]).normalize();
       const surface = surfaceAtNormal(normal, false);
@@ -1544,8 +1543,7 @@
     // camera/frustum calculations use the actual elevated terrain envelope.
     mesh.refreshBoundingInfo(true);
     mesh.setVerticesData(BABYLON.VertexBuffer.ColorKind, colors);
-    const computedNormals = computeGeometryNormals(positions, mesh.getIndices());
-    normals.push(...computedNormals);
+    const normals = computeGeometryNormals(positions, mesh.getIndices());
     mesh.setVerticesData(BABYLON.VertexBuffer.NormalKind, normals);
     const material = new BABYLON.StandardMaterial('core-planetary-terrain-material', scene);
     material.diffuseColor = BABYLON.Color3.White();

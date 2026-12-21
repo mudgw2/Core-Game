@@ -11,8 +11,15 @@
       if (!indices || indices.length < 3 || indices.length % 3 !== 0) {
         throw new Error('Terrain geometry rejected: triangle indices are missing or incomplete.');
       }
-      if (colors && colors.length !== vertexCount * 4) {
-        throw new Error(`Terrain geometry rejected: expected ${vertexCount * 4} color values, received ${colors.length}.`);
+      // Three.js accepts both RGB and RGBA vertex-colour attributes. The
+      // legacy Babylon path emits RGBA, while renderer-neutral producers may
+      // legitimately provide RGB; validate either layout without silently
+      // guessing a malformed buffer's stride.
+      const colorItemSize = colors
+        ? (colors.length === vertexCount * 4 ? 4 : (colors.length === vertexCount * 3 ? 3 : 0))
+        : 0;
+      if (colors && colorItemSize === 0) {
+        throw new Error(`Terrain geometry rejected: expected ${vertexCount * 3} (RGB) or ${vertexCount * 4} (RGBA) color values, received ${colors.length}.`);
       }
       if (normals && normals.length !== positions.length) {
         throw new Error(`Terrain geometry rejected: expected ${positions.length} normal values, received ${normals.length}.`);
@@ -32,7 +39,7 @@
       if (normals) for (let i = 0; i < normals.length; i++) {
         if (!Number.isFinite(Number(normals[i]))) throw new Error(`Terrain geometry rejected: non-finite normal at component ${i}.`);
       }
-      return { vertexCount, triangleCount: indices.length / 3 };
+      return { vertexCount, triangleCount: indices.length / 3, colorItemSize };
     }
 
     /**
@@ -48,8 +55,7 @@
       const result = new THREE.BufferGeometry();
       result.setAttribute('position', new THREE.Float32BufferAttribute(geometry.positions, 3));
       if (geometry.colors) {
-        const colorSize = geometry.colors.length === stats.vertexCount * 4 ? 4 : 3;
-        result.setAttribute('color', new THREE.Float32BufferAttribute(geometry.colors, colorSize));
+        result.setAttribute('color', new THREE.Float32BufferAttribute(geometry.colors, stats.colorItemSize));
       }
       if (geometry.normals) {
         result.setAttribute('normal', new THREE.Float32BufferAttribute(geometry.normals, 3));

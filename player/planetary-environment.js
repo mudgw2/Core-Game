@@ -1318,13 +1318,13 @@
         const d = (row + 1) * (columns + 1) + column + 1;
         if (row !== 0) {
           sourceIndices[indexOffset++] = a;
-          sourceIndices[indexOffset++] = b;
           sourceIndices[indexOffset++] = d;
+          sourceIndices[indexOffset++] = b;
         }
         if (row !== rings - 1) {
           sourceIndices[indexOffset++] = b;
-          sourceIndices[indexOffset++] = c;
           sourceIndices[indexOffset++] = d;
+          sourceIndices[indexOffset++] = c;
         }
       }
     }

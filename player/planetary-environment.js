@@ -1289,12 +1289,45 @@
     // Build an ocean-only surface by clipping each planet-sphere triangle to
     // the exact same deterministic hydrographics field used by terrain.
     // This prevents a full water sphere from being visible over dry land.
+    // Generate the clipping sphere as plain typed-array topology. This is
+    // deterministic renderer-neutral input: no temporary Babylon mesh, GPU
+    // allocation, or scene dependency is needed to calculate the ocean mask.
     const segments = 192;
-    const source = BABYLON.MeshBuilder.CreateSphere('core-ocean-topology-source', {
-      diameter: planetRadius * 2, segments
-    }, scene);
-    const sourcePositions = source.getVerticesData(BABYLON.VertexBuffer.PositionKind);
-    const sourceIndices = source.getIndices();
+    const rings = segments;
+    const columns = segments;
+    const sourcePositions = new Float32Array((rings + 1) * (columns + 1) * 3);
+    const sourceIndices = new Uint32Array(rings * columns * 6);
+    let positionOffset = 0;
+    let indexOffset = 0;
+    for (let row = 0; row <= rings; row++) {
+      const theta = Math.PI * row / rings;
+      const sinTheta = Math.sin(theta);
+      const cosTheta = Math.cos(theta);
+      for (let column = 0; column <= columns; column++) {
+        const phi = Math.PI * 2 * column / columns;
+        sourcePositions[positionOffset++] = planetRadius * sinTheta * Math.cos(phi);
+        sourcePositions[positionOffset++] = planetRadius * cosTheta;
+        sourcePositions[positionOffset++] = planetRadius * sinTheta * Math.sin(phi);
+      }
+    }
+    for (let row = 0; row < rings; row++) {
+      for (let column = 0; column < columns; column++) {
+        const a = row * (columns + 1) + column + 1;
+        const b = row * (columns + 1) + column;
+        const c = (row + 1) * (columns + 1) + column;
+        const d = (row + 1) * (columns + 1) + column + 1;
+        if (row !== 0) {
+          sourceIndices[indexOffset++] = a;
+          sourceIndices[indexOffset++] = b;
+          sourceIndices[indexOffset++] = d;
+        }
+        if (row !== rings - 1) {
+          sourceIndices[indexOffset++] = b;
+          sourceIndices[indexOffset++] = c;
+          sourceIndices[indexOffset++] = d;
+        }
+      }
+    }
     const sourceNormals = new Array(sourcePositions.length / 3);
     const sourceFields = new Float32Array(sourcePositions.length / 3);
     const hydrographicsFraction = clamp(Number(terrainParameters.hydrographics_fraction ?? hydrographics), 0, 1);
@@ -1357,7 +1390,6 @@
       }
     }
 
-    source.dispose();
     if (!indices.length) {
       waterMesh = null;
       waterBaseNormals = null;

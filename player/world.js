@@ -2414,7 +2414,7 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
     avatarStructureDiagnostics = {
       source: modelUrl,
       sceneNodeCount: sceneNodeNames.size,
-      sourceBoundsKm: sourceSize.toArray().map(value => Number(value.toFixed(6))),
+      sourceBoundsUnits: sourceSize.toArray().map(value => Number(value.toFixed(6))),
       meshCount: meshReports.length,
       meshes: meshReports,
       skeletonCount: skeletonReports.length,

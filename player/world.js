@@ -2466,7 +2466,7 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
     if (motionNode) motionNode.textContent = 'Standing by · server controlled';
   }
 
-  async async function loadCharacter() { await loadThreeCharacter(); }
+  async function loadCharacter() { await loadThreeCharacter(); }
 
   function updateUnderwaterAnimation(moving = false) {
     const environment = window.CORE_PLANETARY_ENVIRONMENT;

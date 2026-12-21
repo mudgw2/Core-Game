@@ -21,6 +21,18 @@ Static verification performed: JavaScript parse checks passed for `world.js`, `t
 
 This is a real source-level cutover of the planetary world page, but it is **not the complete Babylon removal**. The old Babylon implementation remains as unreachable legacy code in `world.js`; Babylon-specific branches remain in planetary/astronomy modules; gameplay interactions/vegetation/picking need integration testing and migration; and the universe/constellation/system navigation pages still use Babylon. Do not describe the overall migration as complete.
 
+## Update — 2026-12-21: star system viewer migrated
+
+- `player/system-view.js` now builds its star, planets, orbit paths, moons, gas-giant bands, labels, lighting, camera, and picking with Three.js.
+- It uses the local shared `CORE_THREE_RENDERER` module and no longer references Babylon APIs.
+- Planet selection still publishes the existing `core:world-selected` event and fills the same UWP inspector fields.
+- Orbit layout continues to use the existing `CORE_ORBITS.layout` data, preserving generated system records and orbital ordering.
+- Camera interaction retains drag-to-orbit, right-drag-to-pan, and wheel-to-zoom.
+- `player/game.php` loads the local Three.js renderer module. Babylon's script is deliberately retained because the Universe/Constellation navigation renderer in `player/player.js` still requires it.
+- Application version: `0.1.351`.
+
+Static verification: `system-view.js` parses successfully and contains zero Babylon references. This is source verification only; browser rendering and pointer interaction have not yet been tested.
+
 ## Executive assessment
 
 The branch contains useful Three.js groundwork, but it does **not** contain a playable Three.js game runtime. The active world and universe-navigation experiences still initialize and use Babylon.js. Three.js code is currently an alternate path in selected subsystems, not the engine that owns the game.
@@ -225,6 +237,6 @@ Test at minimum:
 
 **Migration completion: not complete.**  
 **Active planetary world page: Three.js source-level cutover completed; browser verification pending.**  
-**Active universe/constellation/system navigation: Babylon.js.**  
+**Active universe/constellation navigation: Babylon.js. Active star system viewer: Three.js.**  
 **Three.js: active world scene, terrain, water, astronomy, local avatar, movement, camera, and remote-avatar path are connected in source; gameplay interactions and visuals still require migration and browser regression testing.**  
-**Next implementation target: complete Three.js world interactions/effects, migrate universe/constellation navigation and system view, then remove all remaining Babylon production code and run Gate 8 browser regression tests.**
+**Next implementation target: complete Three.js world interactions/effects, migrate universe/constellation navigation, then remove all remaining Babylon production code and run Gate 8 browser regression tests.**

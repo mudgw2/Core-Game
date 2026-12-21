@@ -208,6 +208,16 @@ import './three-renderer.js';
           cameraDistance = THREE.MathUtils.clamp(Number(distance) || cameraDistance, 0.00035, 0.12);
           placeCamera();
         },
+        setCameraTarget(position) {
+          if (disposed || !position) return;
+          const nextTarget = asThreeVector(position);
+          const shift = nextTarget.clone().sub(cameraTarget);
+          cameraTarget.copy(nextTarget);
+          lifecycle.camera.position.add(shift);
+          lifecycle.camera.up.copy(cameraTarget).normalize();
+          lifecycle.camera.lookAt(cameraTarget);
+          lifecycle.camera.updateMatrixWorld(true);
+        },
         dispose() {
           if (disposed) return;
           disposed = true;

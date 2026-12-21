@@ -2282,69 +2282,19 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
     updateWorldMapMarker();
   }
 
-  function createProceduralIdleAnimation(skeletons = []) {
-    const group = new BABYLON.AnimationGroup('CORE-Standing-Idle', scene);
-    const targets = [];
-    skeletons.forEach(skeleton => {
-      (skeleton.bones || []).forEach(bone => {
-        const name = String(bone.name || '').toLowerCase();
-        if (!/(spine1|spine2|^mixamorig:spine$|mixamorig:head$)/i.test(name)) return;
-        const base = bone.getRotationQuaternion(BABYLON.Space.LOCAL) || BABYLON.Quaternion.Identity();
-        const axis = name.includes('head') ? BABYLON.Axis.X : BABYLON.Axis.X;
-        const amplitude = name.includes('head') ? .012 : (name.includes('spine2') ? .018 : .009);
-        const delta = BABYLON.Quaternion.RotationAxis(axis, amplitude);
-        const forward = base.multiply(delta);
-        const backward = base.multiply(BABYLON.Quaternion.RotationAxis(axis, -amplitude * .45));
-        const animation = new BABYLON.Animation(
-          `CORE-idle-${bone.name}`, 'rotationQuaternion', 30,
-          BABYLON.Animation.ANIMATIONTYPE_QUATERNION,
-          BABYLON.Animation.ANIMATIONLOOPMODE_CYCLE
-        );
-        animation.setKeys([
-          { frame: 0, value: base.clone() },
-          { frame: 45, value: forward },
-          { frame: 90, value: backward },
-          { frame: 120, value: base.clone() }
-        ]);
-        group.addTargetedAnimation(animation, bone);
-        targets.push(bone);
-      });
-    });
-    if (!targets.length && playerRoot) {
-      const animation = new BABYLON.Animation(
-        'CORE-idle-breathing', 'position.y', 30,
-        BABYLON.Animation.ANIMATIONTYPE_FLOAT,
-        BABYLON.Animation.ANIMATIONLOOPMODE_CYCLE
-      );
-      animation.setKeys([
-        { frame: 0, value: playerRoot.position.y },
-        { frame: 45, value: playerRoot.position.y + .012 },
-        { frame: 90, value: playerRoot.position.y - .006 },
-        { frame: 120, value: playerRoot.position.y }
-      ]);
-      group.addTargetedAnimation(animation, playerRoot);
-    }
-    group.normalize(0, 120);
-    return group;
-  }
+  
 
   function setAnimation(group) {
     if (actionAnimationBusy || !group || activeAnimation === group) return;
     if (activeAnimation) activeAnimation.stop();
     activeAnimation = group;
-    if (group.isThreeAction) {
-      group.action.reset().setLoop(window.CORE_THREE_RENDERER.THREE.LoopRepeat, Infinity).play();
-      group.action.timeScale = group === runningAnimation ? 1.35 : group === walkingAnimation ? .85 : 1;
-      return;
-    }
-    activeAnimation.start(true, 1, activeAnimation.from, activeAnimation.to, false);
-    activeAnimation.speedRatio = activeAnimation === runningAnimation ? 1.35
-      : activeAnimation === walkingAnimation ? .85 : 1;
+    group.action.reset().setLoop(window.CORE_THREE_RENDERER.THREE.LoopRepeat, Infinity).play();
+    group.action.timeScale = group === runningAnimation ? 1.35 : group === walkingAnimation ? .85 : 1;
   }
 
   function playAvatarAction(actionType) {
     const group = actionType === 'survey' ? surveyActionAnimation : miningActionAnimation;
-    if (!group) return false;
+    if (!group?.isThreeAction) return false;
     if (activeAnimation && activeAnimation !== group) activeAnimation.stop();
     actionAnimationBusy = true;
     activeAnimation = group;
@@ -2354,49 +2304,35 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
       actionAnimationBusy = false;
       setAnimation(isUnderwater ? (swimmingIdleAnimation || idleAnimation) : idleAnimation);
     };
-    if (group.isThreeAction) {
-      const action = group.action;
-      action.reset().setLoop(window.CORE_THREE_RENDERER.THREE.LoopOnce, 1);
-      action.clampWhenFinished = true;
-      action.timeScale = actionType === 'mining' ? 1 : .92;
-      const onFinished = event => {
-        if (event.action !== action) return;
-        avatarMixer.removeEventListener('finished', onFinished);
-        finish();
-      };
-      avatarMixer.addEventListener('finished', onFinished);
-      action.play();
-    } else {
-      group.onAnimationGroupEndObservable.addOnce(finish);
-      group.start(false, 1, group.from, group.to, false);
-      group.speedRatio = actionType === 'mining' ? 1.0 : 0.92;
-    }
+    const action = group.action;
+    action.reset().setLoop(window.CORE_THREE_RENDERER.THREE.LoopOnce, 1);
+    action.clampWhenFinished = true;
+    action.timeScale = actionType === 'mining' ? 1 : .92;
+    const onFinished = event => {
+      if (event.action !== action) return;
+      avatarMixer.removeEventListener('finished', onFinished);
+      finish();
+    };
+    avatarMixer.addEventListener('finished', onFinished);
+    action.play();
     return true;
   }
 
   function playJumpClip(group, onEnd) {
-    if (!group) { onEnd?.(); return false; }
+    if (!group?.isThreeAction) { onEnd?.(); return false; }
     if (activeAnimation && activeAnimation !== group) activeAnimation.stop();
     activeAnimation = group;
-    if (group.isThreeAction) {
-      const action = group.action;
-      action.reset().setLoop(window.CORE_THREE_RENDERER.THREE.LoopOnce, 1);
-      action.clampWhenFinished = true;
-      const onFinished = event => {
-        if (event.action !== action) return;
-        avatarMixer.removeEventListener('finished', onFinished);
-        if (activeAnimation === group) activeAnimation = null;
-        onEnd?.();
-      };
-      avatarMixer.addEventListener('finished', onFinished);
-      action.play();
-    } else {
-      group.onAnimationGroupEndObservable.addOnce(() => {
-        if (activeAnimation === group) activeAnimation = null;
-        onEnd?.();
-      });
-      group.start(false, 1, group.from, group.to, false);
-    }
+    const action = group.action;
+    action.reset().setLoop(window.CORE_THREE_RENDERER.THREE.LoopOnce, 1);
+    action.clampWhenFinished = true;
+    const onFinished = event => {
+      if (event.action !== action) return;
+      avatarMixer.removeEventListener('finished', onFinished);
+      if (activeAnimation === group) activeAnimation = null;
+      onEnd?.();
+    };
+    avatarMixer.addEventListener('finished', onFinished);
+    action.play();
     return true;
   }
 
@@ -2421,35 +2357,9 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
     if (!jumpLandAnimation) jumpAnimationPhase = 'grounded';
   }
 
-  function makeCharacterMaterial() {
-    const material = new BABYLON.StandardMaterial('core-player-tint', scene);
-    if (window.CORE_APPEARANCE) window.CORE_APPEARANCE.applyToMaterial(material, characterAppearance);
-    else material.diffuseColor = BABYLON.Color3.FromHexString(characterAppearance.tint);
-    material.specularColor = new BABYLON.Color3(.18, .2, .22);
-    material.specularPower = 24;
-    material.emissiveColor = material.diffuseColor.scale(.18);
-    material.ambientColor = new BABYLON.Color3(.24, .27, .31);
-    return material;
-  }
+  
 
-  function createFallbackCharacter(material) {
-    const root = new BABYLON.TransformNode('test-player-root', scene);
-    const body = BABYLON.MeshBuilder.CreateCapsule('test-player-body', { height: 0.00145, radius: 0.0003, tessellation: 12 }, scene);
-    body.position.y = .0009;
-    body.material = material;
-    body.parent = root;
-    const head = BABYLON.MeshBuilder.CreateSphere('test-player-head', { diameter: 0.00042, segments: 16 }, scene);
-    head.position.y = 0.00182;
-    head.material = material;
-    head.parent = root;
-    root.setEnabled(true);
-    [body, head].forEach(mesh => {
-      mesh.setEnabled(true);
-      mesh.isVisible = true;
-      mesh.visibility = 1;
-    });
-    playerRoot = root;
-  }
+  
 
   async function loadThreeCharacter() {
     const THREE = window.CORE_THREE_RENDERER.THREE;
@@ -2556,125 +2466,7 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
     if (motionNode) motionNode.textContent = 'Standing by · server controlled';
   }
 
-  async function loadCharacter() {
-    if (scene?.isScene && window.CORE_THREE_RENDERER?.THREE) {
-      await loadThreeCharacter();
-      return;
-    }
-    const modelDirectory = new URL('../assets/models/characters/', window.location.href).href;
-    const result = await BABYLON.SceneLoader.ImportMeshAsync(null, modelDirectory, 'core-humanoid.glb', scene);
-    const importedNodes = [...(result.transformNodes || []), ...(result.meshes || [])];
-    const importedRoots = [...new Set(importedNodes)].filter(node => !node.parent);
-    if (!importedRoots.length) throw new Error('The humanoid model did not contain a usable root node.');
-
-    playerRoot = new BABYLON.TransformNode('test-player-root', scene);
-    playerVisualRoot = new BABYLON.TransformNode('test-player-visual-root', scene);
-    playerVisualRoot.parent = playerRoot;
-    importedRoots.forEach(node => { node.parent = playerVisualRoot; });
-    const material = makeCharacterMaterial();
-    playerRoot.setEnabled(true);
-    playerVisualRoot.setEnabled(true);
-    importedNodes.forEach(node => node.setEnabled?.(true));
-    result.meshes.forEach(mesh => {
-      if (mesh.material) {
-        if (mesh.material.subMaterials) mesh.material.subMaterials.forEach(material => { if (material) material.fogEnabled = true; });
-        else mesh.material.fogEnabled = true;
-      }
-      if (mesh.geometry && mesh.getTotalVertices() > 0) {
-        mesh.setEnabled(true);
-        mesh.isVisible = true;
-        mesh.visibility = 1;
-        mesh.alwaysSelectAsActiveMesh = true;
-        mesh.layerMask = 0x0FFFFFFF;
-        mesh.material = material;
-        mesh.isPickable = false;
-      }
-    });
-    if (!playerRoot.position) playerRoot.position = BABYLON.Vector3.Zero();
-    if (!playerVisualRoot.position) playerVisualRoot.position = BABYLON.Vector3.Zero();
-    if (!playerVisualRoot.scaling) playerVisualRoot.scaling = BABYLON.Vector3.One();
-    playerRoot.computeWorldMatrix(true);
-    playerVisualRoot.computeWorldMatrix(true);
-    let bounds = playerVisualRoot.getHierarchyBoundingVectors(true);
-    const validBounds = bounds?.min && bounds?.max
-      && [bounds.min.x, bounds.min.y, bounds.min.z, bounds.max.x, bounds.max.y, bounds.max.z].every(Number.isFinite);
-    if (validBounds) {
-      const height = Math.max(.001, bounds.max.y - bounds.min.y);
-      // CORE world positions are kilometres; character assets are metre-scale.
-      const scale = 0.0018 / height;
-      playerVisualRoot.scaling = playerVisualRoot.scaling.multiplyByFloats(scale, scale, scale);
-      playerVisualRoot.computeWorldMatrix(true);
-      bounds = playerVisualRoot.getHierarchyBoundingVectors(true);
-      if (bounds?.min && bounds?.max) {
-        playerVisualRoot.position.y -= Number.isFinite(bounds.min.y) ? bounds.min.y : 0;
-        playerVisualRoot.position.x -= Number.isFinite(bounds.min.x + bounds.max.x)
-          ? (bounds.min.x + bounds.max.x) / 2 : 0;
-        playerVisualRoot.position.z -= Number.isFinite(bounds.min.z + bounds.max.z)
-          ? (bounds.min.z + bounds.max.z) / 2 : 0;
-      }
-    } else {
-      console.warn('CORE humanoid model has no finite aggregate bounds; retaining its imported transform.');
-    }
-    playerRoot.computeWorldMatrix(true);
-    playerVisualRoot.computeWorldMatrix(true);
-
-    const animationGroups = result.animationGroups || [];
-    const byName = new Map(animationGroups.map(group => [String(group.name || '').toLowerCase(), group]));
-    const findClip = (...names) => {
-      for (const name of names) {
-        const match = byName.get(name.toLowerCase());
-        if (match) return match;
-      }
-      return null;
-    };
-    walkingAnimation = findClip('Walk');
-    runningAnimation = findClip('Run_Anime', 'Jog', 'Sprint', 'Run_Female') || walkingAnimation;
-    idleAnimation = findClip('Idle_A', 'Idle_Subtle', 'Rest_Pose', 'Idle_Listening');
-    jumpStartAnimation = findClip('Jump_Start');
-    jumpAirAnimation = findClip('Jump_air', 'Jump_2');
-    jumpLandAnimation = findClip('Jump_Land');
-    swimmingAnimation = findClip('Swim_Fwd', 'Swim_Forward', 'Swim_Loop', 'Swim', 'Swimming')
-      || animationGroups.find(group => /^(swim|swimming)(_|forward|fwd|loop|$)/i.test(String(group.name || '').trim()))
-      || null;
-    swimmingIdleAnimation = findClip('Swim_Idle', 'Swimming_Idle', 'Treading_Water') || swimmingAnimation;
-    surveyActionAnimation = findClip('Interact', 'Idle_Listening');
-    miningActionAnimation = findClip('PickUp_Table', 'Interact');
-    const headBoneNames = ['head', 'mixamorig:head', 'mixamorighead'];
-    const bones = (result.skeletons || []).flatMap(skeleton => skeleton.bones || []);
-    avatarHeadBone = bones.find(bone => headBoneNames.includes(String(bone.name || '').toLowerCase()))
-      || bones.find(bone => /(^|:)head(\.|$)/i.test(String(bone.name || '')))
-      || null;
-    if (!swimmingAnimation) console.warn('CORE humanoid GLB has no recognizable swimming animation; underwater movement will retain the current locomotion clip.');
-
-    window.CORE_ANIMATION_CATALOG = animationGroups.map(group => ({
-      name: group.name,
-      from: group.from,
-      to: group.to,
-      targetedAnimations: (group.targetedAnimations || []).length
-    }));
-    window.CORE_PLAY_ANIMATION = (name, loop = false) => {
-      const group = byName.get(String(name || '').toLowerCase());
-      if (!group) return false;
-      if (activeAnimation && activeAnimation !== group) activeAnimation.stop();
-      activeAnimation = group;
-      group.start(loop, 1, group.from, group.to, false);
-      return true;
-    };
-
-    const hasStandingIdle = !!idleAnimation && !/walk|run|jog|sprint|jump|swim/i.test(idleAnimation.name);
-    if (!hasStandingIdle) idleAnimation = createProceduralIdleAnimation(result.skeletons || []);
-    if (!idleAnimation && animationGroups.length) idleAnimation = animationGroups[0];
-    setAnimation(idleAnimation);
-    if (motionNode) motionNode.textContent = 'Standing by · server controlled';
-    if (window.CORE_PLAY_ANIMATION) {
-      window.addEventListener('keydown', event => {
-        if (!event.altKey || !event.ctrlKey) return;
-        const map = { digit1: 'Idle_A', digit2: 'Walk', digit3: 'Run_Anime', digit4: 'Jump_Start', digit5: 'Jump_air', digit6: 'Jump_Land', digit7: 'Swim_Fwd', digit8: 'Interact', digit9: 'PickUp_Table' };
-        const clip = map[event.code.toLowerCase()];
-        if (clip && window.CORE_PLAY_ANIMATION(clip, false)) { event.preventDefault(); event.stopPropagation(); }
-      }, true);
-    }
-  }
+  async async function loadCharacter() { await loadThreeCharacter(); }
 
   function updateUnderwaterAnimation(moving = false) {
     const environment = window.CORE_PLANETARY_ENVIRONMENT;
@@ -2684,7 +2476,7 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
     if (headPosition && environment?.getWaterSurfaceRadius) {
       const waterRadius = environment.getWaterSurfaceRadius(headPosition);
       if (typeof waterRadius === 'number') {
-        const headRadius = headPosition?.isVector3 ? headPosition.length() : BABYLON.Vector3.Distance(headPosition, BABYLON.Vector3.Zero());
+        const headRadius = headPosition.length();
         if (isUnderwater && headRadius > waterRadius + 0.16) nextUnderwater = false;
         else if (!isUnderwater && headRadius < waterRadius - 0.10) nextUnderwater = true;
       } else {
@@ -2712,22 +2504,14 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
     const now = performance.now();
     if (now - lastInputSent < 50) return;
     lastInputSent = now;
-    const heading = scene?.isScene && window.CORE_THREE_RENDERER?.THREE
-      ? rotateVectorByQuaternion(new window.CORE_THREE_RENDERER.THREE.Vector3(0, 0, 1), playerRoot.quaternion)
-      : rotateVectorByQuaternion(BABYLON.Axis.Z, playerRoot.rotationQuaternion || BABYLON.Quaternion.Identity());
-    const moveDirection = heading.clone();
-    if (moveDirection.isVector3) moveDirection.multiplyScalar(moveInputForNetwork());
-    else moveDirection.scaleInPlace(moveInputForNetwork());
-    const localMovement = window.CORE_PLANETARY_ENVIRONMENT.getLocalMovementComponents(
-      groundPosition,
-      scene?.isScene ? asPlanetDirection(moveDirection) : moveDirection
-    );
-    const inputStrafe = Math.max(-1, Math.min(1, Math.round(localMovement.east))); // server-authoritative bounded strafe input
-    const inputForward = Math.max(-1, Math.min(1, Math.round(localMovement.north))); // server-authoritative bounded forward input
+    const THREE = window.CORE_THREE_RENDERER.THREE;
+    const heading = rotateVectorByQuaternion(new THREE.Vector3(0, 0, 1), playerRoot.quaternion);
+    const moveDirection = heading.multiplyScalar(moveInputForNetwork());
+    const localMovement = window.CORE_PLANETARY_ENVIRONMENT.getLocalMovementComponents(groundPosition, asPlanetDirection(moveDirection));
     multiplayerRoom.send('move', {
       sequence: ++inputSequence,
-      forward: inputForward,
-      strafe: inputStrafe,
+      forward: Math.max(-1, Math.min(1, Math.round(localMovement.north))),
+      strafe: Math.max(-1, Math.min(1, Math.round(localMovement.east))),
       running: pressed.has('shift')
     });
   }
@@ -2738,7 +2522,6 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
   }
 
   function createRemoteNameplate(sessionId, displayName) {
-    if (scene?.isScene && window.CORE_THREE_RENDERER?.THREE) {
       const THREE = window.CORE_THREE_RENDERER.THREE;
       const canvas = document.createElement('canvas');
       canvas.width = 512;
@@ -2761,24 +2544,10 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
       plane.userData.coreBillboard = true;
       plane.onBeforeRender = (_renderer, _scene, camera) => plane.quaternion.copy(camera.quaternion);
       return plane;
-    }
-    const plane = BABYLON.MeshBuilder.CreatePlane(`remote-name-${sessionId}`, { width: 0.0022, height: 0.00034 }, scene);
-    plane.billboardMode = BABYLON.Mesh.BILLBOARDMODE_ALL;
-    plane.position.y = 0.00205;
-    const texture = new BABYLON.DynamicTexture(`remote-name-texture-${sessionId}`, { width: 512, height: 80 }, scene, true);
-    texture.hasAlpha = true;
-    texture.drawText(String(displayName || 'Explorer').slice(0, 32), 12, 58, 'bold 42px Arial', '#ffffff', 'transparent', true);
-    const material = new BABYLON.StandardMaterial(`remote-name-material-${sessionId}`, scene);
-    material.diffuseTexture = texture;
-    material.emissiveColor = new BABYLON.Color3(1, 1, 1);
-    material.disableLighting = true;
-    material.backFaceCulling = false;
-    plane.material = material;
-    return plane;
+    
   }
 
   function createRemoteAvatar(sessionId, snapshot) {
-    if (scene?.isScene && window.CORE_THREE_RENDERER?.THREE) {
       const THREE = window.CORE_THREE_RENDERER.THREE;
       const root = new THREE.Group();
       root.name = `remote-player-${sessionId}`;
@@ -2796,36 +2565,16 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
       root.add(nameplate);
       scene.add(root);
       return { root, body, nameplate, target: null, targetYaw: 0, running: false, appearanceSaturation: saturation, isThree: true };
-    }
-    const root = new BABYLON.TransformNode(`remote-player-${sessionId}`, scene);
-    const body = BABYLON.MeshBuilder.CreateCapsule(`remote-body-${sessionId}`, { height: 0.00145, radius: 0.0003, tessellation: 10 }, scene);
-    body.position.y = .0009;
-    const material = new BABYLON.StandardMaterial(`remote-mat-${sessionId}`, scene);
-    const tint = /^#[0-9a-f]{6}$/i.test(String(snapshot.appearanceTint || '')) ? String(snapshot.appearanceTint) : '#e29d52';
-    material.diffuseColor = BABYLON.Color3.FromHexString(tint);
-    material.emissiveColor = material.diffuseColor.scale(.14);
-    const saturation = Math.max(0, Math.min(200, Number(snapshot.appearanceSaturation) || 100)) / 100;
-    material.diffuseColor = BABYLON.Color3.Lerp(new BABYLON.Color3(.5, .5, .5), material.diffuseColor, saturation);
-    body.material = material;
-    body.parent = root;
-    const nameplate = createRemoteNameplate(sessionId, snapshot.displayName);
-    nameplate.parent = root;
-    return { root, body, nameplate, target: null, targetYaw: 0, running: false, appearanceSaturation: saturation };
+    
   }
 
   function updateRemotePlayers(deltaSeconds = 0.05) {
     remotePlayers.forEach(entry => {
       if (!entry.target) return;
       const blend = Math.min(1, Math.max(.05, deltaSeconds * 10));
-      if (entry.isThree) {
-        entry.root.position.lerp(entry.target, blend);
-      } else {
-        entry.root.position = BABYLON.Vector3.Lerp(entry.root.position, entry.target, blend);
-      }
+      entry.root.position.lerp(entry.target, blend);
       if (Number.isFinite(entry.targetYaw)) entry.root.rotation.y += shortestAngle(entry.root.rotation.y, entry.targetYaw) * blend;
-      const remote = entry;
-      if (remote.isThree) remote.body.scale.y = remote.running ? 1.015 : 1;
-      else remote.body.scaling.y = remote.running ? 1.015 : 1;
+      entry.body.scale.y = entry.running ? 1.015 : 1;
     });
   }
 
@@ -2844,24 +2593,20 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
     const renderedPosition = window.CORE_PLANETARY_ENVIRONMENT.getRenderedSurfacePosition(
       window.CORE_PLANETARY_ENVIRONMENT.fromLocalCoordinates(Number(transform.x) || 0, Number(transform.z) || 0)
     );
-    entry.target = entry.isThree
-      ? new window.CORE_THREE_RENDERER.THREE.Vector3(renderedPosition.x, renderedPosition.y, renderedPosition.z)
-      : renderedPosition;
+    entry.target = new window.CORE_THREE_RENDERER.THREE.Vector3(renderedPosition.x, renderedPosition.y, renderedPosition.z);
     entry.targetYaw = Number(transform.rotationY) || 0;
     entry.running = snapshot.running === true;
     const brightness = Math.max(50, Math.min(150, Number(snapshot.appearanceBrightness) || 100)) / 100;
     if (entry.body?.material) {
-      if (entry.isThree) entry.body.material.emissive.copy(entry.body.material.color).multiplyScalar(.14 * brightness);
-      else entry.body.material.emissiveColor = entry.body.material.diffuseColor.scale(.14 * brightness);
+      entry.body.material.emissive.copy(entry.body.material.color).multiplyScalar(.14 * brightness);
     }
-    if (entry.isThree) entry.body.scale.y = entry.running ? 1.015 : 1;
-    else entry.body.scaling.y = entry.running ? 1.015 : 1;
+    entry.body.scale.y = entry.running ? 1.015 : 1;
   }
 
   function removeRemotePlayer(sessionId) {
     const entry = remotePlayers.get(sessionId);
     if (!entry) return;
-    if (entry.isThree) {
+    
       entry.root.removeFromParent();
       entry.root.traverse(object => {
         object.geometry?.dispose?.();
@@ -2871,9 +2616,7 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
           material.dispose?.();
         });
       });
-    } else {
-      entry.root.dispose();
-    }
+    
     remotePlayers.delete(sessionId);
   }
 
@@ -2942,7 +2685,7 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
   }
 
   function setCameraMode(mode) {
-    if (scene?.isScene && window.CORE_THREE_RENDERER?.THREE) {
+    if (window.CORE_THREE_RENDERER?.THREE) {
       cameraMode = mode === 'firstPerson' ? 'firstPerson' : (mode === 'close' ? 'close' : 'thirdPerson');
       if (playerRoot) playerRoot.visible = cameraMode !== 'firstPerson';
       sceneLifecycle?.setCameraDistance?.(cameraMode === 'firstPerson' ? 0.00025 : (cameraMode === 'close' ? 0.0012 : 0.0072));

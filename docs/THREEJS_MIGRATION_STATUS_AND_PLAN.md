@@ -323,3 +323,12 @@ Test at minimum:
 - Remaining Babylon references are still present in shared planetary/astronomy compatibility code and legacy character/remote-avatar helpers; Babylon is not yet fully removed.
 - Application version: `0.1.363`.
 - Static JavaScript syntax validation and browser startup/gameplay testing remain outstanding.
+
+
+## Update — 2026-12-20: Three.js-only avatar and multiplayer helpers
+
+- Local character loading and animation playback are now Three.js-only; removed dormant Babylon procedural-idle and fallback character/material constructors.
+- Underwater head-radius checks, movement packet construction, remote nameplates, remote avatar creation/interpolation, state updates, and disposal now use Three.js exclusively.
+- Colyseus room names, message names, payload fields, sequencing, and server-authoritative movement reconciliation are unchanged.
+- Babylon compatibility remains in planetary terrain and astronomy modules; full removal is not yet complete.
+- Application version: `0.1.364`. Browser startup and gameplay testing remain outstanding.

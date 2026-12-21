@@ -2325,47 +2325,23 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
     window.CORE_AVATAR_TRANSFORM_DIAGNOSTICS = () => transformReport;
 
     avatarMixer = new THREE.AnimationMixer(gltf.scene);
+    const { createAvatarAnimationSet } = await import('./avatar/avatar-animation.js');
+    const avatarAnimationSet = createAvatarAnimationSet(THREE, gltf, avatarMixer);
     avatarThreeActions.clear();
-    const actions = new Map();
-    for (const clip of gltf.animations || []) {
-      const action = avatarMixer.clipAction(clip);
-      const wrapper = {
-        name: clip.name,
-        isThreeAction: true,
-        action,
-        stop() { action.stop(); }
-      };
-      actions.set(String(clip.name || '').toLowerCase(), wrapper);
-      avatarThreeActions.set(clip.name, wrapper);
-    }
-    const findClip = (...names) => {
-      for (const name of names) {
-        const found = actions.get(name.toLowerCase());
-        if (found) return found;
-      }
-      return null;
-    };
-    walkingAnimation = findClip('Walk');
-    runningAnimation = findClip('Run_Anime', 'Jog', 'Sprint', 'Run_Female') || walkingAnimation;
-    idleAnimation = findClip('Idle_A', 'Idle_Subtle', 'Rest_Pose', 'Idle_Listening');
-    jumpStartAnimation = findClip('Jump_Start');
-    jumpAirAnimation = findClip('Jump_air', 'Jump_2');
-    jumpLandAnimation = findClip('Jump_Land');
-    swimmingAnimation = findClip('Swim_Fwd', 'Swim_Forward', 'Swim_Loop', 'Swim', 'Swimming')
-      || [...actions.values()].find(group => /^(swim|swimming)(_|forward|fwd|loop|$)/i.test(group.name.trim())) || null;
-    swimmingIdleAnimation = findClip('Swim_Idle', 'Swimming_Idle', 'Treading_Water') || swimmingAnimation;
-    surveyActionAnimation = findClip('Interact', 'Idle_Listening');
-    miningActionAnimation = findClip('PickUp_Table', 'Interact');
-    avatarHeadBone = gltf.scene.getObjectByName('head')
-      || gltf.scene.getObjectByName('Head')
-      || gltf.scene.getObjectByName('mixamorig:Head')
-      || gltf.scene.getObjectByName('mixamorigHead')
-      || null;
-    window.CORE_ANIMATION_CATALOG = (gltf.animations || []).map(clip => ({
-      name: clip.name,
-      duration: clip.duration,
-      tracks: clip.tracks.length
-    }));
+    for (const [name, wrapper] of avatarAnimationSet.actions) avatarThreeActions.set(name, wrapper);
+    walkingAnimation = avatarAnimationSet.walk;
+    runningAnimation = avatarAnimationSet.run || walkingAnimation;
+    idleAnimation = avatarAnimationSet.idle;
+    jumpStartAnimation = avatarAnimationSet.jumpStart;
+    jumpAirAnimation = avatarAnimationSet.jumpAir;
+    jumpLandAnimation = avatarAnimationSet.jumpLand;
+    swimmingAnimation = avatarAnimationSet.swim;
+    swimmingIdleAnimation = avatarAnimationSet.swimIdle || swimmingAnimation;
+    surveyActionAnimation = avatarAnimationSet.survey;
+    miningActionAnimation = avatarAnimationSet.mine;
+    avatarHeadBone = avatarAnimationSet.headBone;
+    window.CORE_ANIMATION_CATALOG = avatarAnimationSet.catalog;
+    window.CORE_AVATAR_ANIMATION_DIAGNOSTICS = () => avatarAnimationSet.diagnostics;
     window.CORE_PLAY_ANIMATION = (name, loop = false) => {
       const group = actions.get(String(name || '').toLowerCase());
       if (!group) return false;
@@ -2376,8 +2352,12 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
       group.action.play();
       return true;
     };
-    if (!idleAnimation) idleAnimation = actions.values().next().value || null;
-    setAnimation(idleAnimation);
+    if (idleAnimation) {
+      setAnimation(idleAnimation);
+    } else {
+      console.warn('CORE avatar: no recognized idle animation; leaving the authored neutral pose active.', avatarAnimationSet.diagnostics.missingRequired);
+      activeAnimation = null;
+    }
     if (motionNode) motionNode.textContent = 'Standing by · server controlled';
   }
 

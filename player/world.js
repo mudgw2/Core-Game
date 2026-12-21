@@ -494,66 +494,142 @@
     return panel;
   }
   function disposeItemModelCanvas(canvasId) {
-    const engine = itemModelEngines.get(canvasId);
-    if (engine) { try { engine.stopRenderLoop(); if (engine._coreResizeHandler) window.removeEventListener('resize', engine._coreResizeHandler); engine.dispose(); } catch (_) {} itemModelEngines.delete(canvasId); }
+    const entry = itemModelEngines.get(canvasId);
+    if (!entry) return;
+    entry.disposed = true;
+    if (entry.frame) cancelAnimationFrame(entry.frame);
+    entry.resizeObserver?.disconnect();
+    entry.canvas?.removeEventListener('pointerdown', entry.onPointerDown);
+    entry.canvas?.removeEventListener('pointermove', entry.onPointerMove);
+    entry.canvas?.removeEventListener('pointerup', entry.onPointerUp);
+    entry.canvas?.removeEventListener('pointercancel', entry.onPointerUp);
+    entry.canvas?.removeEventListener('wheel', entry.onWheel);
+    try {
+      entry.scene?.traverse(object => {
+        object.geometry?.dispose?.();
+        const materials = Array.isArray(object.material) ? object.material : (object.material ? [object.material] : []);
+        materials.forEach(material => {
+          for (const value of Object.values(material)) if (value?.isTexture) value.dispose();
+          material.dispose?.();
+        });
+      });
+      entry.renderer?.dispose();
+    } catch (_) {}
+    itemModelEngines.delete(canvasId);
   }
   async function renderInventoryItemModel(canvasId, modelSource, large = false) {
     disposeItemModelCanvas(canvasId);
     const canvas = document.getElementById(canvasId);
-    if (!canvas || !window.BABYLON?.SceneLoader || !modelSource) return;
-    const engine = new BABYLON.Engine(canvas, true, { preserveDrawingBuffer: false, stencil: true, antialias: true });
-    const modelScene = new BABYLON.Scene(engine);
-    modelScene.clearColor = new BABYLON.Color4(0.025, 0.055, 0.08, 1);
-    const camera = new BABYLON.ArcRotateCamera(`itemCamera-${canvasId}`, -Math.PI / 2, Math.PI / 2.35, 3.2, BABYLON.Vector3.Zero(), modelScene);
-    camera.attachControl(canvas, true);
-    camera.wheelPrecision = 35;
-    camera.panningSensibility = 0;
-    camera.lowerRadiusLimit = 0.8;
-    camera.upperRadiusLimit = 12;
-    new BABYLON.HemisphericLight(`itemHemi-${canvasId}`, new BABYLON.Vector3(0, 1, 0), modelScene).intensity = 1.15;
-    const keyLight = new BABYLON.DirectionalLight(`itemKey-${canvasId}`, new BABYLON.Vector3(-0.5, -1, -0.6), modelScene);
-    keyLight.position = new BABYLON.Vector3(3, 5, 4);
-    keyLight.intensity = 0.85;
-    itemModelEngines.set(canvasId, engine);
-    let objectUrl = '';
+    if (!canvas || !modelSource) return;
+    const stage = canvas.parentElement;
     try {
-      let result;
-      if (modelSource.kind === 'uploaded') {
-        const response = await fetch(modelSource.url, { credentials: 'same-origin', headers: { Accept: 'model/gltf-binary, application/octet-stream' } });
-        if (!response.ok) throw new Error(`Model request failed (${response.status}).`);
-        const blob = await response.blob();
-objectUrl = URL.createObjectURL(new Blob([blob], { type: 'model/gltf-binary' }));
-        result = await BABYLON.SceneLoader.ImportMeshAsync(null, '', objectUrl, modelScene, undefined, '.glb');
-      } else {
-        const path = String(modelSource.path || '');
-        const slash = path.lastIndexOf('/');
-        const root = `${String(boot.apiRoot || '').replace(/\/$/, '')}/${path.slice(0, slash + 1)}`;
-        const file = path.slice(slash + 1);
-        result = await BABYLON.SceneLoader.ImportMeshAsync(null, root, file, modelScene);
+      const [{ Scene, Color, PerspectiveCamera, WebGLRenderer, HemisphereLight, DirectionalLight, Box3, Vector3, Group, MathUtils }, { GLTFLoader }] = await Promise.all([
+        import('../assets/vendor/three/0.170.0/three.module.js'),
+        import('../assets/vendor/three/0.170.0/examples/jsm/loaders/GLTFLoader.js')
+      ]);
+      if (!canvas.isConnected) return;
+      const scene = new Scene();
+      scene.background = new Color(0x07101a);
+      const camera = new PerspectiveCamera(38, 1, 0.001, 10000);
+      const renderer = new WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.outputColorSpace = 'srgb';
+      scene.add(new HemisphereLight(0xc9e2ff, 0x26303a, 1.55));
+      const key = new DirectionalLight(0xffffff, 2.1);
+      key.position.set(3, 5, 4);
+      scene.add(key);
+      const fill = new DirectionalLight(0x8eafd8, 0.65);
+      fill.position.set(-4, 1, -3);
+      scene.add(fill);
+      const root = new Group();
+      scene.add(root);
+      const entry = { canvas, scene, camera, renderer, root, disposed: false, frame: 0, radius: 3, theta: -Math.PI / 2, phi: Math.PI / 2.35, target: new Vector3() };
+      itemModelEngines.set(canvasId, entry);
+      const loader = new GLTFLoader();
+      let modelUrl = '';
+      if (modelSource.kind === 'uploaded') modelUrl = String(modelSource.url || '');
+      else if (modelSource.kind === 'legacy') modelUrl = `${String(boot.apiRoot || '').replace(/\\/$/, '')}/${String(modelSource.path || '').replace(/^\\/+/, '')}`;
+      if (!modelUrl) throw new Error('The model URL is invalid.');
+      const gltf = await loader.loadAsync(modelUrl);
+      if (entry.disposed || itemModelEngines.get(canvasId) !== entry) {
+        gltf.scene.traverse(object => { object.geometry?.dispose?.(); });
+        return;
       }
-      if (objectUrl) { URL.revokeObjectURL(objectUrl); objectUrl = ''; }
-      const meshes = result.meshes.filter(mesh => mesh.getTotalVertices && mesh.getTotalVertices() > 0);
-      if (!meshes.length) throw new Error('The 3D model contains no visible mesh.');
-      let min = new BABYLON.Vector3(Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY);
-      let max = new BABYLON.Vector3(Number.NEGATIVE_INFINITY, Number.NEGATIVE_INFINITY, Number.NEGATIVE_INFINITY);
-      meshes.forEach(mesh => { mesh.computeWorldMatrix(true); const box = mesh.getBoundingInfo().boundingBox; min = BABYLON.Vector3.Minimize(min, box.minimumWorld); max = BABYLON.Vector3.Maximize(max, box.maximumWorld); });
-      const center = min.add(max).scale(0.5);
-      const extent = max.subtract(min);
-      const size = Math.max(extent.x, extent.y, extent.z, 0.1);
-      meshes.forEach(mesh => { if (mesh.parent == null && mesh !== result.meshes[0]) mesh.parent = result.meshes[0]; });
-      const rootMesh = result.meshes[0];
-      if (rootMesh) rootMesh.position.subtractInPlace(center);
-      camera.target = BABYLON.Vector3.Zero();
-      camera.radius = Math.max(1.2, size * (large ? 1.9 : 2.25));
-      engine.runRenderLoop(() => { if (!modelScene.isDisposed) modelScene.render(); });
-      engine._coreResizeHandler = () => { if (!engine.isDisposed) engine.resize(); };
-      window.addEventListener('resize', engine._coreResizeHandler);
-      requestAnimationFrame(() => { if (!engine.isDisposed) engine.resize(); });
+      root.add(gltf.scene);
+      root.updateMatrixWorld(true);
+      const bounds = new Box3().setFromObject(root);
+      if (bounds.isEmpty()) throw new Error('The 3D model contains no visible mesh.');
+      const center = bounds.getCenter(new Vector3());
+      const sizeVector = bounds.getSize(new Vector3());
+      const size = Math.max(sizeVector.x, sizeVector.y, sizeVector.z, 0.1);
+      root.position.sub(center);
+      entry.radius = Math.max(1.2, size * (large ? 2.4 : 2.8));
+      const minRadius = size * 0.65;
+      const maxRadius = size * 12;
+      const updateCamera = () => {
+        entry.radius = MathUtils.clamp(entry.radius, minRadius, maxRadius);
+        entry.phi = MathUtils.clamp(entry.phi, 0.12, Math.PI - 0.12);
+        const sinPhi = Math.sin(entry.phi);
+        camera.position.set(
+          entry.target.x + entry.radius * sinPhi * Math.cos(entry.theta),
+          entry.target.y + entry.radius * Math.cos(entry.phi),
+          entry.target.z + entry.radius * sinPhi * Math.sin(entry.theta)
+        );
+        camera.lookAt(entry.target);
+      };
+      updateCamera();
+      let pointer = null;
+      entry.onPointerDown = event => {
+        if (event.button !== 0) return;
+        pointer = { x: event.clientX, y: event.clientY };
+        canvas.setPointerCapture?.(event.pointerId);
+      };
+      entry.onPointerMove = event => {
+        if (!pointer) return;
+        entry.theta -= (event.clientX - pointer.x) * 0.008;
+        entry.phi -= (event.clientY - pointer.y) * 0.008;
+        pointer = { x: event.clientX, y: event.clientY };
+        updateCamera();
+      };
+      entry.onPointerUp = () => { pointer = null; };
+      entry.onWheel = event => {
+        event.preventDefault();
+        entry.radius *= Math.exp(Math.sign(event.deltaY) * Math.min(Math.abs(event.deltaY), 240) * 0.0015);
+        updateCamera();
+      };
+      canvas.addEventListener('pointerdown', entry.onPointerDown);
+      canvas.addEventListener('pointermove', entry.onPointerMove);
+      canvas.addEventListener('pointerup', entry.onPointerUp);
+      canvas.addEventListener('pointercancel', entry.onPointerUp);
+      canvas.addEventListener('wheel', entry.onWheel, { passive: false });
+      const resize = () => {
+        if (entry.disposed || !canvas.isConnected) return;
+        const rect = canvas.getBoundingClientRect();
+        const width = Math.max(1, Math.floor(rect.width || canvas.clientWidth || 1));
+        const height = Math.max(1, Math.floor(rect.height || canvas.clientHeight || 1));
+        renderer.setSize(width, height, false);
+        camera.aspect = width / height;
+        camera.updateProjectionMatrix();
+      };
+      entry.resizeObserver = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : null;
+      entry.resizeObserver?.observe(canvas);
+      window.addEventListener('resize', resize, { passive: true, once: true });
+      resize();
+      const render = () => {
+        if (entry.disposed) return;
+        entry.frame = requestAnimationFrame(render);
+        renderer.render(scene, camera);
+      };
+      render();
     } catch (error) {
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-      const stage = canvas.parentElement;
-      if (stage) stage.insertAdjacentHTML('beforeend', `<p class="world-item-model-error">3D model could not be loaded: ${escapeHtml(error.message)}</p>`);
-      engine.runRenderLoop(() => { if (!modelScene.isDisposed) modelScene.render(); });
+      const entry = itemModelEngines.get(canvasId);
+      if (entry) disposeItemModelCanvas(canvasId);
+      if (stage) {
+        let message = stage.querySelector('.world-item-model-error');
+        if (!message) { message = document.createElement('p'); message.className = 'world-item-model-error'; stage.append(message); }
+        message.textContent = `3D model could not be loaded: ${String(error?.message || error)}`;
+      }
+      console.error('CORE Three.js inventory model preview failed.', error);
     }
   }
   function openInventoryItemModelViewer() {

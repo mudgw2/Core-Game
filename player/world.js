@@ -26,14 +26,6 @@
     }
   };
 
-  if (!window.BABYLON) {
-    showError('Babylon.js could not load. Check the browser network connection and refresh this page.');
-    return;
-  }
-  if (!BABYLON.SceneLoader) {
-    showError('The Babylon.js GLB loader could not load. Refresh the page and try again.');
-    return;
-  }
   if (!boot.character || !boot.world || !boot.system) {
     showError('The selected character or world data is incomplete. Return to System Overview and select a world again.');
     return;
@@ -2711,7 +2703,9 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
     const now = performance.now();
     if (now - lastInputSent < 50) return;
     lastInputSent = now;
-    const heading = rotateVectorByQuaternion(BABYLON.Axis.Z, playerRoot.rotationQuaternion || BABYLON.Quaternion.Identity());
+    const heading = scene?.isScene && window.CORE_THREE_RENDERER?.THREE
+      ? rotateVectorByQuaternion(new window.CORE_THREE_RENDERER.THREE.Vector3(0, 0, 1), playerRoot.quaternion)
+      : rotateVectorByQuaternion(BABYLON.Axis.Z, playerRoot.rotationQuaternion || BABYLON.Quaternion.Identity());
     const moveDirection = heading.clone().scale(moveInputForNetwork());
     const localMovement = window.CORE_PLANETARY_ENVIRONMENT.getLocalMovementComponents(groundPosition, moveDirection);
     const inputStrafe = Math.max(-1, Math.min(1, Math.round(localMovement.east))); // server-authoritative bounded strafe input
@@ -2816,7 +2810,8 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
       }
       if (Number.isFinite(entry.targetYaw)) entry.root.rotation.y += shortestAngle(entry.root.rotation.y, entry.targetYaw) * blend;
       const remote = entry;
-      if (remote.running) remote.body.scaling.y = 1.015; else remote.body.scaling.y = 1;
+      if (remote.isThree) remote.body.scale.y = remote.running ? 1.015 : 1;
+      else remote.body.scaling.y = remote.running ? 1.015 : 1;
     });
   }
 
@@ -2932,6 +2927,12 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
   }
 
   function setCameraMode(mode) {
+    if (scene?.isScene && window.CORE_THREE_RENDERER?.THREE) {
+      cameraMode = mode === 'firstPerson' ? 'firstPerson' : (mode === 'close' ? 'close' : 'thirdPerson');
+      if (playerRoot) playerRoot.visible = cameraMode !== 'firstPerson';
+      sceneLifecycle?.setCameraDistance?.(cameraMode === 'firstPerson' ? 0.00025 : (cameraMode === 'close' ? 0.0012 : 0.0072));
+      return;
+    }
     const camera = scene?.activeCamera;
     if (!camera || !playerRoot) return;
     cameraMode = mode === 'firstPerson' ? 'firstPerson' : (mode === 'close' ? 'close' : 'thirdPerson');
@@ -3180,7 +3181,198 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
     if (mapOverlay && !mapOverlay.classList.contains('hidden')) updateWorldMapMarker();
   }
 
+  async function startThreeWorld() {
+    const THREE = window.CORE_THREE_RENDERER?.THREE;
+    const env = window.CORE_PLANETARY_ENVIRONMENT;
+    if (!THREE || !window.CORE_THREE_WORLD_RUNTIME || !env) {
+      throw new Error('The Three.js world runtime, renderer, and planetary environment must all be loaded.');
+    }
+
+    await env.load(boot);
+    const runtime = window.CORE_THREE_WORLD_RUNTIME.create(canvas, { boot, autoStart: false });
+    sceneLifecycle = runtime;
+    scene = runtime.scene;
+    const camera = runtime.camera;
+    await env.waitForLocalTerrainReady(30000);
+
+    window.CORE_TERRAIN_DIAGNOSTICS = (position = groundPosition) => {
+      const diagnostics = env.getTerrainDiagnostics(position || env.spawnPosition);
+      console.info('CORE terrain diagnostics', diagnostics);
+      return diagnostics;
+    };
+    window.CORE_RENDER_DIAGNOSTICS = () => {
+      const terrain = scene.getObjectByName('core-local-terrain-relief');
+      const planet = scene.getObjectByName('core-planetary-terrain');
+      const report = {
+        renderer: 'three.js', frames: runtime.lifecycle.frameCount,
+        canvas: { width: canvas.width, height: canvas.height },
+        camera: { position: camera.position.toArray(), near: camera.near, far: camera.far },
+        planet: planet ? { vertices: planet.geometry?.getAttribute('position')?.count || 0 } : null,
+        localTerrain: terrain ? { vertices: terrain.geometry?.getAttribute('position')?.count || 0 } : null,
+        remotePlayers: remotePlayers.size, player: playerRoot?.position?.toArray?.() || null
+      };
+      console.info('CORE Three.js render diagnostics', report);
+      return report;
+    };
+
+    try { await loadCharacter(); }
+    catch (error) { console.error('CORE humanoid GLB failed; using Three.js fallback.', error); }
+    if (!playerRoot) {
+      playerRoot = new THREE.Group();
+      playerRoot.name = 'test-player-root';
+      const material = new THREE.MeshStandardMaterial({
+        color: characterAppearance.tint, roughness: .8,
+        emissive: new THREE.Color(characterAppearance.tint).multiplyScalar(.12)
+      });
+      const body = new THREE.Mesh(new THREE.CapsuleGeometry(.0003, .00085, 4, 12), material);
+      body.position.y = .0009;
+      const head = new THREE.Mesh(new THREE.SphereGeometry(.00021, 16, 12), material);
+      head.position.y = .00182;
+      playerRoot.add(body, head);
+      scene.add(playerRoot);
+    }
+
+    groundPosition = env.spawnPosition.clone();
+    lastReconciledPatchRevision = env.localPatchRevision;
+    let previousNormal = env.getSurfaceNormal(groundPosition);
+    let facingDirection = env.getNorthTangent(groundPosition).normalize();
+    playerRoot.position.set(groundPosition.x, groundPosition.y, groundPosition.z);
+    playerRoot.quaternion.copy(orientCharacterToSurface(previousNormal, facingDirection));
+    runtime.setCameraTarget(playerRoot.position);
+    if (loading) loading.classList.add('hidden');
+    currentHex = env.spawnHex || currentHex;
+    connectMultiplayer();
+
+    let lastTime = performance.now();
+    let frameId = 0;
+    let active = true;
+    const tick = time => {
+      frameId = 0;
+      if (!active || disposed) return;
+      const delta = Math.min(.05, Math.max(.001, (time - lastTime) / 1000));
+      lastTime = time;
+      try {
+        avatarMixer?.update(delta);
+        const turnInput = actionAnimationBusy ? 0
+          : ((pressed.has('d') || pressed.has('arrowright') ? 1 : 0)
+            - (pressed.has('a') || pressed.has('arrowleft') ? 1 : 0));
+        const moveInput = actionAnimationBusy ? 0
+          : ((pressed.has('w') || pressed.has('arrowup') ? 1 : 0)
+            - (pressed.has('s') || pressed.has('arrowdown') ? 1 : 0));
+        const moving = turnInput !== 0 || moveInput !== 0;
+        const normal = env.getSurfaceNormal(groundPosition);
+        facingDirection = rotateVectorBetweenNormals(facingDirection, previousNormal, normal);
+        if (turnInput) facingDirection.applyAxisAngle(normal, -turnInput * 2.4 * delta).normalize();
+        if (moveInput) {
+          const distance = ((pressed.has('shift') ? speedRun : speedWalk) * delta) / 1000;
+          groundPosition = env.moveOnSurface(groundPosition, facingDirection.clone().multiplyScalar(moveInput), distance, true);
+          env.updateLocalPatch(groundPosition, false);
+        }
+        if (jumpHeight > 0 || jumpVelocity !== 0) {
+          jumpHeight += jumpVelocity * delta;
+          jumpVelocity -= gravityAcceleration * delta;
+          if (jumpHeight <= 0) {
+            jumpHeight = 0;
+            jumpVelocity = 0;
+            jumpAnimationPhase = 'grounded';
+            restoreGroundedIdle();
+          }
+        }
+        const movedNormal = env.getSurfaceNormal(groundPosition);
+        playerRoot.position.set(
+          groundPosition.x + movedNormal.x * jumpHeight,
+          groundPosition.y + movedNormal.y * jumpHeight,
+          groundPosition.z + movedNormal.z * jumpHeight
+        );
+        playerRoot.quaternion.copy(orientCharacterToSurface(movedNormal, facingDirection));
+        runtime.setCameraTarget(playerRoot.position);
+        previousNormal = movedNormal;
+
+        if (!actionAnimationBusy && jumpAnimationPhase === 'grounded') {
+          if (moveInput) setAnimation(pressed.has('shift') ? runningAnimation : walkingAnimation);
+          else restoreGroundedIdle();
+        }
+        updateUnderwaterAnimation(moving);
+        if (multiplayerRoom) {
+          sendMultiplayerMove(moving);
+          if (authoritativeTransform && jumpHeight === 0) {
+            const target = env.getRenderedSurfacePosition(env.fromLocalCoordinates(authoritativeTransform.x, authoritativeTransform.z));
+            const current = new THREE.Vector3(groundPosition.x, groundPosition.y, groundPosition.z);
+            current.lerp(new THREE.Vector3(target.x, target.y, target.z), Math.min(1, delta * (moving ? 3.5 : 12)));
+            groundPosition = current;
+          }
+          updateRemotePlayers(delta);
+        }
+        updateHud(runtime.astronomy, moving);
+      } catch (error) { console.error('CORE Three.js world update failed.', error); }
+      runtime.render(time);
+      if (active && !disposed) frameId = window.requestAnimationFrame(tick);
+    };
+
+    const onKeyDown = event => {
+      const target = event.target;
+      if (event.ctrlKey || event.metaKey || event.altKey || target?.isContentEditable
+        || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target?.tagName)) return;
+      if (!overlay?.classList.contains('hidden') && !overlay.classList.contains('world-overlay-docked')) return;
+      const key = String(event.key || '').toLowerCase();
+      if (movementKeys.has(key)) {
+        pressed.add(key);
+        if (key === ' ' && jumpHeight === 0 && !isUnderwater && !actionAnimationBusy) {
+          jumpVelocity = jumpImpulse; jumpHeight = .00001; beginJumpAnimation(); event.preventDefault();
+        }
+      }
+      if (key === 'f') { setCameraMode(cameraMode === 'firstPerson' ? 'thirdPerson' : 'firstPerson'); event.preventDefault(); }
+      if (key === 'm') { openWorldMap(); event.preventDefault(); }
+      if (key === 'v') { toggleGameplayWindow('environment', showEnvironmentalBriefing); event.preventDefault(); }
+      if (key === 'c') { toggleGameplayWindow('character', showCharacterInfo); event.preventDefault(); }
+      if (key === 'i') { toggleGameplayWindow('inventory', showInventory); event.preventDefault(); }
+      if (key === 'k') { toggleGameplayWindow('skills', showSkills); event.preventDefault(); }
+      if (key === 'r') { toggleGameplayWindow('crafting', showCrafting); event.preventDefault(); }
+      if (key === 'escape') { if (menuContextActive) closePanels(); else showMainMenu(); event.preventDefault(); }
+    };
+    const onKeyUp = event => pressed.delete(String(event.key || '').toLowerCase());
+    const onBlur = () => pressed.clear();
+    window.addEventListener('keydown', onKeyDown, true);
+    window.addEventListener('keyup', onKeyUp, true);
+    window.addEventListener('blur', onBlur);
+    overlay?.addEventListener('click', event => {
+      if (event.target.closest('[data-overlay-close], [data-resume]')) { closePanels(); return; }
+      if (event.target.closest('[data-menu-back]')) { showMainMenu(); return; }
+      const trigger = event.target.closest('[data-menu]');
+      if (trigger) showMenuSection(trigger.dataset.menu || '');
+    });
+    document.getElementById('worldMapClose')?.addEventListener('click', () => mapOverlay?.classList.add('hidden'));
+    window.addEventListener('beforeunload', () => {
+      active = false;
+      if (frameId) window.cancelAnimationFrame(frameId);
+      window.removeEventListener('keydown', onKeyDown, true);
+      window.removeEventListener('keyup', onKeyUp, true);
+      window.removeEventListener('blur', onBlur);
+    }, { once: true });
+    frameId = window.requestAnimationFrame(tick);
+    window.CORE_THREE_WORLD = Object.freeze({
+      runtime,
+      get player() { return playerRoot; },
+      get position() { return groundPosition?.clone?.() || null; },
+      get isRunning() { return active && !disposed; },
+      dispose() { active = false; if (frameId) window.cancelAnimationFrame(frameId); runtime.dispose(); }
+    });
+  }
+
   async function start() {
+    try {
+      const deadline = performance.now() + 10000;
+      while (!window.CORE_THREE_WORLD_RUNTIME || !window.CORE_THREE_RENDERER) {
+        if (performance.now() > deadline) throw new Error('Three.js world modules did not finish loading.');
+        await new Promise(resolve => setTimeout(resolve, 25));
+      }
+      await startThreeWorld();
+      return;
+    } catch (error) {
+      showError(error?.message || 'Unable to initialize the Three.js planetary world.');
+      console.error('CORE Three.js world startup failed.', error);
+      return;
+    }
     try {
       await window.CORE_PLANETARY_ENVIRONMENT.load(boot);
       const { camera, astronomy } = initializeScene();

@@ -65,10 +65,9 @@ import { GLTFLoader } from '../assets/vendor/three/0.170.0/examples/jsm/loaders/
       }
       view.render();
     } catch (error) {
-      console.warn('CORE roster humanoid preview failed; using primitive fallback.', error);
-      const material = makeMaterial(tint || '#61d8e8');
-      const body = new THREE.Mesh(new THREE.CapsuleGeometry(.28,.9,5,10),material); body.position.y=.88; view.scene.add(body);
-      const head = new THREE.Mesh(new THREE.SphereGeometry(.22,16,12),material); head.position.y=1.55; view.scene.add(head); view.render();
+      console.error('CORE roster humanoid GLB failed to load:', modelUrl.href, error);
+      view.canvas?.setAttribute('aria-label', 'Character model failed to load. See browser console for details.');
+      view.canvas?.setAttribute('title', 'Character GLB failed to load. Check browser console and Network panel.');
     }
   };
   document.querySelectorAll('.character-portrait-canvas').forEach((canvas,index) => {

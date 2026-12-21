@@ -42,12 +42,8 @@ import { GLTFLoader } from '../assets/vendor/three/0.170.0/examples/jsm/loaders/
       else setStatus('Humanoid ready · Neutral rest pose');
       view.render();
     },undefined,error=>{
-      console.warn('CORE humanoid GLB load failed',error);
-      const material=new THREE.MeshStandardMaterial({color:readAppearance().tint,roughness:.7});
-      const body=new THREE.Mesh(new THREE.CapsuleGeometry(.28,.92,6,12),material);body.position.y=.88;view.scene.add(body);
-      const head=new THREE.Mesh(new THREE.SphereGeometry(.23,20,16),material);head.position.y=1.55;view.scene.add(head);
-      const arms=new THREE.Group();[-1,1].forEach(side=>{const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.075,.55,4,8),material);arm.position.set(side*.38,1.05,0);arm.rotation.z=side*.13;arms.add(arm);});view.scene.add(arms);
-      updateAppearance();setStatus('Humanoid model unavailable · using primitive preview');view.render();
+      console.error('CORE humanoid GLB load failed',error);
+      setStatus('Humanoid GLB failed to load. Check the browser console and Network panel.');
     });
     const controls=new AbortController();
     let dragging=false,lastX=0,lastY=0,theta=0,phi=Math.PI/2.05,radius=3.5;

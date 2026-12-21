@@ -42,6 +42,43 @@
       return { vertexCount, triangleCount: indices.length / 3, colorItemSize };
     }
 
+    /** Computes indexed vertex normals without depending on either renderer. */
+    static computeNormals(positions, indices) {
+      const normals = new Float32Array(positions.length);
+      for (let index = 0; index < indices.length; index += 3) {
+        const a = indices[index] * 3;
+        const b = indices[index + 1] * 3;
+        const c = indices[index + 2] * 3;
+        const abx = positions[b] - positions[a];
+        const aby = positions[b + 1] - positions[a + 1];
+        const abz = positions[b + 2] - positions[a + 2];
+        const acx = positions[c] - positions[a];
+        const acy = positions[c + 1] - positions[a + 1];
+        const acz = positions[c + 2] - positions[a + 2];
+        const nx = aby * acz - abz * acy;
+        const ny = abz * acx - abx * acz;
+        const nz = abx * acy - aby * acx;
+        for (const vertex of [a, b, c]) {
+          normals[vertex] += nx;
+          normals[vertex + 1] += ny;
+          normals[vertex + 2] += nz;
+        }
+      }
+      for (let offset = 0; offset < normals.length; offset += 3) {
+        const length = Math.hypot(normals[offset], normals[offset + 1], normals[offset + 2]);
+        if (length > 1e-12) {
+          normals[offset] /= length;
+          normals[offset + 1] /= length;
+          normals[offset + 2] /= length;
+        } else {
+          normals[offset] = 0;
+          normals[offset + 1] = 1;
+          normals[offset + 2] = 0;
+        }
+      }
+      return normals;
+    }
+
     /**
      * Builds a Three.js BufferGeometry from renderer-neutral terrain buffers.
      * THREE is injected by the caller so this file remains a classic script
@@ -97,12 +134,7 @@
       if (!mesh || mesh.isDisposed?.()) throw new Error('Terrain geometry cannot be committed to a missing or disposed mesh.');
       const stats = this.validateGeometry(geometry);
       const B = window.BABYLON;
-      let normals = geometry.normals;
-      if (!normals) {
-        normals = [];
-        B.VertexData.ComputeNormals(geometry.positions, geometry.indices, normals);
-        if (normals.length !== geometry.positions.length) throw new Error('Terrain geometry rejected: Babylon produced an incomplete normal buffer.');
-      }
+      const normals = geometry.normals || this.computeNormals(geometry.positions, geometry.indices);
       // Upload only after all CPU-side buffers have passed validation.
       mesh.setVerticesData(B.VertexBuffer.PositionKind, geometry.positions, true);
       if (geometry.colors) mesh.setVerticesData(B.VertexBuffer.ColorKind, geometry.colors, true);

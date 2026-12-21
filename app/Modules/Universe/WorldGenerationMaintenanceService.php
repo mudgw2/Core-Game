@@ -34,7 +34,8 @@ final class WorldGenerationMaintenanceService
                 'valid' => is_array($record) && is_array($record[$key] ?? null)
                     && (string)($record['universe_id'] ?? '') === $universeId
                     && (string)($record['system_id'] ?? '') === $systemId
-                    && ($collection !== 'world_terrain' || $this->terrainSupportsSpawn($world, $record)),
+                    && ($collection !== 'world_geography' || (int)($record['geography']['generator']['version'] ?? 0) >= PlanetaryGeographyGenerator::GENERATOR_VERSION)
+                    && ($collection !== 'world_terrain' || ((int)($record['terrain']['generator']['version'] ?? 0) >= PlanetaryTerrainGenerator::GENERATOR_VERSION && $this->terrainSupportsSpawn($world, $record))),
                 'revision' => (int)($record['generation_revision'] ?? 1),
             ];
         }
@@ -72,13 +73,13 @@ final class WorldGenerationMaintenanceService
         $revision = $expectedRevision + 1;
 
         $geography = $old['world_geography'];
-        if ($mode === 'regenerate' || !is_array($geography['geography'] ?? null)) {
+        if ($mode === 'regenerate' || !is_array($geography['geography'] ?? null) || !($inspection['records']['world_geography']['valid'] ?? false)) {
             $definition = (new PlanetaryGeographyGenerator())->generate($world);
             if (is_array($geography['geography']['modifications'] ?? null)) $definition['modifications'] = $geography['geography']['modifications'];
             $geography = ['id'=>$worldId,'universe_id'=>$universeId,'system_id'=>$systemId,'world_id'=>$worldId,'created_at'=>$old['world_geography']['created_at'] ?? gmdate('c'),'geography'=>$definition,'generation_revision'=>$revision];
         }
         $terrain = $old['world_terrain'];
-        if ($mode === 'regenerate' || !is_array($terrain['terrain'] ?? null) || !$this->terrainSupportsSpawn($world, $terrain)) {
+        if ($mode === 'regenerate' || !is_array($terrain['terrain'] ?? null) || !($inspection['records']['world_terrain']['valid'] ?? false) || !$this->terrainSupportsSpawn($world, $terrain)) {
             $previousMods = is_array($terrain['terrain']['modifications'] ?? null) ? $terrain['terrain']['modifications'] : [];
             $definition = (new PlanetaryTerrainGenerator())->generate($world, $geography['geography']);
             // Authored terrain features are persistent world edits, not generated baseline.
@@ -115,7 +116,7 @@ final class WorldGenerationMaintenanceService
     private function terrainSupportsSpawn(array $world, array $record): bool
     {
         $hydrographics = filter_var($world['hydrographics'] ?? null, FILTER_VALIDATE_INT);
-        if ($hydrographics !== 10) return is_array($record['terrain'] ?? null);
+        if ($hydrographics === false || $hydrographics < 9) return is_array($record['terrain'] ?? null);
         $parameters = $record['terrain']['generator']['parameters'] ?? null;
         $spawnLand = is_array($parameters) ? ($parameters['spawn_land'] ?? null) : null;
         return is_array($spawnLand)

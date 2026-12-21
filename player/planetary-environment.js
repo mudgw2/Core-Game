@@ -132,7 +132,10 @@
     const seed = String(planetaryTerrain?.world?.terrain_seed || planetaryTerrain?.world?.seed || surfaceSeed);
     terrainSeedNumber = hashTerrainSeed(seed);
     terrainParameters = planetaryTerrain?.generator?.parameters || {};
-    terrainModifications = Array.isArray(planetaryTerrain?.modifications) ? planetaryTerrain.modifications : [];
+    terrainModifications = [
+      ...(Array.isArray(planetaryTerrain?.generated_features) ? planetaryTerrain.generated_features : []),
+      ...(Array.isArray(planetaryTerrain?.modifications) ? planetaryTerrain.modifications : [])
+    ];
   }
 
   function surfaceField(normal) {

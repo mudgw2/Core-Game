@@ -1,11 +1,41 @@
-CORE 0.1.293 World 01-5 deterministic sampler run
-World: wld_ba73d5460bd35b120ff7
-Hydrographics: 9 / 10
-Runtime starter island: 73.125, -153.000; radius 420 km
-Local sample: 399 land / 0 water
-Local elevation range: 2.150246 km to 2.464701 km
-Local relief: 314 m
-Broader sample: 1,476 land / 0 water
-Broader elevation range: 0.793295 km to 2.481440 km
-Broader terrain classes: 289 plains, 1,187 hills
-No persistent files were written.
+CORE 0.1.371 World 01-5 terrain regeneration acceptance
+
+Target:
+  Universe seed: 1337
+  Constellation: 01
+  System: 01
+  World: 01-5
+  World ID: wld_ba73d5460bd35b120ff7
+  UWP: X8B930D1
+  Hydrographics: 9 / 10
+  Atmosphere: 11 (exotic)
+
+Root cause confirmed in saved data:
+  - The persisted terrain definition had spawn_land: null.
+  - The old terrain generator only authored a starter island at 100% hydrographics.
+  - The maintenance service treated every hydrographics-9 terrain record as valid.
+  - The legacy geography map selected 32 land hexes independently, leaving scattered land fragments.
+  - Runtime had an in-memory island workaround, but the saved terrain definition remained incomplete.
+
+0.1.371 changes:
+  - Geography generator v3 groups high-hydrographics land into a coherent primary island and satellite chain while preserving the exact water ratio.
+  - Terrain generator v3 persists the 420 km starter island for hydrographics-9 worlds.
+  - Terrain generator v3 adds deterministic ridge, volcanic and impact-basin landforms to the playable island.
+  - Three.js terrain sampling now combines generated baseline features with separately preserved authored modifications.
+  - World maintenance now treats old geography/terrain generator versions and missing high-hydrographics islands as stale.
+  - Repair Missing Generation therefore regenerates the selected world's geography and terrain; player records are not rewritten.
+  - Regenerate World still refreshes geography, terrain and climate and keeps authored terrain modifications.
+
+Required live-data step:
+  Open Universe Workbench, inspect World 01-5, then run Repair Missing Generation.
+  Confirm geography and terrain are listed as repaired and spawn_suitable is true.
+  Reload the world with a hard refresh so version 0.1.371 assets are fetched.
+
+Browser acceptance:
+  - World 01-5 loads without a terrain startup error.
+  - Spawn is on the persisted 420 km island.
+  - Local terrain shows continuous hills/ridges and a visible coastline beyond the local patch.
+  - Character remains grounded while walking, turning and jumping.
+  - Run php tests/run.php.
+
+No browser/WebGL visual test was performed by this patch authoring environment.

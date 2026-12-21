@@ -147,6 +147,12 @@ import './three-renderer.js';
 
       spawn = asThreeVector(planetary.spawnPosition);
       cameraTarget = spawn.clone();
+      // Planet coordinates are expressed in kilometres; a conventional 0.05
+      // near plane would clip the close-range terrain when the camera is only
+      // metres above the surface.
+      lifecycle.camera.near = 0.000005;
+      lifecycle.camera.far = 250000;
+      lifecycle.camera.updateProjectionMatrix();
       const normal = spawn.clone().normalize();
       cameraDistance = THREE.MathUtils.clamp(cameraDistance, 0.00035, 0.12);
       lifecycle.camera.up.copy(normal);

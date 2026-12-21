@@ -41,6 +41,8 @@
   let playerVisualRoot = null;
   let avatarStructureDiagnostics = null;
   let avatarMixer = null;
+  let avatarSourceGltf = null;
+  let createAvatarInstance = null;
   let avatarThreeActions = new Map();
   let cameraMode = 'thirdPerson';
   let groundPosition = null;
@@ -2298,6 +2300,9 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
     const THREE = window.CORE_THREE_RENDERER.THREE;
     const { loadAvatarAsset } = await import('./avatar/avatar-asset.js');
     const { gltf } = await loadAvatarAsset(THREE);
+    avatarSourceGltf = gltf;
+    const avatarInstanceModule = await import('./avatar/avatar-instance.js');
+    createAvatarInstance = avatarInstanceModule.createAvatarInstance;
 
     playerRoot = new THREE.Group();
     playerRoot.name = 'test-player-root';
@@ -2450,24 +2455,42 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
   }
 
   function createRemoteAvatar(sessionId, snapshot) {
-      const THREE = window.CORE_THREE_RENDERER.THREE;
-      const root = new THREE.Group();
-      root.name = `remote-player-${sessionId}`;
-      const tint = /^#[0-9a-f]{6}$/i.test(String(snapshot.appearanceTint || '')) ? String(snapshot.appearanceTint) : '#e29d52';
-      const saturation = Math.max(0, Math.min(200, Number(snapshot.appearanceSaturation) || 100)) / 100;
-      const color = new THREE.Color(tint);
-      const gray = new THREE.Color(0x808080);
-      color.lerp(gray, 1 - saturation);
-      const material = new THREE.MeshStandardMaterial({ color, emissive: color.clone().multiplyScalar(.14), roughness: .78, metalness: .02 });
-      const body = new THREE.Mesh(new THREE.CapsuleGeometry(.0003, .00085, 4, 10), material);
-      body.name = `remote-body-${sessionId}`;
-      body.position.y = .0009;
-      root.add(body);
-      const nameplate = createRemoteNameplate(sessionId, snapshot.displayName);
-      root.add(nameplate);
-      scene.add(root);
-      return { root, body, nameplate, target: null, targetYaw: 0, running: false, appearanceSaturation: saturation, isThree: true };
-    
+    const THREE = window.CORE_THREE_RENDERER.THREE;
+    const root = new THREE.Group();
+    root.name = `remote-player-${sessionId}`;
+    const tint = /^#[0-9a-f]{6}$/i.test(String(snapshot.appearanceTint || '')) ? String(snapshot.appearanceTint) : '#e29d52';
+    const saturation = Math.max(0, Math.min(200, Number(snapshot.appearanceSaturation) || 100)) / 100;
+    const brightness = Math.max(50, Math.min(150, Number(snapshot.appearanceBrightness) || 100)) / 100;
+    let instance = null;
+    if (avatarSourceGltf && createAvatarInstance) {
+      instance = createAvatarInstance(THREE, avatarSourceGltf, {
+        name: `remote-avatar-${sessionId}`,
+        targetHeightKm: 0.0018,
+        tint,
+        saturation,
+        brightness
+      });
+      root.add(instance.visualRoot);
+    }
+    const nameplate = createRemoteNameplate(sessionId, snapshot.displayName);
+    root.add(nameplate);
+    scene.add(root);
+    return {
+      root, instance, nameplate, target: null, targetYaw: 0,
+      running: false, currentAnimation: null, isThree: true
+    };
+  }
+
+  function setRemoteAvatarAnimation(entry, running) {
+    if (!entry?.instance) return;
+    const set = entry.instance.animations;
+    const next = running ? (set.run || set.walk) : set.idle;
+    if (!next?.action || entry.currentAnimation === next) return;
+    entry.currentAnimation?.action?.stop();
+    entry.currentAnimation = next;
+    next.action.reset().setLoop(window.CORE_THREE_RENDERER.THREE.LoopRepeat, Infinity);
+    next.action.timeScale = running && set.run ? 1.15 : 1;
+    next.action.play();
   }
 
   function updateRemotePlayers(deltaSeconds = 0.05) {
@@ -2476,7 +2499,8 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
       const blend = Math.min(1, Math.max(.05, deltaSeconds * 10));
       entry.root.position.lerp(entry.target, blend);
       if (Number.isFinite(entry.targetYaw)) entry.root.rotation.y += shortestAngle(entry.root.rotation.y, entry.targetYaw) * blend;
-      entry.body.scale.y = entry.running ? 1.015 : 1;
+      entry.instance?.mixer?.update(deltaSeconds);
+      setRemoteAvatarAnimation(entry, entry.running);
     });
   }
 
@@ -2498,11 +2522,7 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
     entry.target = new window.CORE_THREE_RENDERER.THREE.Vector3(renderedPosition.x, renderedPosition.y, renderedPosition.z);
     entry.targetYaw = Number(transform.rotationY) || 0;
     entry.running = snapshot.running === true;
-    const brightness = Math.max(50, Math.min(150, Number(snapshot.appearanceBrightness) || 100)) / 100;
-    if (entry.body?.material) {
-      entry.body.material.emissive.copy(entry.body.material.color).multiplyScalar(.14 * brightness);
-    }
-    entry.body.scale.y = entry.running ? 1.015 : 1;
+    setRemoteAvatarAnimation(entry, entry.running);
   }
 
   function removeRemotePlayer(sessionId) {
@@ -2510,14 +2530,10 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
     if (!entry) return;
     
       entry.root.removeFromParent();
-      entry.root.traverse(object => {
-        object.geometry?.dispose?.();
-        const materials = Array.isArray(object.material) ? object.material : [object.material];
-        materials.filter(Boolean).forEach(material => {
-          material.map?.dispose?.();
-          material.dispose?.();
-        });
-      });
+      entry.instance?.dispose?.();
+      entry.nameplate?.geometry?.dispose?.();
+      entry.nameplate?.material?.map?.dispose?.();
+      entry.nameplate?.material?.dispose?.();
     
     remotePlayers.delete(sessionId);
   }

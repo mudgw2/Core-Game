@@ -259,3 +259,13 @@ Test at minimum:
 - This advances the astronomy presentation parity gate; Babylon compatibility code is still present and is not claimed as removed.
 - Application version: `0.1.356`.
 - Browser visual verification remains outstanding.
+
+
+## Update — 2026-12-20: Three.js surface scenery and vegetation
+
+- Added Three.js surface-resource scenery for woodland and stone deposits, including depleted-node visibility.
+- Added deterministic, instanced Three.js grass placement using the same planetary surface, water mask, and world seed inputs as the existing scenery generator.
+- Connected vegetation refresh and surface-node loading to the active Three.js startup/frame path.
+- Kept the existing Babylon scenery implementation as a legacy compatibility path; this patch does not claim complete Babylon removal.
+- Application version: `0.1.357`.
+- Static/browser verification remains outstanding.

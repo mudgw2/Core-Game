@@ -1242,6 +1242,57 @@ function skillIconFor(skill) {
 
   function renderSurfaceNodeVisuals(nodes) {
     if (!scene || !groundPosition || !window.CORE_PLANETARY_ENVIRONMENT || !Array.isArray(nodes)) return;
+    const THREE = window.CORE_THREE_RENDERER?.THREE;
+    if (scene?.isScene && THREE) {
+      if (!surfaceNodeVisualAnchor) surfaceNodeVisualAnchor = groundPosition.clone();
+      const env = window.CORE_PLANETARY_ENVIRONMENT;
+      const east = new THREE.Vector3(env.getEastTangent(surfaceNodeVisualAnchor).x, env.getEastTangent(surfaceNodeVisualAnchor).y, env.getEastTangent(surfaceNodeVisualAnchor).z);
+      const northValue = env.getNorthTangent(surfaceNodeVisualAnchor);
+      const north = new THREE.Vector3(northValue.x, northValue.y, northValue.z);
+      nodes.forEach((node, index) => {
+        let root = surfaceNodeVisuals.get(node.id);
+        if (root) { root.visible = Number(node.remaining_units) > 0; return; }
+        const offset = east.clone().multiplyScalar(Number(node.local_east_km) || 0)
+          .add(north.clone().multiplyScalar(Number(node.local_north_km) || 0));
+        const distance = offset.length();
+        const direction = distance > .0001 ? offset.normalize() : east.clone();
+        const positionValue = env.moveOnSurface(surfaceNodeVisualAnchor, direction, distance);
+        const position = new THREE.Vector3(positionValue.x, positionValue.y, positionValue.z);
+        const normalValue = env.getSurfaceNormal(positionValue);
+        const normal = new THREE.Vector3(normalValue.x, normalValue.y, normalValue.z).normalize();
+        root = new THREE.Group();
+        root.name = `surface-node-${node.id}`;
+        root.position.copy(position);
+        root.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), normal);
+        const wood = node.type === 'woodland_patch';
+        const count = wood ? 9 : 5;
+        const bark = new THREE.MeshStandardMaterial({ color: 0x704526, roughness: 1 });
+        const leaves = new THREE.MeshStandardMaterial({ color: 0x376d3c, roughness: .95 });
+        const stone = new THREE.MeshStandardMaterial({ color: 0x777b80, roughness: .92 });
+        for (let i = 0; i < count; i++) {
+          const angle = (i / count) * Math.PI * 2 + index * .7;
+          const radius = wood ? .012 + (i % 3) * .006 : .008 + (i % 2) * .008;
+          const x = Math.cos(angle) * radius, z = Math.sin(angle) * radius;
+          if (wood) {
+            const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.00012, .00018, .0018, 6), bark);
+            trunk.position.set(x, .0009, z);
+            const crown = new THREE.Mesh(new THREE.ConeGeometry(.00075, .003, 6), leaves);
+            crown.position.set(x, .003, z);
+            root.add(trunk, crown);
+          } else {
+            const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(.0008 + (i % 3) * .0003, 0), stone);
+            rock.position.set(x, .0005, z);
+            rock.scale.y = .65 + (i % 2) * .35;
+            root.add(rock);
+          }
+        }
+        root.traverse(object => { if (object.isMesh) { object.castShadow = true; object.receiveShadow = true; } });
+        root.visible = Number(node.remaining_units) > 0;
+        scene.add(root);
+        surfaceNodeVisuals.set(node.id, root);
+      });
+      return;
+    }
     if (!surfaceNodeVisualAnchor) surfaceNodeVisualAnchor = groundPosition.clone();
     const env = window.CORE_PLANETARY_ENVIRONMENT;
     const east = env.getEastTangent(surfaceNodeVisualAnchor);
@@ -1304,8 +1355,8 @@ function skillIconFor(skill) {
     if (excluded.includes(type) || atmosphere < 2 || atmosphere >= 10 || hydrographics < 2) return null;
     const density = Math.max(0.35, Math.min(1, hydrographics / 8));
     const color = type === 'desert'
-      ? new BABYLON.Color3(0.48, 0.43, 0.20)
-      : (type === 'exotic' ? new BABYLON.Color3(0.25, 0.43, 0.31) : new BABYLON.Color3(0.20, 0.43, 0.17));
+      ? [0.48, 0.43, 0.20]
+      : (type === 'exotic' ? [0.25, 0.43, 0.31] : [0.20, 0.43, 0.17]);
     return { density, color };
   }
 
@@ -1342,6 +1393,99 @@ function skillIconFor(skill) {
 
   function renderProceduralGrass() {
     if (!scene || !groundPosition || !window.CORE_PLANETARY_ENVIRONMENT) return;
+    const THREE = window.CORE_THREE_RENDERER?.THREE;
+    if (scene?.isScene && THREE) {
+      const now = Date.now();
+      if (grassVisualMesh && grassVisualAnchor && grassVisualAnchor.distanceTo(groundPosition) < .03) return;
+      if (now - grassLastRefreshAt < 5000) return;
+      grassLastRefreshAt = now;
+      if (grassVisualMesh) {
+        scene.remove(grassVisualMesh);
+        grassVisualMesh.geometry?.dispose();
+        grassVisualMesh.material?.dispose();
+        grassVisualMesh = null;
+      }
+      grassVisualAnchor = groundPosition.clone();
+      const profile = grassEnvironmentProfile(boot.world || {});
+      if (!profile) return;
+      const env = window.CORE_PLANETARY_ENVIRONMENT;
+      const anchor = groundPosition.clone();
+      const eastValue = env.getEastTangent(anchor), northValue = env.getNorthTangent(anchor);
+      const east = new THREE.Vector3(eastValue.x, eastValue.y, eastValue.z);
+      const north = new THREE.Vector3(northValue.x, northValue.y, northValue.z);
+      const seedText = String(boot.world?.terrain_seed || boot.world?.seed || boot.world?.id || 'CORE-GRASS');
+      let seed = 2166136261;
+      for (let i = 0; i < seedText.length; i++) { seed ^= seedText.charCodeAt(i); seed = Math.imul(seed, 16777619); }
+      const random = () => {
+        seed += 0x6D2B79F5;
+        let value = seed;
+        value = Math.imul(value ^ (value >>> 15), value | 1);
+        value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
+        return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+      };
+      const positions = [];
+      const width = .000075, height = .00034;
+      for (let blade = 0; blade < 4; blade++) {
+        const angle = blade * Math.PI / 4, cosine = Math.cos(angle), sine = Math.sin(angle);
+        const base = positions.length / 3;
+        [[-width,0,0],[width,0,0],[0,height,0]].forEach(([x,y,z]) =>
+          positions.push(x*cosine-z*sine,y,x*sine+z*cosine));
+        // Four crossed triangular blades share one compact source geometry.
+      }
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      const indices = [];
+      for (let blade = 0; blade < 4; blade++) indices.push(blade*3, blade*3+1, blade*3+2);
+      geometry.setIndex(indices);
+      geometry.computeVertexNormals();
+      const material = new THREE.MeshStandardMaterial({
+        color: new THREE.Color(profile.color[0], profile.color[1], profile.color[2]),
+        roughness: 1, side: THREE.DoubleSide
+      });
+      const targetCount = Math.round(1800 * profile.density);
+      const mesh = new THREE.InstancedMesh(geometry, material, targetCount);
+      mesh.name = 'core-procedural-grass';
+      mesh.frustumCulled = false;
+      const up = new THREE.Vector3(0, 1, 0);
+      const dummy = new THREE.Object3D();
+      const alignment = new THREE.Quaternion();
+      let accepted = 0;
+      const patchRadiusKm = .06;
+      for (let attempt = 0; attempt < targetCount * 2.4 && accepted < targetCount; attempt++) {
+        const angle = random() * Math.PI * 2, distance = Math.sqrt(random()) * patchRadiusKm;
+        const direction = east.clone().multiplyScalar(Math.cos(angle)).add(north.clone().multiplyScalar(Math.sin(angle))).normalize();
+        const positionValue = env.moveOnSurface(anchor, direction, distance);
+        const coordinates = env.getCoordinates(positionValue);
+        const surface = env.sampleAtCoordinates(coordinates.latitude, coordinates.longitude);
+        if (!surface || surface.water) continue;
+        const normalValue = env.getSurfaceNormal(positionValue);
+        const normal = new THREE.Vector3(normalValue.x, normalValue.y, normalValue.z).normalize();
+        alignment.setFromUnitVectors(up, normal);
+        const yaw = new THREE.Quaternion().setFromAxisAngle(normal, random() * Math.PI * 2);
+        dummy.position.set(positionValue.x-anchor.x, positionValue.y-anchor.y, positionValue.z-anchor.z);
+        dummy.quaternion.copy(alignment).premultiply(yaw);
+        const scale = .72 + random() * .78;
+        dummy.scale.setScalar(scale);
+        dummy.updateMatrix();
+        mesh.setMatrixAt(accepted, dummy.matrix);
+        const variation = .78 + random() * .34;
+        mesh.setColorAt(accepted, new THREE.Color(
+          Math.min(1, profile.color[0]*variation),
+          Math.min(1, profile.color[1]*variation),
+          Math.min(1, profile.color[2]*variation)
+        ));
+        accepted++;
+      }
+      if (!accepted) { geometry.dispose(); material.dispose(); return; }
+      mesh.count = accepted;
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      mesh.computeBoundingSphere();
+      mesh.position.copy(anchor);
+      scene.add(mesh);
+      grassVisualMesh = mesh;
+      return;
+    }
     const now = Date.now();
     if (grassVisualMesh && grassVisualAnchor && BABYLON.Vector3.Distance(grassVisualAnchor, groundPosition) < .03) return;
     if (now - grassLastRefreshAt < 5000) return;
@@ -1368,7 +1512,7 @@ function skillIconFor(skill) {
       return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
     };
     const material = new BABYLON.StandardMaterial('core-grass-material', scene);
-    material.diffuseColor = profile.color;
+    material.diffuseColor = new BABYLON.Color3(profile.color[0], profile.color[1], profile.color[2]);
     material.specularColor = new BABYLON.Color3(0.015, 0.02, 0.01);
     material.backFaceCulling = false;
     material.useVertexColors = true;
@@ -1403,9 +1547,9 @@ function skillIconFor(skill) {
       matrices.push(...matrix.toArray());
       const variation = 0.78 + random() * 0.34;
       colors.push(
-        Math.min(1, profile.color.r * variation),
-        Math.min(1, profile.color.g * variation),
-        Math.min(1, profile.color.b * variation), 1
+        Math.min(1, profile.color[0] * variation),
+        Math.min(1, profile.color[1] * variation),
+        Math.min(1, profile.color[2] * variation), 1
       );
       accepted++;
     }
@@ -3267,6 +3411,8 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
     );
     if (loading) loading.classList.add('hidden');
     currentHex = env.spawnHex || currentHex;
+    renderProceduralGrass();
+    void refreshSurfaceNodeWorldVisuals();
     connectMultiplayer();
 
     let lastTime = performance.now();
@@ -3319,6 +3465,11 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
           else restoreGroundedIdle();
         }
         updateUnderwaterAnimation(moving);
+        renderProceduralGrass();
+        env.updateWater(delta);
+        if (runtime.astronomy) {
+          runtime.astronomy.update(delta, groundPosition, camera.position, camera.getWorldDirection(new THREE.Vector3()));
+        }
         if (multiplayerRoom) {
           sendMultiplayerMove(moving);
           if (authoritativeTransform && jumpHeight === 0) {

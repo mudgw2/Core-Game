@@ -33,38 +33,8 @@
   const visibleSystems = () => systems().filter(system => !state.selectedConstellationId || system.constellation_id === state.selectedConstellationId);
   const normalizeEntityId = value => String(value ?? '').trim();
   function createMapLabel(name, subtitle, position, width, height, scene, meshName) {
-    const texture = new BABYLON.DynamicTexture(`${meshName}-texture`, { width: 512, height: 128 }, scene, false);
-    texture.hasAlpha = true;
-    // Babylon plane UVs invert the canvas texture vertically in this view;
-    // explicitly flip V so the label reads upright from the map camera.
-    texture.vScale = -1;
-    texture.vOffset = 1;
-    const ctx = texture.getContext();
-    ctx.clearRect(0, 0, 512, 128);
-    ctx.font = 'bold 36px Arial'; ctx.textAlign = 'center'; ctx.fillStyle = '#f1f8ff';
-    ctx.shadowColor = '#07111d'; ctx.shadowBlur = 9;
-    ctx.fillText(String(name || ''), 256, 52);
-    if (subtitle) {
-      ctx.font = '24px Arial'; ctx.fillStyle = '#a9c4d7';
-      ctx.fillText(String(subtitle), 256, 94);
-    }
-    texture.update(false);
-    const label = BABYLON.MeshBuilder.CreatePlane(meshName, { width, height }, scene);
-    label.position.copyFrom(position);
-    label.billboardMode = BABYLON.Mesh.BILLBOARDMODE_ALL;
-    const material = new BABYLON.StandardMaterial(`${meshName}-material`, scene);
-    material.diffuseTexture = texture;
-    material.opacityTexture = texture;
-    material.emissiveColor = new BABYLON.Color3(1, 1, 1);
-    material.disableLighting = true;
-    material.backFaceCulling = false;
-    material.disableDepthWrite = true;
-    material.depthFunction = BABYLON.Engine.ALWAYS;
-    label.material = material;
-    label.isPickable = false;
-    label.renderingGroupId = 2;
-    return label;
-  }
+ const T=window.CORE_THREE_RENDERER.THREE,c=document.createElement('canvas');c.width=512;c.height=128;const x=c.getContext('2d');x.font='bold 36px Arial';x.textAlign='center';x.fillStyle='#f1f8ff';x.shadowColor='#07111d';x.shadowBlur=9;x.fillText(String(name||''),256,52);if(subtitle){x.font='24px Arial';x.fillStyle='#a9c4d7';x.fillText(String(subtitle),256,94);}const tex=new T.CanvasTexture(c);tex.colorSpace=T.SRGBColorSpace;const label=new T.Sprite(new T.SpriteMaterial({map:tex,transparent:true,depthWrite:false,depthTest:false}));label.name=meshName;label.position.copy(position);label.scale.set(width,height,1);label.renderOrder=10;scene.add(label);return label;
+}
   const currentSystemId = () => {
     // Prefer the character's canonical location, but do not let a blank, whitespace,
     // or stale legacy field mask a valid location stored in the nested location object.
@@ -145,7 +115,7 @@
     const button = $('viewSystemButton');
     if (button) { button.disabled = false; button.hidden = false; button.textContent = 'View Selected Constellation'; }
     renderConstellationList();
-    state.nodes.forEach((mesh, key) => { if (mesh.material && mesh.metadata?.entityType === 'constellation') mesh.material.emissiveColor = key === state.selectedConstellationId ? new BABYLON.Color3(.42, .31, .08) : new BABYLON.Color3(.06, .27, .39); });
+    state.nodes.forEach((mesh, key) => { if (mesh.material && mesh.metadata?.entityType === 'constellation') mesh.material.emissive?.setHex(key === state.selectedConstellationId ? 0x6b4f16 : 0x104563); });
     updateConstellationViewHeading();
   }
   function renderConstellationList() {
@@ -449,7 +419,7 @@
     }
     renderConstellationSystemList();
     updateConstellationViewHeading();
-    state.nodes.forEach((mesh,key)=>{if(mesh.material){mesh.material.emissiveColor=key===id?new BABYLON.Color3(.35,.22,.03):new BABYLON.Color3(.04,.18,.24);}});
+    state.nodes.forEach((mesh,key)=>{if(mesh.material){mesh.material.emissive?.setHex(key===id?0x68430b:0x0a2e3d);}});
     const viewButton=$('viewSystemButton'); if(viewButton){viewButton.disabled=false;viewButton.hidden=state.view==='system';viewButton.textContent='View Selected System';}
     updateWorldEntryControl();
   }
@@ -472,138 +442,28 @@
     const item=event.target.closest('[data-world-id]');
     if(item){event.preventDefault();selectSystemEntry(item.dataset.worldId);}
   });
-  function renderConstellationMap() {
-    setEntityListMode('constellation');
-    $('universeViewToolbar')?.classList.add('hidden');
-    $('constellationViewToolbar')?.classList.remove('hidden');
-    const list=visibleSystems();
-    updateConstellationViewHeading();
-    if(!list.length){$('canvasFallback').classList.remove('hidden');$('canvasFallback').textContent='This Constellation contains no generated star systems.';setStatus('No star systems are available in this Constellation.');return;}
-    if(!window.BABYLON){$('canvasFallback').classList.remove('hidden');$('canvasFallback').textContent='Babylon.js failed to load. Check CDN/network access.';setStatus('3D engine unavailable.');return;}
-    const canvas=$('renderCanvas');
-    try {
-      if(!state.engine){
-        state.engine=new BABYLON.Engine(canvas,true,{preserveDrawingBuffer:true,stencil:true,adaptToDeviceRatio:true});
-        state.scene=new BABYLON.Scene(state.engine); window.CORE_DIAGNOSTICS?.captureScene(state.scene,'universe-constellation'); state.scene.clearColor=new BABYLON.Color4(.025,.045,.075,1);
-        const camera=new BABYLON.ArcRotateCamera('map-camera',-Math.PI/2,Math.PI/3,25,BABYLON.Vector3.Zero(),state.scene);
-        camera.lowerRadiusLimit=3;camera.upperRadiusLimit=150;camera.wheelDeltaPercentage=.015;camera.panningSensibility=45;camera.useCtrlForPanning=false;camera.panningMouseButton=0;camera.attachControl(canvas,true);
-        new BABYLON.HemisphericLight('ambient',new BABYLON.Vector3(0,1,0),state.scene).intensity=1;
-        state.engine.runRenderLoop(()=>{if(state.scene&&!state.scene.isDisposed)state.scene.render();});
-        window.addEventListener('resize',()=>state.engine?.resize());
-        if('ResizeObserver'in window){
-          state.resizeObserver=new ResizeObserver(entries=>{
-            const rect=entries[0]?.contentRect;if(!rect||!state.engine)return;
-            const width=Math.round(rect.width),height=Math.round(rect.height);
-            if(width<1||height<1)return;
-            if(state.lastCanvasSize?.width===width&&state.lastCanvasSize?.height===height)return;
-            state.lastCanvasSize={width,height};
-            requestAnimationFrame(()=>{if(state.engine&&!state.scene?.isDisposed)state.engine.resize();});
-          });
-          state.resizeObserver.observe(canvas.parentElement);
-        }
-        canvas.addEventListener('pointerdown',e=>{state.dragStart={x:e.clientX,y:e.clientY};state.dragged=false;},{passive:true});
-        canvas.addEventListener('pointermove',e=>{if(state.dragStart&&Math.hypot(e.clientX-state.dragStart.x,e.clientY-state.dragStart.y)>6)state.dragged=true;},{passive:true});
-        canvas.addEventListener('pointerup',()=>{setTimeout(()=>{state.dragStart=null;state.dragged=false;},0);},{passive:true});
-        state.scene.onPointerObservable.add(info=>{
-          if(info.type!==BABYLON.PointerEventTypes.POINTERPICK||!info.pickInfo?.hit||state.dragged)return;
-          const mesh=info.pickInfo.pickedMesh;const id=mesh?.metadata?.entityId;if(!id)return;if(mesh.metadata.entityType==='constellation')selectConstellation(id);else selectSystem(id);
-        });
-      }
-      $('canvasFallback').classList.add('hidden');state.engine.resize();state.nodes.forEach(m=>m.dispose(false,true));state.nodes.clear();
-      state.scene.meshes.filter(m=>m.name.startsWith('route-') || m.name.startsWith('universe-route-') || m.name.startsWith('constellation-label-')).forEach(m=>m.dispose(false,true));
-      const finite=v=>Number.isFinite(Number(v))?Number(v):0;
-      const xs=list.map(s=>finite(s.x)),ys=list.map(s=>finite(s.y));const minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);const span=Math.max(maxX-minX,maxY-minY,1),scale=38/span;
-      const coords=new Map(list.map(s=>[s.id,new BABYLON.Vector3((finite(s.x)-(minX+maxX)/2)*scale,0,(finite(s.y)-(minY+maxY)/2)*scale)]));
-      const visibleIds=new Set(list.map(system=>system.id));
-      const routes=state.navigation?.routes||state.navigation?.edges||[];routes.filter(route=>visibleIds.has(route.from)&&visibleIds.has(route.to)).forEach((r,i)=>{const a=coords.get(r.from),b=coords.get(r.to);if(!a||!b)return;const line=BABYLON.MeshBuilder.CreateLines(`route-${i}`,{points:[a,b]},state.scene);line.color=new BABYLON.Color3(.18,.38,.49);line.isPickable=false;});
-      list.forEach((system,i)=>{
-        const position=coords.get(system.id);
-        const mesh=BABYLON.MeshBuilder.CreateSphere(`system-${i}`,{diameter:1.45,segments:16},state.scene);
-        mesh.position.copyFrom(position);mesh.metadata={entityId:system.id,entityType:'system'};
-        const mat=new BABYLON.StandardMaterial(`system-material-${i}`,state.scene);
-        mat.diffuseColor=new BABYLON.Color3(.18,.68,.82);mat.emissiveColor=new BABYLON.Color3(.10,.42,.56);mesh.material=mat;state.nodes.set(system.id,mesh);
-        const angle=(i/Math.max(1,list.length))*Math.PI*2;
-        const labelPosition=position.add(new BABYLON.Vector3(Math.cos(angle)*2.5,2.1,Math.sin(angle)*2.5));
-        createMapLabel(system.name||system.id,`${system.worlds?.length||0} worlds`,labelPosition,5.4,1.35,state.scene,`constellation-label-system-${i}`);
-      });
-      const camera=state.scene.activeCamera;const focusId=visibleIds.has(currentSystemId())?currentSystemId():(visibleIds.has(state.selectedSystem)?state.selectedSystem:list[0].id);camera.setTarget(coords.get(focusId)||BABYLON.Vector3.Zero());camera.radius=Math.max(22,Math.min(78,span*1.65));camera.alpha=-Math.PI/2;camera.beta=Math.PI/3;state.engine.resize();
-      const visibleRouteCount=routes.filter(route=>visibleIds.has(route.from)&&visibleIds.has(route.to)).length;
-      setStatus(`${list.length} star systems in ${constellationName(state.selectedConstellationId)} · ${visibleRouteCount} navigation links · drag to pan · wheel to zoom`);
-      selectSystem(visibleIds.has(state.selectedSystem)?state.selectedSystem:focusId);
-    } catch(error){$('canvasFallback').classList.remove('hidden');$('canvasFallback').textContent=`3D map initialization failed: ${error.message||error}`;setStatus('Map initialization failed.');}
-  }
-  function renderUniverseMap() {
-    state.view = 'universe';
-    $('universeViewToolbar')?.classList.remove('hidden');
-    $('constellationViewToolbar')?.classList.add('hidden');
-    $('systemViewPanel')?.classList.add('hidden');
-    $('renderCanvas')?.parentElement?.classList.remove('hidden');
-    $('selectedPanel')?.classList.remove('hidden');
-    $('systemWorldInspector')?.classList.add('hidden');
-    $('viewSystemButton')?.removeAttribute('hidden');
-    setEntityListMode('constellation');
-    if (!window.BABYLON) { $('canvasFallback').classList.remove('hidden'); $('canvasFallback').textContent = 'Babylon.js failed to load. Check CDN/network access.'; setStatus('3D engine unavailable.'); return; }
-    const list = constellations();
-    if (!list.length) { $('canvasFallback').classList.remove('hidden'); $('canvasFallback').textContent = 'No constellations are available in this Universe.'; setStatus('No constellations are available.'); return; }
-    const canvas = $('renderCanvas');
-    try {
-      if (!state.engine) {
-        state.engine = new BABYLON.Engine(canvas, true, { preserveDrawingBuffer: true, stencil: true, adaptToDeviceRatio: true });
-        state.scene = new BABYLON.Scene(state.engine);
-        window.CORE_DIAGNOSTICS?.captureScene(state.scene, 'universe-constellation');
-        state.scene.clearColor = new BABYLON.Color4(.018, .032, .055, 1);
-        const camera = new BABYLON.ArcRotateCamera('map-camera', -Math.PI / 2, Math.PI / 3, 42, BABYLON.Vector3.Zero(), state.scene);
-        camera.lowerRadiusLimit = 8; camera.upperRadiusLimit = 180; camera.wheelDeltaPercentage = .012; camera.panningSensibility = 45; camera.useCtrlForPanning = false; camera.panningMouseButton = 0; camera.attachControl(canvas, true);
-        new BABYLON.HemisphericLight('ambient', new BABYLON.Vector3(0, 1, 0), state.scene).intensity = 1;
-        state.engine.runRenderLoop(() => { if (state.scene && !state.scene.isDisposed) state.scene.render(); });
-        window.addEventListener('resize', () => state.engine?.resize());
-        if ('ResizeObserver' in window) {
-          state.resizeObserver = new ResizeObserver(entries => { const rect = entries[0]?.contentRect; if (!rect || !state.engine) return; const width = Math.round(rect.width), height = Math.round(rect.height); if (width < 1 || height < 1 || (state.lastCanvasSize?.width === width && state.lastCanvasSize?.height === height)) return; state.lastCanvasSize = { width, height }; requestAnimationFrame(() => { if (state.engine && !state.scene?.isDisposed) state.engine.resize(); }); });
-          state.resizeObserver.observe(canvas.parentElement);
-        }
-        canvas.addEventListener('pointerdown', e => { state.dragStart = { x: e.clientX, y: e.clientY }; state.dragged = false; }, { passive: true });
-        canvas.addEventListener('pointermove', e => { if (state.dragStart && Math.hypot(e.clientX - state.dragStart.x, e.clientY - state.dragStart.y) > 6) state.dragged = true; }, { passive: true });
-        canvas.addEventListener('pointerup', () => { setTimeout(() => { state.dragStart = null; state.dragged = false; }, 0); }, { passive: true });
-        state.scene.onPointerObservable.add(info => { if (info.type !== BABYLON.PointerEventTypes.POINTERPICK || !info.pickInfo?.hit || state.dragged) return; const mesh = info.pickInfo.pickedMesh; const id = mesh?.metadata?.entityId; if (id && mesh.metadata.entityType === 'constellation') selectConstellation(id); });
-      }
-      $('canvasFallback').classList.add('hidden'); state.engine.resize();
-      state.nodes.forEach(mesh => mesh.dispose(false, true)); state.nodes.clear();
-      state.scene.meshes.filter(mesh => mesh.name.startsWith('route-') || mesh.name.startsWith('universe-route-') || mesh.name.startsWith('constellation-label-')).forEach(mesh => mesh.dispose(false, true));
-      const finite = value => Number.isFinite(Number(value)) ? Number(value) : 0;
-      const coordsRaw = list.map(item => {
-        const related = systems().filter(system => system.constellation_id === item.id);
-        const x = Number.isFinite(Number(item.x)) ? Number(item.x) : (related.length ? related.reduce((sum, system) => sum + finite(system.x), 0) / related.length : 0);
-        const y = Number.isFinite(Number(item.y)) ? Number(item.y) : (related.length ? related.reduce((sum, system) => sum + finite(system.y), 0) / related.length : 0);
-        return { item, x, y };
-      });
-      const xs = coordsRaw.map(item => item.x), ys = coordsRaw.map(item => item.y);
-      const span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys), 1);
-      const scale = 48 / span;
-      const centerX = (Math.min(...xs) + Math.max(...xs)) / 2, centerY = (Math.min(...ys) + Math.max(...ys)) / 2;
-      const coords = new Map(coordsRaw.map(({ item, x, y }) => [item.id, new BABYLON.Vector3((x - centerX) * scale, 0, (y - centerY) * scale)]));
-      const routes = state.navigation?.routes || state.navigation?.edges || [];
-      const constellationLinks = new Set();
-      routes.forEach(route => {
-        const from = systems().find(system => system.id === route.from), to = systems().find(system => system.id === route.to);
-        if (!from || !to || from.constellation_id === to.constellation_id) return;
-        const pair = [from.constellation_id, to.constellation_id].sort();
-        constellationLinks.add(pair.join('|'));
-      });
-      [...constellationLinks].forEach((pair, index) => { const [from, to] = pair.split('|'); const a = coords.get(from), b = coords.get(to); if (!a || !b) return; const line = BABYLON.MeshBuilder.CreateDashedLines(`universe-route-${index}`, { points: [a, b], dashSize: 1.1, gapSize: .8, dashNb: 18 }, state.scene); line.color = new BABYLON.Color3(.18, .48, .62); line.alpha = .72; line.isPickable = false; });
-      coordsRaw.forEach(({ item }, index) => {
-        const position = coords.get(item.id); const count = systems().filter(system => system.constellation_id === item.id).length;
-        const marker = BABYLON.MeshBuilder.CreateSphere(`constellation-marker-${index}`, { diameter: 2.4 + Math.min(1.1, Math.sqrt(count) * .22), segments: 20 }, state.scene);
-        marker.position.copyFrom(position); marker.metadata = { entityId: item.id, entityType: 'constellation' };
-        const material = new BABYLON.StandardMaterial(`constellation-marker-material-${index}`, state.scene); material.diffuseColor = new BABYLON.Color3(.12, .55, .72); material.emissiveColor = item.id === state.selectedConstellationId ? new BABYLON.Color3(.42, .31, .08) : new BABYLON.Color3(.06, .27, .39); material.specularColor = BABYLON.Color3.Black(); marker.material = material; state.nodes.set(item.id, marker);
-        const angle = (index / Math.max(1, coordsRaw.length)) * Math.PI * 2;
-        const labelPosition = position.add(new BABYLON.Vector3(Math.cos(angle) * 3.2, 3.0, Math.sin(angle) * 3.2));
-        createMapLabel(item.name || item.id, `${count} star systems`, labelPosition, 7.2, 1.8, state.scene, `constellation-label-${index}`);
-      });
-      const camera = state.scene.activeCamera; camera.setTarget(BABYLON.Vector3.Zero()); camera.radius = Math.max(34, Math.min(92, span * scale * 1.42)); camera.alpha = -Math.PI / 2; camera.beta = Math.PI / 3; state.engine.resize();
-      selectConstellation(constellations().some(item => item.id === state.selectedConstellationId) ? state.selectedConstellationId : list[0].id);
-      setStatus(`${list.length} constellations · ${systems().length} star systems · select a constellation to zoom in · drag to rotate/pan · wheel to zoom`);
-    } catch (error) { $('canvasFallback').classList.remove('hidden'); $('canvasFallback').textContent = `Universe map initialization failed: ${error.message || error}`; setStatus('Universe map initialization failed.'); }
-  }
+  function renderConstellationMap(){
+ setEntityListMode('constellation');$('universeViewToolbar')?.classList.add('hidden');$('constellationViewToolbar')?.classList.remove('hidden');const list=visibleSystems();updateConstellationViewHeading();if(!list.length){$('canvasFallback').classList.remove('hidden');$('canvasFallback').textContent='This Constellation contains no generated star systems.';setStatus('No star systems are available in this Constellation.');return;}
+ try{const T=window.CORE_THREE_RENDERER.THREE,canvas=$('renderCanvas');ensureMapRenderer(canvas,0x070d17);$('canvasFallback').classList.add('hidden');state.engine.resize();clearMapGroup();const n=v=>Number.isFinite(Number(v))?Number(v):0,xs=list.map(s=>n(s.x)),ys=list.map(s=>n(s.y)),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys),span=Math.max(maxX-minX,maxY-minY,1),scale=38/span,coords=new Map(list.map(s=>[s.id,new T.Vector3((n(s.x)-(minX+maxX)/2)*scale,0,(n(s.y)-(minY+maxY)/2)*scale)])),ids=new Set(list.map(s=>s.id)),routes=state.navigation?.routes||state.navigation?.edges||[];
+ routes.filter(r=>ids.has(r.from)&&ids.has(r.to)).forEach((r,i)=>mapLine(coords.get(r.from),coords.get(r.to),0x2e617d,'route-'+i));
+ list.forEach((s,i)=>{const p=coords.get(s.id),m=new T.Mesh(new T.SphereGeometry(.72,20,16),new T.MeshStandardMaterial({color:0x2eaccd,emissive:0x176b88,emissiveIntensity:.8}));m.position.copy(p);m.userData={entityId:s.id,entityType:'system'};state.mapGroup.add(m);state.nodes.set(s.id,m);const a=i/Math.max(1,list.length)*Math.PI*2;createMapLabel(s.name||s.id,(s.worlds?.length||0)+' worlds',p.clone().add(new T.Vector3(Math.cos(a)*2.5,2.1,Math.sin(a)*2.5)),5.4,1.35,state.mapGroup,'system-label-'+i);});
+ const focus=ids.has(currentSystemId())?currentSystemId():(ids.has(state.selectedSystem)?state.selectedSystem:list[0].id);mapCamera(coords.get(focus),Math.max(22,Math.min(78,span*1.65)));state.engine.render();setStatus(list.length+' star systems in '+constellationName(state.selectedConstellationId)+' · '+routes.filter(r=>ids.has(r.from)&&ids.has(r.to)).length+' navigation links · drag to orbit · right-drag to pan · wheel to zoom');selectSystem(ids.has(state.selectedSystem)?state.selectedSystem:focus);
+ }catch(e){$('canvasFallback').classList.remove('hidden');$('canvasFallback').textContent='Three.js map initialization failed: '+(e.message||e);setStatus('Map initialization failed.');}
+}
+  function renderUniverseMap(){
+ state.view='universe';$('universeViewToolbar')?.classList.remove('hidden');$('constellationViewToolbar')?.classList.add('hidden');$('systemViewPanel')?.classList.add('hidden');$('renderCanvas')?.parentElement?.classList.remove('hidden');$('selectedPanel')?.classList.remove('hidden');$('systemWorldInspector')?.classList.add('hidden');$('viewSystemButton')?.removeAttribute('hidden');setEntityListMode('constellation');const list=constellations();if(!list.length){$('canvasFallback').classList.remove('hidden');$('canvasFallback').textContent='No constellations are available in this Universe.';setStatus('No constellations are available.');return;}
+ try{const T=window.CORE_THREE_RENDERER.THREE,canvas=$('renderCanvas');ensureMapRenderer(canvas,0x050a13);$('canvasFallback').classList.add('hidden');state.engine.resize();clearMapGroup();const n=v=>Number.isFinite(Number(v))?Number(v):0,raw=list.map(item=>{const related=systems().filter(s=>s.constellation_id===item.id);return{item,x:Number.isFinite(Number(item.x))?Number(item.x):(related.length?related.reduce((a,s)=>a+n(s.x),0)/related.length:0),y:Number.isFinite(Number(item.y))?Number(item.y):(related.length?related.reduce((a,s)=>a+n(s.y),0)/related.length:0)};}),xs=raw.map(v=>v.x),ys=raw.map(v=>v.y),span=Math.max(Math.max(...xs)-Math.min(...xs),Math.max(...ys)-Math.min(...ys),1),scale=48/span,cx=(Math.min(...xs)+Math.max(...xs))/2,cy=(Math.min(...ys)+Math.max(...ys))/2,coords=new Map(raw.map(v=>[v.item.id,new T.Vector3((v.x-cx)*scale,0,(v.y-cy)*scale)]));
+ const routes=state.navigation?.routes||state.navigation?.edges||[],links=new Set();routes.forEach(r=>{const a=systems().find(s=>s.id===r.from),b=systems().find(s=>s.id===r.to);if(a&&b&&a.constellation_id!==b.constellation_id)links.add([a.constellation_id,b.constellation_id].sort().join('|'));});[...links].forEach((pair,i)=>{const ids=pair.split('|');if(coords.has(ids[0])&&coords.has(ids[1]))mapLine(coords.get(ids[0]),coords.get(ids[1]),0x347b9c,'universe-route-'+i);});
+ raw.forEach((v,i)=>{const item=v.item,p=coords.get(item.id),count=systems().filter(s=>s.constellation_id===item.id).length,r=1.2+Math.min(.55,Math.sqrt(count)*.11),m=new T.Mesh(new T.SphereGeometry(r,24,18),new T.MeshStandardMaterial({color:0x248eae,emissive:item.id===state.selectedConstellationId?0x6b4f16:0x104563,emissiveIntensity:1.05}));m.position.copy(p);m.userData={entityId:item.id,entityType:'constellation'};state.mapGroup.add(m);state.nodes.set(item.id,m);const a=i/Math.max(1,raw.length)*Math.PI*2;createMapLabel(item.name||item.id,count+' star systems',p.clone().add(new T.Vector3(Math.cos(a)*3.2,3,Math.sin(a)*3.2)),7.2,1.8,state.mapGroup,'constellation-label-'+i);});
+ mapCamera(new T.Vector3(),Math.max(34,Math.min(92,span*scale*1.42)));state.engine.render();selectConstellation(list.some(v=>v.id===state.selectedConstellationId)?state.selectedConstellationId:list[0].id);setStatus(list.length+' constellations · '+systems().length+' star systems · select a constellation · drag to orbit · right-drag to pan · wheel to zoom');
+ }catch(e){$('canvasFallback').classList.remove('hidden');$('canvasFallback').textContent='Universe map initialization failed: '+(e.message||e);setStatus('Map initialization failed.');}
+}
+  function clearMapGroup(){if(!state.mapGroup)return;state.nodes.clear();while(state.mapGroup.children.length){const o=state.mapGroup.children[0];state.mapGroup.remove(o);o.traverse?.(c=>{c.geometry?.dispose?.();const ms=Array.isArray(c.material)?c.material:[c.material];ms.filter(Boolean).forEach(m=>{m.map?.dispose?.();m.dispose?.();});});}}
+  function mapLine(a,b,color,name){const T=window.CORE_THREE_RENDERER.THREE,l=new T.Line(new T.BufferGeometry().setFromPoints([a,b]),new T.LineBasicMaterial({color,transparent:true,opacity:.72}));l.name=name;state.mapGroup.add(l);}
+  function mapCamera(target,radius){const t=state.mapTarget=target.clone(),r=state.mapRadius=radius;state.mapTheta??=-Math.PI/2;state.mapPhi??=Math.PI/3;state.mapCamera.position.set(t.x+r*Math.sin(state.mapPhi)*Math.cos(state.mapTheta),t.y+r*Math.cos(state.mapPhi),t.z+r*Math.sin(state.mapPhi)*Math.sin(state.mapTheta));state.mapCamera.lookAt(t);state.mapCamera.updateProjectionMatrix();}
+  function mapControls(canvas){const T=window.CORE_THREE_RENDERER.THREE;state.mapRaycaster=new T.Raycaster();state.mapPointer=new T.Vector2();canvas.addEventListener('contextmenu',e=>e.preventDefault());canvas.addEventListener('pointerdown',e=>{state.mapDrag={id:e.pointerId,x:e.clientX,y:e.clientY,button:e.button,moved:false};canvas.setPointerCapture?.(e.pointerId);});canvas.addEventListener('pointermove',e=>{const p=state.mapDrag;if(!p||p.id!==e.pointerId)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;if(Math.hypot(dx,dy)>5)p.moved=true;p.x=e.clientX;p.y=e.clientY;if(p.button===2){const right=new T.Vector3().setFromMatrixColumn(state.mapCamera.matrix,0),up=new T.Vector3().setFromMatrixColumn(state.mapCamera.matrix,1);state.mapTarget.addScaledVector(right,-dx*state.mapRadius*.0018).addScaledVector(up,dy*state.mapRadius*.0018);}else{state.mapTheta-=dx*.006;state.mapPhi=Math.max(.16,Math.min(Math.PI-.16,state.mapPhi-dy*.006));}mapCamera(state.mapTarget,state.mapRadius);state.engine.render();});const finish=e=>{const p=state.mapDrag;if(!p||p.id!==e.pointerId)return;state.mapDrag=null;if(!p.moved&&e.type==='pointerup'){const r=canvas.getBoundingClientRect();state.mapPointer.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);state.mapRaycaster.setFromCamera(state.mapPointer,state.mapCamera);const hit=state.mapRaycaster.intersectObjects([...state.nodes.values()],false)[0]?.object,d=hit?.userData;if(d?.entityId){if(d.entityType==='constellation')selectConstellation(d.entityId);else selectSystem(d.entityId);}}};canvas.addEventListener('pointerup',finish);canvas.addEventListener('pointercancel',finish);canvas.addEventListener('wheel',e=>{e.preventDefault();mapCamera(state.mapTarget,Math.max(4,Math.min(220,state.mapRadius*Math.exp(e.deltaY*.001))));state.engine.render();},{passive:false});}
+  function ensureMapRenderer(canvas,bg){if(state.engine)return;const T=window.CORE_THREE_RENDERER?.THREE;if(!T||!window.CORE_THREE_RENDERER?.create)throw Error('Local Three.js renderer is unavailable.');state.engine=window.CORE_THREE_RENDERER.create(canvas,{background:bg,autoRender:false});state.scene=state.engine.scene;state.mapCamera=state.engine.camera;state.mapGroup=new T.Group();state.scene.add(state.mapGroup);state.mapCamera.position.set(0,35,55);state.mapCamera.lookAt(0,0,0);mapControls(canvas);window.addEventListener('resize',()=>state.engine?.resize());if('ResizeObserver'in window){state.resizeObserver=new ResizeObserver(()=>state.engine?.resize());state.resizeObserver.observe(canvas.parentElement);}}
+
   function renderMap() { if (state.view === 'universe') renderUniverseMap(); else if (state.view === 'constellation') renderConstellationMap(); }
 
   function setEntityListMode(mode) {
@@ -625,8 +485,7 @@
     }
     state.selectedSystem = normalizeEntityId(system.id);
     const selectedWorld = state.selectedWorld;
-    const universeCamera = state.scene?.activeCamera;
-    state.universeCamera = universeCamera ? { alpha: universeCamera.alpha, beta: universeCamera.beta, radius: universeCamera.radius, target: universeCamera.target.clone() } : null;
+    state.universeCamera = state.mapCamera ? { position:state.mapCamera.position.clone(),target:state.mapTarget.clone(),radius:state.mapRadius,theta:state.mapTheta,phi:state.mapPhi } : null;
     state.view = 'system';
     $('selectedPanel')?.classList.add('hidden');
     $('systemWorldInspector')?.classList.remove('hidden');
@@ -688,13 +547,7 @@
     window.CORE_SYSTEM_VIEW?.close();
     updateConstellationViewHeading();
     renderMap();
-    if (state.universeCamera && state.scene?.activeCamera) {
-      const camera = state.scene.activeCamera;
-      camera.alpha = state.universeCamera.alpha;
-      camera.beta = state.universeCamera.beta;
-      camera.radius = state.universeCamera.radius;
-      camera.setTarget(state.universeCamera.target);
-    }
+    if(state.universeCamera&&state.mapCamera){state.mapCamera.position.copy(state.universeCamera.position);state.mapTarget.copy(state.universeCamera.target);state.mapRadius=state.universeCamera.radius;state.mapTheta=state.universeCamera.theta;state.mapPhi=state.universeCamera.phi;state.mapCamera.lookAt(state.mapTarget);state.engine?.render();}
     state.universeCamera = null;
   });
   $('constellationSelect')?.addEventListener('change',event=>{

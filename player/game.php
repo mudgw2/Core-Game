@@ -73,8 +73,6 @@ if ($multiplayerPublicUrl !== '') {
   <link rel="stylesheet" href="<?= htmlspecialchars($base, ENT_QUOTES, 'UTF-8') ?>/player.css?v=<?= rawurlencode((string)$releaseVersion) ?>">
   <link rel="stylesheet" href="<?= htmlspecialchars($base, ENT_QUOTES, 'UTF-8') ?>/system-view.css?v=<?= rawurlencode((string)$releaseVersion) ?>">
   <link rel="stylesheet" href="<?= htmlspecialchars($base, ENT_QUOTES, 'UTF-8') ?>/../assets/borderless.css?v=<?= rawurlencode((string)$releaseVersion) ?>">
-  <!-- Retained until the Universe/Constellation map is migrated off Babylon.js. -->
-  <script src="https://cdn.babylonjs.com/v9.40.0/babylon.js"></script>
   <script type="module" src="<?= htmlspecialchars($base, ENT_QUOTES, 'UTF-8') ?>/three-renderer.js?v=<?= rawurlencode((string)$releaseVersion) ?>"></script>
   <script defer src="https://unpkg.com/colyseus.js@0.16.22/dist/colyseus.js" onerror="window.CORE_COLYSEUS_SDK_ERROR=true"></script>
   <script>window.CORE_BOOT = <?= json_encode(['universe' => $playerUniverse, 'character' => $selectedCharacter, 'characterId' => $selectedCharacterId, 'initialSystemId' => (string)($selectedCharacter['current_system_id'] ?? $selectedCharacter['location']['system_id'] ?? ''), 'currentConstellationId' => (string)($selectedCharacter['current_constellation_id'] ?? $selectedCharacter['location']['constellation_id'] ?? ''), 'multiplayerUrl' => $multiplayerPublicUrl, 'canShareUniverse' => $canShareActiveUniverse], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES) ?>;</script>
@@ -128,7 +126,7 @@ if ($multiplayerPublicUrl !== '') {
           <div class="eyebrow">DEVELOPMENT SUPPORT</div><h2>Diagnostics</h2>
           <p>Capture browser errors, rendering state, camera details, WebGL status, and scene mesh information.</p>
           <div class="diagnostics-actions"><button type="button" id="diagnosticsDownload" class="button-secondary">Download Report</button><button type="button" id="diagnosticsSubmit" class="button-secondary">Submit to Server</button><button type="button" id="diagnosticsSelfTest" class="button-secondary">Test Logs</button></div>
-          <small id="diagnosticsStatus" role="status" aria-live="polite">Reports include recent browser errors and current Babylon.js scene state.</small>
+          <small id="diagnosticsStatus" role="status" aria-live="polite">Reports include recent browser errors and current Three.js scene state.</small>
         </section>
         <section id="systemWorldInspector" class="panel section-panel system-world-inspector hidden" aria-label="Selected World">
           <div class="eyebrow">SELECTED WORLD</div>

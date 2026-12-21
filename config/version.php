@@ -1,4 +1,1 @@
-<?php
-declare(strict_types=1);
-
-return '0.1.376';
+return '0.1.377';

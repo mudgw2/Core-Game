@@ -2508,7 +2508,8 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
     swimmingIdleAnimation = findClip('Swim_Idle', 'Swimming_Idle', 'Treading_Water') || swimmingAnimation;
     surveyActionAnimation = findClip('Interact', 'Idle_Listening');
     miningActionAnimation = findClip('PickUp_Table', 'Interact');
-    avatarHeadBone = gltf.scene.getObjectByName('Head')
+    avatarHeadBone = gltf.scene.getObjectByName('head')
+      || gltf.scene.getObjectByName('Head')
       || gltf.scene.getObjectByName('mixamorig:Head')
       || gltf.scene.getObjectByName('mixamorigHead')
       || null;
@@ -2876,16 +2877,86 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
         player: playerRoot?.position?.toArray?.() || null,
         avatar: playerVisualRoot ? (() => {
           playerVisualRoot.updateMatrixWorld(true);
-          const bounds = new THREE.Box3().setFromObject(playerVisualRoot);
-          const size = bounds.isEmpty() ? new THREE.Vector3() : bounds.getSize(new THREE.Vector3());
+          const staticBounds = new THREE.Box3().setFromObject(playerVisualRoot);
+          const staticSize = staticBounds.isEmpty() ? new THREE.Vector3() : staticBounds.getSize(new THREE.Vector3());
+          const deformedBounds = new THREE.Box3();
+          const vertex = new THREE.Vector3();
           let meshCount = 0;
           let materialCount = 0;
+          let skinnedMeshCount = 0;
+          let measuredVertexCount = 0;
+          const meshes = [];
           playerVisualRoot.traverse(object => {
             if (!object.isMesh) return;
             meshCount++;
             materialCount += Array.isArray(object.material) ? object.material.length : (object.material ? 1 : 0);
+            const info = {
+              name: object.name || '(unnamed)',
+              type: object.type,
+              skinned: Boolean(object.isSkinnedMesh),
+              position: object.position.toArray(),
+              scale: object.scale.toArray(),
+              geometryVertexCount: object.geometry?.getAttribute('position')?.count || 0
+            };
+            if (object.isSkinnedMesh) {
+              skinnedMeshCount++;
+              object.skeleton?.update?.();
+              const count = object.geometry?.getAttribute('position')?.count || 0;
+              for (let index = 0; index < count; index++) {
+                object.getVertexPosition(index, vertex);
+                vertex.applyMatrix4(object.matrixWorld);
+                deformedBounds.expandByPoint(vertex);
+              }
+              measuredVertexCount += count;
+              info.boneCount = object.skeleton?.bones?.length || 0;
+              info.bindMode = object.bindMode || null;
+              info.bindMatrixDeterminant = object.bindMatrix?.determinant?.() ?? null;
+            } else if (object.geometry?.getAttribute('position')) {
+              if (!object.geometry.boundingBox) object.geometry.computeBoundingBox();
+              if (object.geometry.boundingBox) deformedBounds.union(object.geometry.boundingBox.clone().applyMatrix4(object.matrixWorld));
+            }
+            meshes.push(info);
           });
-          return { visible: playerVisualRoot.visible, heightKm: size.y, widthKm: size.x, depthKm: size.z, meshCount, materialCount, animationCount: avatarThreeActions.size, sourceStructure: avatarStructureDiagnostics };
+          const deformedSize = deformedBounds.isEmpty() ? new THREE.Vector3() : deformedBounds.getSize(new THREE.Vector3());
+          const importantBones = ['root', 'pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'head', 'upperarm_l', 'lowerarm_l', 'hand_l', 'thigh_l', 'calf_l', 'foot_l', 'upperarm_r', 'lowerarm_r', 'hand_r', 'thigh_r', 'calf_r', 'foot_r'];
+          const bones = {};
+          playerVisualRoot.traverse(object => {
+            if (!object.isBone || !importantBones.includes(object.name)) return;
+            const worldPosition = object.getWorldPosition(new THREE.Vector3());
+            bones[object.name] = {
+              localPosition: object.position.toArray(),
+              worldPositionKm: worldPosition.toArray(),
+              avatarLocalPosition: playerVisualRoot.worldToLocal(worldPosition.clone()).toArray(),
+              scale: object.scale.toArray(),
+              quaternion: object.quaternion.toArray()
+            };
+          });
+          const action = activeAnimation?.action || null;
+          const model = playerVisualRoot.children.find(child => child.isObject3D && child !== playerRoot);
+          return {
+            visible: playerVisualRoot.visible,
+            boundsMethod: 'SkinnedMesh.getVertexPosition() with current skeleton pose',
+            staticBoundsKm: { width: staticSize.x, height: staticSize.y, depth: staticSize.z },
+            deformedBoundsKm: deformedBounds.isEmpty() ? null : {
+              width: deformedSize.x, height: deformedSize.y, depth: deformedSize.z,
+              min: deformedBounds.min.toArray(), max: deformedBounds.max.toArray()
+            },
+            measuredSkinnedVertices: measuredVertexCount,
+            skinnedMeshCount, meshCount, materialCount,
+            animationCount: avatarThreeActions.size,
+            animation: {
+              name: activeAnimation?.name || action?._clip?.name || null,
+              running: Boolean(action?.isRunning?.()),
+              time: action?.time ?? null,
+              timeScale: action?.timeScale ?? null,
+              mixerTime: avatarMixer?.time ?? null
+            },
+            transforms: {
+              visualRoot: { position: playerVisualRoot.position.toArray(), scale: playerVisualRoot.scale.toArray(), quaternion: playerVisualRoot.quaternion.toArray() },
+              modelScene: model ? { name: model.name, position: model.position.toArray(), scale: model.scale.toArray(), quaternion: model.quaternion.toArray() } : null
+            },
+            meshes, bones, sourceStructure: avatarStructureDiagnostics
+          };
         })() : null
       };
       console.info('CORE Three.js render diagnostics', report);

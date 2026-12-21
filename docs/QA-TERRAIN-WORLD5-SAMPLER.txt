@@ -27,7 +27,7 @@ Root cause confirmed in saved data:
   - Regenerate World still refreshes geography, terrain and climate and keeps authored terrain modifications.
 
 Required live-data step:
-  Open Universe Workbench, inspect World 01-5, then run Repair Missing Generation.
+  Open the development Workbench, inspect World 01-5, then run Regenerate World. This refreshes geography, terrain and climate in one revisioned operation.
   Confirm geography and terrain are listed as repaired and spawn_suitable is true.
   Reload the world with a hard refresh so version 0.1.371 assets are fetched.
 

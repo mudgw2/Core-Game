@@ -112,7 +112,8 @@ import './three-renderer.js';
       const camera = lifecycle.camera;
       const direction = camera.getWorldDirection(new THREE.Vector3());
       planetary.updateWater?.(delta);
-      astronomy?.updateThree?.(delta, spawn, camera.position, direction);
+      const observerPosition = options.getPlayerPosition?.() || spawn;
+      astronomy?.updateThree?.(delta, observerPosition, camera.position, direction);
       options.onUpdate?.({
         deltaSeconds: delta,
         time,

@@ -342,3 +342,12 @@ Test at minimum:
 - Preserved the Three.js camera offsets, first-person behavior, terrain-clearance calculations, and surface-orientation math.
 - Application version: `0.1.365`.
 - Classic-script JavaScript syntax validation passed. Browser startup, camera interaction, and gameplay visual regression testing remain outstanding.
+
+
+## Update — 2026-12-20: make the shared terrain geometry pipeline Three.js-only
+
+- Removed the legacy Babylon mesh-commit implementation from the shared terrain geometry system. Geometry validation, deterministic normal generation, and atomic Three.js BufferGeometry commits remain renderer-independent at the input boundary and Three.js-native at the rendering boundary.
+- Updated planetary land and water mesh commits to use the validated Three.js geometry path directly; removed the Babylon fallback from those active mesh update sites.
+- Preserved the generated vertex/index buffers, outward-facing triangle correction, color shading, water clipping, visibility handling, and terrain statistics.
+- Application version: `0.1.366`.
+- Both changed JavaScript files passed classic-script syntax parsing. Full planetary runtime and browser visual regression testing remain outstanding; Babylon compatibility code elsewhere in the planetary and astronomy modules has not yet been removed.

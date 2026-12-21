@@ -965,13 +965,9 @@
         // It validates all attributes and index bounds before touching GPU buffers,
         // then refreshes the world matrix and world-space bounds as one operation.
         const normals = computeGeometryNormals(positions, outwardIndices);
-        const terrainGeometryStats = planetaryThree
-          ? window.CORE_TERRAIN_SYSTEM.commitThree(localPatchMesh, planetaryThree, {
-            positions, indices: outwardIndices, colors, normals
-          }, { visible: true, frustumCulled: false })
-          : window.CORE_TERRAIN_SYSTEM.commit(localPatchMesh, {
-            positions, indices: outwardIndices, colors, normals
-          }, { isPickable: true, layerMask: 0x0FFFFFFF });
+        const terrainGeometryStats = window.CORE_TERRAIN_SYSTEM.commitThree(localPatchMesh, planetaryThree, {
+          positions, indices: outwardIndices, colors, normals
+        }, { visible: true, frustumCulled: false });
         // The low-poly terrain uses vertex colours as its primary surface
         // language. Add a deterministic radial-slope contrast pass so broad
         // mineral plains do not collapse into a visually featureless colour
@@ -988,16 +984,10 @@
           colors[colorOffset + 1] *= slopeShade;
           colors[colorOffset + 2] *= slopeShade;
         }
-        if (planetaryThree) {
-          const colorAttribute = localPatchMesh.geometry.getAttribute('color');
-          colorAttribute.array.set(colors);
-          colorAttribute.needsUpdate = true;
-          localPatchMesh.geometry.computeBoundingSphere();
-        } else {
-          localPatchMesh.setVerticesData(BABYLON.VertexBuffer.ColorKind, colors, true);
-          localPatchMesh.setVerticesData(BABYLON.VertexBuffer.NormalKind, normals, true);
-          localPatchMesh.refreshBoundingInfo(true);
-        }
+        const colorAttribute = localPatchMesh.geometry.getAttribute('color');
+        colorAttribute.array.set(colors);
+        colorAttribute.needsUpdate = true;
+        localPatchMesh.geometry.computeBoundingSphere();
 
         if (localWaterMesh) {
           // A dry local patch (or a patch with no clipped water triangles) is
@@ -1007,23 +997,15 @@
           if (hasWaterGeometry) {
             try {
               const localWaterNormals = computeGeometryNormals(waterPositions, waterIndices);
-              if (planetaryThree) {
-                window.CORE_TERRAIN_SYSTEM.commitThree(localWaterMesh, planetaryThree, {
-                  positions: waterPositions, indices: waterIndices, colors: waterColors, normals: localWaterNormals
-                }, { visible: true, frustumCulled: false });
-              } else {
-                window.CORE_TERRAIN_SYSTEM.commit(localWaterMesh, {
-                  positions: waterPositions, indices: waterIndices, colors: waterColors, normals: localWaterNormals
-                }, { isPickable: false, layerMask: 0x0FFFFFFF });
-              }
+              window.CORE_TERRAIN_SYSTEM.commitThree(localWaterMesh, planetaryThree, {
+                positions: waterPositions, indices: waterIndices, colors: waterColors, normals: localWaterNormals
+              }, { visible: true, frustumCulled: false });
             } catch (geometryError) {
-              if (planetaryThree) localWaterMesh.visible = false;
-              else localWaterMesh.setEnabled(false);
+              localWaterMesh.visible = false;
               console.error('CORE local water geometry rejected before GPU commit.', geometryError);
             }
           } else {
-            if (planetaryThree) localWaterMesh.visible = false;
-            else localWaterMesh.setEnabled(false);
+            localWaterMesh.visible = false;
             console.info('CORE local water mesh skipped: no water polygons in this terrain patch.', {
               positionCount: waterPositions.length, indexCount: waterIndices.length,
               hydrographicsFraction, waterClipThreshold

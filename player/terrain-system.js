@@ -132,45 +132,6 @@
       } };
     }
 
-    static commit(mesh, geometry, options = {}) {
-      if (!mesh || mesh.isDisposed?.()) throw new Error('Terrain geometry cannot be committed to a missing or disposed mesh.');
-      const stats = this.validateGeometry(geometry);
-      const B = window.BABYLON;
-      const normals = geometry.normals || this.computeNormals(geometry.positions, geometry.indices);
-      // Upload only after all CPU-side buffers have passed validation.
-      mesh.setVerticesData(B.VertexBuffer.PositionKind, geometry.positions, true);
-      if (geometry.colors) mesh.setVerticesData(B.VertexBuffer.ColorKind, geometry.colors, true);
-      mesh.setIndices(geometry.indices);
-      mesh.setVerticesData(B.VertexBuffer.NormalKind, normals, true);
-      mesh.subMeshes = [];
-      new B.SubMesh(0, 0, stats.vertexCount, 0, geometry.indices.length, mesh);
-      if (options.material) mesh.material = options.material;
-      if (options.layerMask !== undefined) mesh.layerMask = options.layerMask;
-      mesh.isPickable = options.isPickable ?? mesh.isPickable;
-      mesh.isVisible = true;
-      mesh.visibility = 1;
-      mesh.setEnabled(true);
-      mesh.alwaysSelectAsActiveMesh = true;
-      mesh.computeWorldMatrix(true);
-      mesh.refreshBoundingInfo(true);
-      const bounds = mesh.getBoundingInfo().boundingBox;
-      const result = {
-        vertices: stats.vertexCount,
-        triangles: stats.triangleCount,
-        positionValues: geometry.positions.length,
-        colorValues: geometry.colors?.length || 0,
-        normalValues: normals.length,
-        indexValues: geometry.indices.length,
-        enabled: mesh.isEnabled(),
-        visible: mesh.isVisible,
-        bounds: {
-          minimum: bounds.minimumWorld.asArray(),
-          maximum: bounds.maximumWorld.asArray()
-        }
-      };
-      mesh.metadata = { ...(mesh.metadata || {}), coreTerrainGeometry: result };
-      return result;
-    }
   }
 
   window.CORE_TERRAIN_SYSTEM = CoreTerrainSystem;

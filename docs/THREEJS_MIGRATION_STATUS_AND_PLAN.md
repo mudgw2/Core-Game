@@ -351,3 +351,12 @@ Test at minimum:
 - Preserved the generated vertex/index buffers, outward-facing triangle correction, color shading, water clipping, visibility handling, and terrain statistics.
 - Application version: `0.1.366`.
 - Both changed JavaScript files passed classic-script syntax parsing. Full planetary runtime and browser visual regression testing remain outstanding; Babylon compatibility code elsewhere in the planetary and astronomy modules has not yet been removed.
+
+## Update — 2026-12-20: remove Babylon planetary rendering fallback
+
+- Removed the Babylon ray-picking, local terrain mesh, local ocean shader, distant water mesh, water animation, and planetary sphere construction fallbacks from the planetary environment module.
+- Planetary terrain readiness and diagnostics now use the Three.js scene and BufferGeometry directly; missing Three.js scene dependencies fail explicitly rather than attempting to call a legacy global.
+- Preserved deterministic terrain sampling, world/terrain loading, spawn selection, land/water masks, typed-array terrain topology, Three.js local and planetary meshes, water deformation, surface movement, and public gameplay APIs.
+- player/planetary-environment.js now contains no Babylon references. Astronomy compatibility remains, so Babylon is not yet fully removed from the repository.
+- Application version: 0.1.367.
+- Classic-script syntax validation passed; browser startup, planetary rendering, water animation, and gameplay regression testing remain outstanding.

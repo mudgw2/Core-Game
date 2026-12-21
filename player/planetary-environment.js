@@ -2,7 +2,7 @@
   'use strict';
 
   // Renderer-independent vector math. Terrain sampling and movement must not
-  // depend on Babylon or Three.js so the same deterministic surface data can
+  // depend on Three.js or Three.js so the same deterministic surface data can
   // drive either renderer during the migration.
   class PlanetVector3 {
     constructor(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; }
@@ -205,7 +205,7 @@
     return clamp(1 - (angularDistance * planetRadius) / Number(spawnLand.radius_km), 0, 1);
   }
 
-  // Use one shared land mask for analytic collision and clipped Babylon mesh
+  // Use one shared land mask for analytic collision and clipped Three.js mesh
   // geometry. Previously a hydrographics-9 world could select a tiny coastal
   // spawn using the analytic sampler while the rendered patch still clipped
   // every triangle against the unmodified ocean field. The result was a flat
@@ -576,13 +576,7 @@
       const hit = raycaster.intersectObject(localPatchMesh, false)[0];
       return hit?.point?.clone?.() || null;
     }
-    if (!localPatchMesh.isVisible || !localPatchMesh.isEnabled() || !localPatchMesh.isPickable) return null;
-    const ray = new BABYLON.Ray(
-      new BABYLON.Vector3(normal.x * (planetRadius + 30), normal.y * (planetRadius + 30), normal.z * (planetRadius + 30)),
-      new BABYLON.Vector3(-normal.x, -normal.y, -normal.z), 60
-    );
-    const hit = localPatchScene.pickWithRay(ray, mesh => mesh === localPatchMesh, false);
-    return hit?.hit && hit.pickedPoint ? hit.pickedPoint.clone() : null;
+    return null;
   }
 
   function getTerrainDiagnostics(position = null) {
@@ -614,18 +608,12 @@
         const hit = raycaster.intersectObject(localPatchMesh, false)[0];
         renderedFaceId = Number.isInteger(hit?.faceIndex) ? hit.faceIndex : null;
       }
-    } else if (localPatchMesh) {
-      const bounds = localPatchMesh.getBoundingInfo?.()?.boundingBox || null;
-      localMeshReady = Boolean(localPatchCenter && localPatchMesh.isEnabled() && localPatchMesh.isVisible);
-      localMeshVertices = localPatchMesh.getTotalVertices?.() || 0;
-      localMeshTriangles = (localPatchMesh.getIndices?.()?.length || 0) / 3;
-      localMeshBounds = bounds ? { minimum: bounds.minimumWorld.asArray(), maximum: bounds.maximumWorld.asArray() } : null;
     }
     return {
       worldId: String(planetaryGeography?.world?.id || planetaryTerrain?.world?.id || ''),
-      renderer: planetaryThree ? 'three.js' : 'babylon.js',
+      renderer: 'three.js',
       localMeshReady,
-      localMeshPickable: planetaryThree ? Boolean(localPatchMesh?.visible) : Boolean(localPatchMesh?.isPickable),
+      localMeshPickable: Boolean(localPatchMesh?.visible),
       localMeshVertices,
       localMeshTriangles,
       localMeshBounds,
@@ -930,7 +918,7 @@
         // submesh. The 0.1.324 row-band bounds added a second layer of index
         // and vertex-range bookkeeping to this planet-centred surface. That
         // optimization is removed; face winding is still validated for every
-        // triangle before Babylon back-face culling and rendered-ground picking.
+        // triangle before Three.js back-face culling and rendered-ground picking.
         const sourceIndices = localPatchTriangleIndices;
         const outwardIndices = [];
         let correctedFaceCount = 0;
@@ -991,7 +979,7 @@
 
         if (localWaterMesh) {
           // A dry local patch (or a patch with no clipped water triangles) is
-          // valid. Babylon rejects an empty position buffer, so do not upload
+          // valid. Three.js rejects an empty position buffer, so do not upload
           // empty geometry or attempt to compute normals from it.
           const hasWaterGeometry = waterPositions.length >= 9 && waterIndices.length >= 3;
           if (hasWaterGeometry) {
@@ -1045,7 +1033,7 @@
 
   function createLocalPatch(scene, centerPosition) {
     // Build the fixed tangent-grid topology as plain typed arrays. The old
-    // implementation created a temporary Babylon ground mesh just to read
+    // implementation created a temporary Three.js ground mesh just to read
     // back its vertex offsets and triangle indices. Terrain sampling and
     // topology are renderer-independent; only the final mesh upload belongs
     // to a renderer adapter.
@@ -1065,7 +1053,7 @@
     }
     // Two triangles per cell. Face winding is corrected later against each
     // sampled radial direction, so this deterministic grid order is safe for
-    // both Babylon and Three.js consumers.
+    // both Three.js and Three.js consumers.
     localPatchTriangleIndices = new Uint32Array(segments * segments * 6);
     let indexCursor = 0;
     for (let row = 0; row < segments; row++) {
@@ -1103,246 +1091,9 @@
       localWaterMesh = localWater;
       return;
     }
-    const patch = new BABYLON.Mesh('core-local-terrain-relief', scene);
-    // Give the near-field terrain its own robust two-sided vertex-colour
-    // material. Sharing a material with the distant globe made visibility
-    // depend on global material state and made diagnosis ambiguous.
-    patch.material = surfaceMesh.material?.clone
-      ? surfaceMesh.material.clone('core-local-terrain-material')
-      : surfaceMesh.material;
-    if (patch.material) {
-      patch.material.useVertexColors = true;
-      patch.material.vertexColor = true;
-      patch.material.diffuseColor = BABYLON.Color3.White();
-      patch.material.emissiveColor = BABYLON.Color3.White();
-      patch.material.specularColor = BABYLON.Color3.Black();
-      patch.material.disableLighting = true;
-      patch.material.backFaceCulling = false;
-      patch.material.disableDepthWrite = false;
-    }
-    patch.isPickable = true;
-    patch.isVisible = true;
-    patch.visibility = 1;
-    patch.setEnabled(true);
-    localPatchScene = scene;
-    patch.alwaysSelectAsActiveMesh = true;
-    patch.layerMask = 0x0FFFFFFF;
-    localPatchMesh = patch;
-
-    // Close-range water uses the same fixed tangent grid as the land patch,
-    // rather than the much coarser planet-wide ocean triangulation. This
-    // makes both sides of the coastline share identical boundary samples.
-    const localWater = new BABYLON.Mesh('core-local-water-surface', scene);
-    // Procedural ocean shader: layered directional wave bands, fine moving
-    // highlights, depth tint, Fresnel rim and broken surf foam. Animation is
-    // a single time uniform; no per-frame CPU colour/normal rebuild is needed.
-    // Adapted from Amank12721/Babylonjs water-shader-complete.html:
-    // Water_WaveShape + Water_GetWaves are retained as the layered/choppy
-    // wave basis. CORE maps them onto a spherical surface and attenuates waves
-    // gradually near shore while the terrain-following band carries the surf.
-    BABYLON.Effect.ShadersStore.coreOceanVertexShader = `
-      precision highp float;
-      attribute vec3 position;
-      attribute vec3 normal;
-      attribute vec4 color;
-      uniform mat4 world;
-      uniform mat4 worldViewProjection;
-      uniform float time;
-      varying vec3 vWorldPosition;
-      varying vec3 vWorldNormal;
-      varying vec4 vWaterColor;
-      varying float vWaveHeight;
-      vec2 smoothNoise22(vec2 p) {
-        vec2 i = floor(p); vec2 f = fract(p); f = f*f*(3.0-2.0*f);
-        float a=fract(sin(dot(i,vec2(127.1,311.7)))*43758.5453);
-        float b=fract(sin(dot(i+vec2(1.0,0.0),vec2(127.1,311.7)))*43758.5453);
-        float c=fract(sin(dot(i+vec2(0.0,1.0),vec2(127.1,311.7)))*43758.5453);
-        float d=fract(sin(dot(i+vec2(1.0,1.0),vec2(127.1,311.7)))*43758.5453);
-        return vec2(mix(mix(a,b,f.x),mix(c,d,f.x),f.y));
-      }
-      float waterWaveShape(vec2 uv, float chop) {
-        uv += smoothNoise22(uv*0.6)*2.0;
-        vec2 w=sin(uv*2.0)*0.5+0.5;
-        w=1.0-pow(1.0-w,vec2(chop));
-        return (w.x+w.y)*0.5;
-      }
-      float waterGetWaves(vec2 mapPos,float waveTime) {
-        float amplitude=1.0; float height=0.0; float total=0.0;
-        float rotation=2.5;
-        mat2 rotateMatrix=mat2(cos(rotation),-sin(rotation),sin(rotation),cos(rotation))*2.1;
-        vec2 samplePos=mapPos;
-        for(int octave=0;octave<5;octave++) {
-          float chop=mix(0.72,1.12,float(octave)/4.0);
-          height+=waterWaveShape(samplePos+vec2(waveTime,-waveTime*0.73),chop)*amplitude;
-          total+=amplitude; samplePos=samplePos*rotateMatrix;
-          amplitude*=0.34; waveTime*=1.55;
-        }
-        return height/max(total,0.0001);
-      }
-      float waterHeightAt(vec3 radial,float waveTime,float shoreFade) {
-        vec2 uvA=radial.xz*210.0;
-        vec2 uvB=radial.xy*210.0;
-        vec2 uvC=radial.zy*210.0;
-        float layered=(waterGetWaves(uvA,waveTime*0.92)*0.48+
-                       waterGetWaves(uvB,waveTime*0.71)*0.30+
-                       waterGetWaves(uvC,waveTime*0.57)*0.22);
-        // Broad, traveling swell gives the surface recognizable rolling crests
-        // rather than the tiny vertical shimmer of the previous release.
-        float swellA=sin(dot(radial.xz,vec2(1.0,0.37))*34.0-waveTime*1.18);
-        float swellB=sin(dot(radial.zy,vec2(-0.28,1.0))*23.0-waveTime*0.82+1.7);
-        float swellC=sin(dot(radial.xy,vec2(0.62,-1.0))*15.0+waveTime*0.56+2.4);
-        float swell=swellA*0.48+swellB*0.34+swellC*0.18;
-        float choppy=max(0.0,layered-0.53);
-        return ((layered-0.5)*2.35+swell*1.05+choppy*0.75)*shoreFade;
-      }
-      float waterTotalHeight(vec3 radial,float baseRadius,float shoreFade) {
-        return waterHeightAt(radial,time,shoreFade);
-      }
-      void main(void) {
-        vec3 radial=normalize(position);
-        float shoreCoordinate=clamp(color.a,0.0,1.0);
-        float waterDepth=clamp((shoreCoordinate-0.5)*2.0,0.0,1.0);
-        // Keep a meaningful portion of the swell at the waterline; the mesh
-        // has a short terrain-following wash band for the horizontal run-up.
-        float shoreFade=mix(0.42,1.0,smoothstep(0.0,0.72,waterDepth));
-        float baseRadius=length(position);
-        float displacement=waterTotalHeight(radial,baseRadius,shoreFade);
-        vec3 displaced=radial*(baseRadius+displacement);
-        // Estimate the displaced height-field normal in two local tangent
-        // directions. Reflections now follow actual wave slopes instead of a
-        // permanently radial (flat) normal.
-        vec3 reference=abs(radial.y)<0.88?vec3(0.0,1.0,0.0):vec3(1.0,0.0,0.0);
-        vec3 tangentA=normalize(cross(radial,reference));
-        vec3 tangentB=normalize(cross(radial,tangentA));
-        float epsilon=0.00042;
-        vec3 raP=normalize(radial+tangentA*epsilon);
-        vec3 raM=normalize(radial-tangentA*epsilon);
-        vec3 rbP=normalize(radial+tangentB*epsilon);
-        vec3 rbM=normalize(radial-tangentB*epsilon);
-        vec3 paP=raP*(baseRadius+waterTotalHeight(raP,baseRadius,shoreFade));
-        vec3 paM=raM*(baseRadius+waterTotalHeight(raM,baseRadius,shoreFade));
-        vec3 pbP=rbP*(baseRadius+waterTotalHeight(rbP,baseRadius,shoreFade));
-        vec3 pbM=rbM*(baseRadius+waterTotalHeight(rbM,baseRadius,shoreFade));
-        vec3 localNormal=normalize(cross(paP-paM,pbP-pbM));
-        if(dot(localNormal,radial)<0.0) localNormal=-localNormal;
-        vec4 worldPosition=world*vec4(displaced,1.0);
-        vWorldPosition=worldPosition.xyz;
-        vWorldNormal=normalize(mat3(world)*localNormal);
-        vWaterColor=color;
-        vWaveHeight=clamp(0.5+displacement/5.0,0.0,1.0);
-        gl_Position=worldViewProjection*vec4(displaced,1.0);
-      }`;
-    BABYLON.Effect.ShadersStore.coreOceanFragmentShader = `
-      precision highp float;
-      varying vec3 vWorldPosition;
-      varying vec3 vWorldNormal;
-      varying vec4 vWaterColor;
-      varying float vWaveHeight;
-      uniform float time;
-      uniform float planetRadius;
-      uniform float nightFactor;
-      uniform vec3 cameraPosition;
-      uniform vec3 fogColor;
-      uniform float fogDensity;
-      uniform vec3 moonPosition0;
-      uniform vec3 moonPosition1;
-      uniform vec3 moonPosition2;
-      uniform vec3 moonPosition3;
-      uniform float moonIntensity0;
-      uniform float moonIntensity1;
-      uniform float moonIntensity2;
-      uniform float moonIntensity3;
-      uniform sampler2D skyTexture;
-      float hash3(vec3 p) { return fract(sin(dot(p,vec3(127.1,311.7,74.7)))*43758.5453); }
-      float noise3(vec3 p) {
-        vec3 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
-        return mix(mix(mix(hash3(i),hash3(i+vec3(1,0,0)),f.x),mix(hash3(i+vec3(0,1,0)),hash3(i+vec3(1,1,0)),f.x),f.y),
-                   mix(mix(hash3(i+vec3(0,0,1)),hash3(i+vec3(1,0,1)),f.x),mix(hash3(i+vec3(0,1,1)),hash3(i+vec3(1,1,1)),f.x),f.y),f.z);
-      }
-      void main(void) {
-        vec3 radial=normalize(vWorldPosition);
-        vec3 viewDir=normalize(cameraPosition-vWorldPosition);
-        float shoreCoordinate=clamp(vWaterColor.a,0.0,1.0);
-        float waterDepth=clamp((shoreCoordinate-0.5)*2.0,0.0,1.0);
-        float landWash=clamp((0.5-shoreCoordinate)*2.0,0.0,1.0);
-        float detail=noise3(radial*620.0+vec3(time*0.07,time*0.04,-time*0.06));
-        float ripple=noise3(radial*1450.0+vec3(-time*0.11,time*0.08,time*0.09));
-        float waveLine=smoothstep(0.62,0.88,vWaveHeight+detail*0.10);
-        float broken=smoothstep(0.28,0.72,detail*0.72+ripple*0.28);
-        float nearshore=1.0-smoothstep(0.03,0.68,waterDepth);
-        float foam=waveLine*broken*nearshore*0.72;
-        float surge=smoothstep(0.44,0.68,vWaveHeight);
-        float recede=1.0-smoothstep(0.34,0.56,vWaveHeight);
-        vec3 deep=vec3(0.006,0.075,0.15);
-        vec3 shallow=vec3(0.025,0.34,0.39);
-        vec3 water=mix(shallow,deep,smoothstep(0.05,0.95,waterDepth));
-        vec3 wetSand=clamp(vWaterColor.rgb*0.54,vec3(0.006),vec3(0.30));
-        vec3 shoreWashColor=mix(wetSand,shallow,surge*0.78);
-        water=mix(water,shoreWashColor,landWash);
-        float fresnel=pow(1.0-max(dot(normalize(vWorldNormal),viewDir),0.0),4.0);
-        float crest=pow(max(0.0,vWaveHeight-0.55),2.0);
-        float glint=pow(max(0.0,detail*0.65+ripple*0.35),7.0)*0.24;
-        water+=vec3(0.30,0.55,0.63)*(fresnel*0.24+crest*0.18+glint);
-        float beachFoam=landWash*smoothstep(0.50,0.69,vWaveHeight)*broken*0.92;
-        water+=vec3(0.83,0.94,0.92)*(foam+beachFoam);
-        // Receding water leaves a broader darkened wet-sand trace instead of
-        // a permanent blue strip at the land/water boundary.
-        water=mix(water,wetSand,landWash*recede*0.30);
-        // Reflect the generated night-sky star texture using the view
-        // reflection vector. This is an inexpensive environment reflection,
-        // not a second scene render or a screen-space reflection pass.
-        vec3 reflectionDirection=reflect(-viewDir,normalize(vWorldNormal));
-        vec2 skyUv=vec2(atan(reflectionDirection.z,reflectionDirection.x)/6.2831853+0.5,
-                        asin(clamp(reflectionDirection.y,-1.0,1.0))/3.14159265+0.5);
-        vec4 reflectedSky=texture2D(skyTexture,skyUv);
-        water+=reflectedSky.rgb*reflectedSky.a*nightFactor*(0.16+fresnel*0.9);
-        // Actual moon positions are supplied by the astronomical simulation.
-        // Their specular highlights stretch naturally with the animated waves.
-        vec3 reflectedRay=reflect(-viewDir,normalize(vWorldNormal));
-        float moonGlint0=pow(max(dot(reflectedRay,normalize(moonPosition0-vWorldPosition)),0.0),62.0)*moonIntensity0;
-        float moonGlint1=pow(max(dot(reflectedRay,normalize(moonPosition1-vWorldPosition)),0.0),62.0)*moonIntensity1;
-        float moonGlint2=pow(max(dot(reflectedRay,normalize(moonPosition2-vWorldPosition)),0.0),62.0)*moonIntensity2;
-        float moonGlint3=pow(max(dot(reflectedRay,normalize(moonPosition3-vWorldPosition)),0.0),62.0)*moonIntensity3;
-        water+=vec3(0.72,0.83,1.0)*(moonGlint0+moonGlint1+moonGlint2+moonGlint3)*nightFactor;
-        float viewDistance=length(cameraPosition-vWorldPosition);
-        float fogVisibility=exp(-pow(max(fogDensity,0.0)*viewDistance,2.0));
-        water=mix(fogColor,water,clamp(fogVisibility,0.0,1.0));
-        float underwater=1.0-step(planetRadius+0.015,length(cameraPosition));
-        float waterAlpha=mix(0.66,0.76,smoothstep(0.0,1.0,waterDepth));
-        float washAlpha=landWash*(0.012+surge*0.48+beachFoam*0.25);
-        float shoreBlend=smoothstep(0.005,0.08,landWash);
-        float surfaceAlpha=mix(waterAlpha,washAlpha,shoreBlend);
-        surfaceAlpha*=mix(1.0,0.30,underwater);
-        gl_FragColor=vec4(water,surfaceAlpha);
-      }`;
-    const waterMaterial = new BABYLON.ShaderMaterial('core-local-water-material', scene,
-      { vertex: 'coreOcean', fragment: 'coreOcean' },
-      { attributes: ['position', 'normal', 'color'],
-        uniforms: ['world', 'worldViewProjection', 'time', 'cameraPosition', 'planetRadius', 'nightFactor', 'fogColor', 'fogDensity',
-          'moonPosition0', 'moonPosition1', 'moonPosition2', 'moonPosition3',
-          'moonIntensity0', 'moonIntensity1', 'moonIntensity2', 'moonIntensity3'],
-        samplers: ['skyTexture'] });
-    waterMaterial.backFaceCulling = false;
-    waterMaterial.alpha = 0.58;
-    waterMaterial.transparencyMode = BABYLON.Material.MATERIAL_ALPHABLEND;
-    waterMaterial.setFloat('time', 0);
-    waterMaterial.setFloat('planetRadius', planetRadius);
-    waterMaterial.setFloat('nightFactor', 0);
-    waterMaterial.setVector3('fogColor', new BABYLON.Vector3(.018, .105, .17));
-    waterMaterial.setFloat('fogDensity', 0);
-    for (let moonIndex = 0; moonIndex < 4; moonIndex++) {
-      waterMaterial.setVector3(`moonPosition${moonIndex}`, BABYLON.Vector3.Zero());
-      waterMaterial.setFloat(`moonIntensity${moonIndex}`, 0);
-    }
-    localWater.material = waterMaterial;
-    localWater.isPickable = false;
-    localWater.alwaysSelectAsActiveMesh = true;
-    localWaterMesh = localWater;
-    updateLocalPatch(centerPosition, true);
+    throw new Error('Three.js scene and renderer modules are required to create local planetary terrain.');
   }
 
-  // Renderer-neutral indexed triangle normal generation. The same typed
-  // buffers can be uploaded to Three.js or the remaining legacy renderer.
   function computeGeometryNormals(positions, indices) {
     const normals = new Float32Array(positions.length);
     for (let index = 0; index < indices.length; index += 3) {
@@ -1398,7 +1149,7 @@
     // the exact same deterministic hydrographics field used by terrain.
     // This prevents a full water sphere from being visible over dry land.
     // Generate the clipping sphere as plain typed-array topology. This is
-    // deterministic renderer-neutral input: no temporary Babylon mesh, GPU
+    // deterministic renderer-neutral input: no temporary Three.js mesh, GPU
     // allocation, or scene dependency is needed to calculate the ocean mask.
     const segments = 192;
     const rings = segments;
@@ -1523,33 +1274,7 @@
       waterMesh = water;
       return;
     }
-    const water = new BABYLON.Mesh('core-low-poly-ocean', scene);
-    const vertexData = new BABYLON.VertexData();
-    vertexData.positions = positions;
-    vertexData.indices = indices;
-    vertexData.colors = colors;
-    const normals = computeGeometryNormals(positions, indices);
-    vertexData.normals = Array.from(normals);
-    vertexData.applyToMesh(water, false);
-
-    const material = new BABYLON.StandardMaterial('core-low-poly-ocean-material', scene);
-    material.diffuseColor = BABYLON.Color3.White();
-    material.specularColor = new BABYLON.Color3(0.38, 0.52, 0.68);
-    material.specularPower = 72;
-    material.emissiveColor = new BABYLON.Color3(0.018, 0.075, 0.10);
-    material.alpha = 0.72;
-    material.transparencyMode = BABYLON.Material.MATERIAL_ALPHABLEND;
-    material.useVertexColors = true;
-    material.vertexColor = true;
-    material.backFaceCulling = false;
-    material.freeze();
-    water.material = material;
-    water.isPickable = false;
-    water.alwaysSelectAsActiveMesh = true;
-    water.refreshBoundingInfo(true);
-    waterBaseNormals = new Float32Array(baseNormals);
-    waterWaveWeights = new Float32Array(waveWeights);
-    waterMesh = water;
+    throw new Error('Three.js scene and renderer modules are required to create planetary water.');
   }
 
   function updateWater(delta) {
@@ -1581,52 +1306,7 @@
       geometry.computeBoundingSphere();
       return;
     }
-    if (localWaterMesh && localWaterMesh.material && localWaterMesh.material.setFloat) {
-      const material = localWaterMesh.material;
-      material.setFloat('time', waterPhase * 1.65);
-      material.setFloat('planetRadius', planetRadius);
-      material.setFloat('nightFactor', waterNightFactor);
-      const activeScene = localWaterMesh.getScene();
-      const fog = activeScene.fogColor || new BABYLON.Color3(.018, .105, .17);
-      material.setVector3('fogColor', new BABYLON.Vector3(fog.r, fog.g, fog.b));
-      material.setFloat('fogDensity', Number(activeScene.fogDensity) || 0);
-      const activeCamera = localWaterMesh.getScene().activeCamera;
-      if (activeCamera) material.setVector3('cameraPosition', activeCamera.globalPosition);
-      for (let moonIndex = 0; moonIndex < 4; moonIndex++) {
-        const moonPosition = waterReflectionPositions[moonIndex];
-        material.setVector3(`moonPosition${moonIndex}`, moonPosition || BABYLON.Vector3.Zero());
-        material.setFloat(`moonIntensity${moonIndex}`, moonPosition ? 1 : 0);
-      }
-      if (waterSkyTexture) material.setTexture('skyTexture', waterSkyTexture);
-    }
-    // Keep distant ocean geometry at a lower update rate; the local surface
-    // now carries the visible traveling swell and avatar interaction.
-    if (waterUpdateAccumulator < 0.18) return;
-    waterUpdateAccumulator = 0;
-    const positions = new Float32Array(waterBaseNormals.length);
-    for (let index = 0; index < waterBaseNormals.length; index += 3) {
-      const nx = waterBaseNormals[index];
-      const ny = waterBaseNormals[index + 1];
-      const nz = waterBaseNormals[index + 2];
-      const broad = Math.sin(nx * 9.0 + nz * 7.0 + waterPhase * 0.8)
-        * Math.sin(ny * 8.0 - nz * 5.0 + waterPhase * 0.55);
-      const cross = Math.sin(nx * 17.0 - ny * 11.0 + nz * 13.0 + waterPhase * 1.15);
-      const long = Math.sin(ny * 4.5 + nz * 3.5 - waterPhase * 0.32);
-      const wave = (broad * 0.052 + cross * 0.026 + long * 0.014) * waterWaveWeights[index / 3];
-      const radius = planetRadius + 0.025 + wave;
-      positions[index] = nx * radius;
-      positions[index + 1] = ny * radius;
-      positions[index + 2] = nz * radius;
-    }
-    waterMesh.updateVerticesData(BABYLON.VertexBuffer.PositionKind, positions, false, false);
-    const normals = computeGeometryNormals(positions, waterMesh.getIndices());
-    waterMesh.updateVerticesData(BABYLON.VertexBuffer.NormalKind, normals, false, false);
-    waterMesh.refreshBoundingInfo(true);
-
-    localWaterUpdateToggle = !localWaterUpdateToggle;
-    // Close-range water displacement is now performed by the adapted vertex
-    // shader. Do not also deform its vertices on the CPU: doing both caused
-    // competing wave motion and unnecessary normal recomputation.
+    return;
   }
 
   function create(scene) {
@@ -1678,66 +1358,7 @@
       updateLocalPatch(spawn, true);
       return { mesh, localPatch: localPatchMesh, spawnHeight: spawn.y, centerHex: spawnHex, radius: planetRadius, bounds: null };
     }
-    const mesh = BABYLON.MeshBuilder.CreateSphere('core-planetary-terrain', {
-      diameter: planetRadius * 2, segments, updatable: true
-    }, scene);
-    const positions = mesh.getVerticesData(BABYLON.VertexBuffer.PositionKind);
-    const colors = [];
-    for (let i = 0; i < positions.length; i += 3) {
-      const normal = new PlanetVector3(positions[i], positions[i + 1], positions[i + 2]).normalize();
-      const surface = surfaceAtNormal(normal, false);
-      const radius = planetRadius + surface.elevation;
-      positions[i] = normal.x * radius;
-      positions[i + 1] = normal.y * radius;
-      positions[i + 2] = normal.z * radius;
-      colors.push(surface.color[0], surface.color[1], surface.color[2], 1);
-    }
-    mesh.updateVerticesData(BABYLON.VertexBuffer.PositionKind, positions);
-    // Refresh bounds after CPU-side vertex displacement so Babylon culling and
-    // camera/frustum calculations use the actual elevated terrain envelope.
-    mesh.refreshBoundingInfo(true);
-    mesh.setVerticesData(BABYLON.VertexBuffer.ColorKind, colors);
-    const normals = computeGeometryNormals(positions, mesh.getIndices());
-    mesh.setVerticesData(BABYLON.VertexBuffer.NormalKind, normals);
-    const material = new BABYLON.StandardMaterial('core-planetary-terrain-material', scene);
-    material.diffuseColor = BABYLON.Color3.White();
-    material.specularColor = new BABYLON.Color3(.025, .035, .045);
-    material.specularPower = 24;
-    material.vertexColor = true;
-    material.useVertexColors = true;
-    material.backFaceCulling = false;
-    material.disableDepthWrite = false;
-    mesh.material = material;
-    mesh.isPickable = false;
-    mesh.isVisible = true;
-    mesh.visibility = 1;
-    mesh.setEnabled(true);
-    mesh.alwaysSelectAsActiveMesh = true;
-    mesh.freezeWorldMatrix();
-    surfaceMesh = mesh;
-    createWaterSurface(scene);
-
-    const spawnSurface = surfaceAtNormal(spawnNormal, true);
-    // Dry land is determined by the world water mask, not by elevation above
-    // the planet datum. Airless worlds have no liquid-water mask, and valid
-    // exposed terrain can sit below datum (negative elevation). Rejecting all
-    // non-positive elevations incorrectly aborts terrain construction and
-    // leaves the player looking at the skybox with no surface mesh.
-    if (spawnSurface.water) {
-      throw new Error('The selected character spawn is classified as water; refusing to place the character underwater.');
-    }
-    const spawnRadius = planetRadius + spawnSurface.elevation;
-    if (!Number.isFinite(spawnRadius) || spawnRadius <= 0) {
-      throw new Error('The selected character spawn produced an invalid planetary radius.');
-    }
-    const spawn = spawnNormal.scale(spawnRadius);
-    createLocalPatch(scene, spawn);
-    // Start the fixed local terrain build as part of scene construction.
-    // world.js waits for this mesh before starting the main render loop, so
-    // relying on the render-loop movement update to request the first build
-    // deadlocks startup and leaves the canvas showing only its sky clear color.
-    updateLocalPatch(spawn, true);
-    return { mesh, localPatch: localPatchMesh, spawnHeight: spawn.y, centerHex: spawnHex, radius: planetRadius, bounds: null };
+    throw new Error('Three.js scene and renderer modules are required to construct the planetary environment.');
   }
 
   window.CORE_PLANETARY_ENVIRONMENT = {
@@ -1784,13 +1405,10 @@
       const startedAt = performance.now();
       return new Promise((resolve, reject) => {
         const check = () => {
-          const ready = planetaryThree
-            ? Boolean(localPatchCenter && localPatchMesh?.visible && (localPatchMesh.geometry?.getAttribute('position')?.count || 0) > 0 && (localPatchMesh.geometry?.index?.count || 0) >= 3)
-            : Boolean(localPatchCenter && localPatchMesh?.isEnabled() && localPatchMesh?.isVisible
-              && (localPatchMesh.getTotalVertices?.() || 0) > 0 && (localPatchMesh.getIndices?.()?.length || 0) >= 3);
+          const ready = Boolean(localPatchCenter && localPatchMesh?.visible && (localPatchMesh.geometry?.getAttribute('position')?.count || 0) > 0 && (localPatchMesh.geometry?.index?.count || 0) >= 3);
           if (ready) {
-            const vertices = planetaryThree ? localPatchMesh.geometry.getAttribute('position').count : localPatchMesh.getTotalVertices();
-            const indices = planetaryThree ? localPatchMesh.geometry.index.count : localPatchMesh.getIndices().length;
+            const vertices = localPatchMesh.geometry.getAttribute('position').count;
+            const indices = localPatchMesh.geometry.index.count;
             resolve({ vertices, triangles: indices / 3 });
             return;
           }
@@ -1803,10 +1421,9 @@
         check();
       });
     },
-    get isLocalTerrainReady() { return planetaryThree
-      ? Boolean(localPatchCenter && localPatchMesh?.visible && (localPatchMesh.geometry?.getAttribute('position')?.count || 0) > 0 && (localPatchMesh.geometry?.index?.count || 0) >= 3)
-      : Boolean(localPatchCenter && localPatchMesh?.isEnabled() && localPatchMesh?.isVisible
-        && (localPatchMesh.getTotalVertices?.() || 0) > 0 && (localPatchMesh.getIndices?.()?.length || 0) >= 3); },
+    get isLocalTerrainReady() { return Boolean(localPatchCenter && localPatchMesh?.visible
+      && (localPatchMesh.geometry?.getAttribute('position')?.count || 0) > 0
+      && (localPatchMesh.geometry?.index?.count || 0) >= 3); },
     get spawnPosition() { const surface = surfaceAtNormal(spawnNormal, true); return spawnNormal.scale(planetRadius + surface.elevation + SURFACE_SUPPORT_OFFSET_KM); },
     get spawnHex() { return spawnHex; },
     get geography() { return planetaryGeography; },

@@ -183,6 +183,10 @@
     return `<img class="${safeClass}" src="${escapeHtml(`${root}/api/content-item-asset.php?${query}`)}" alt="" aria-hidden="true" draggable="false" loading="lazy">`;
   };
   function alignUpToSurface(normal) {
+    if (normal?.isVector3 && window.CORE_THREE_RENDERER?.THREE) {
+      const THREE = window.CORE_THREE_RENDERER.THREE;
+      return new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), normal.clone().normalize());
+    }
     const target = normal.clone().normalize();
     const up = BABYLON.Axis.Y;
     const dot = Math.max(-1, Math.min(1, BABYLON.Vector3.Dot(up, target)));
@@ -192,6 +196,17 @@
     return BABYLON.Quaternion.RotationAxis(axis, Math.acos(dot));
   }
   function orientCharacterToSurface(normal, heading) {
+    if (normal?.isVector3 && heading?.isVector3 && window.CORE_THREE_RENDERER?.THREE) {
+      const THREE = window.CORE_THREE_RENDERER.THREE;
+      const up = normal.clone().normalize();
+      const forward = heading.clone().addScaledVector(up, -heading.dot(up));
+      if (forward.lengthSq() < 0.000001) forward.set(0, 0, 1).addScaledVector(up, -up.z);
+      forward.normalize();
+      const right = new THREE.Vector3().crossVectors(up, forward).normalize();
+      const correctedForward = new THREE.Vector3().crossVectors(right, up).normalize();
+      const basis = new THREE.Matrix4().makeBasis(right, up, correctedForward);
+      return new THREE.Quaternion().setFromRotationMatrix(basis);
+    }
     const up = normal.clone().normalize();
     const forward = heading.clone().subtract(up.scale(BABYLON.Vector3.Dot(heading, up)));
     if (forward.lengthSquared() < 0.000001) {
@@ -209,6 +224,17 @@
     return BABYLON.Quaternion.FromRotationMatrix(basis);
   }
   function rotateVectorBetweenNormals(vector, fromNormal, toNormal) {
+    if (vector?.isVector3 && fromNormal?.isVector3 && toNormal?.isVector3 && window.CORE_THREE_RENDERER?.THREE) {
+      const THREE = window.CORE_THREE_RENDERER.THREE;
+      const from = fromNormal.clone().normalize();
+      const to = toNormal.clone().normalize();
+      const dot = Math.max(-1, Math.min(1, from.dot(to)));
+      if (dot > 0.999999) return vector.clone();
+      let axis = new THREE.Vector3().crossVectors(from, to);
+      if (axis.lengthSq() < 0.000001) axis.crossVectors(from, Math.abs(from.x) < .8 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, 1));
+      axis.normalize();
+      return vector.clone().applyAxisAngle(axis, Math.acos(dot));
+    }
     const from = fromNormal.clone().normalize();
     const to = toNormal.clone().normalize();
     const dot = Math.max(-1, Math.min(1, BABYLON.Vector3.Dot(from, to)));
@@ -3066,6 +3092,7 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
   }
 
   function rotateVectorByQuaternion(vector, quaternion) {
+    if (vector?.isVector3 && quaternion?.isQuaternion) return vector.clone().applyQuaternion(quaternion);
     // Quaternion-vector rotation without Matrix.FromQuaternion, which is not
     // part of the Babylon.js 9.x Matrix API.
     const qv = new BABYLON.Vector3(quaternion.x, quaternion.y, quaternion.z);

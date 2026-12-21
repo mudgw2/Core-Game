@@ -82,8 +82,8 @@ import * as THREE from '../assets/vendor/three/0.170.0/three.module.js';
     resizeObserver?.observe(canvas);
     if (!resizeObserver) window.addEventListener('resize', resize);
 
-    const render = (time = performance.now()) => {
-      if (disposed || contextLost) return;
+    const renderFrame = (time = performance.now()) => {
+      if (disposed || contextLost) return false;
       const deltaSeconds = lastFrameTime
         ? Math.min(0.1, Math.max(0, (time - lastFrameTime) / 1000))
         : 0;
@@ -91,8 +91,15 @@ import * as THREE from '../assets/vendor/three/0.170.0/three.module.js';
       renderer.render(scene, camera);
       frameCount++;
       options.onFrame?.({ time, deltaSeconds, frameCount });
-      frameHandle = window.requestAnimationFrame(render);
+      return true;
     };
+
+    const render = (time = performance.now()) => {
+      if (disposed || contextLost || !autoRender) return;
+      renderFrame(time);
+      if (!disposed && autoRender) frameHandle = window.requestAnimationFrame(render);
+    };
+    let autoRender = options.autoRender !== false;
 
     const lifecycle = {
       THREE,
@@ -100,10 +107,17 @@ import * as THREE from '../assets/vendor/three/0.170.0/three.module.js';
       camera,
       renderer,
       resize,
+      get frameCount() { return frameCount; },
+      get isDisposed() { return disposed; },
+      get isRunning() { return Boolean(frameHandle); },
+      render: renderFrame,
       start() {
-        if (!disposed && !frameHandle) frameHandle = window.requestAnimationFrame(render);
+        if (disposed) return;
+        autoRender = true;
+        if (!frameHandle) frameHandle = window.requestAnimationFrame(render);
       },
       stop() {
+        autoRender = false;
         if (frameHandle) window.cancelAnimationFrame(frameHandle);
         frameHandle = 0;
         lastFrameTime = 0;

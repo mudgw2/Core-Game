@@ -810,6 +810,23 @@
 
 
     getDiagnostics() {
+      if (this.rendererKind === 'three') {
+        const camera = window.CORE_THREE_RENDERER?.camera || null;
+        const vector = value => value ? {x:Number(value.x.toFixed(2)),y:Number(value.y.toFixed(2)),z:Number(value.z.toFixed(2))} : null;
+        return {
+          suppliedMoonCount: this.moonMeshes.length,
+          renderedMoonCount: this.moonMeshes.length,
+          systemPlanetCount: this.systemPlanets.length,
+          systemPlanets: this.systemPlanets.map(entry => ({id:entry.world.id,name:entry.world.name,type:entry.world.type,visible:entry.mesh.visible,position:vector(entry.mesh.position)})),
+          developerOptions:{...this.developerOptions},
+          moonDebugVisuals:false,
+          starfield:{layerPresent:!!this.starLayer,alpha:this.starLayer?.material?.opacity ?? null,textureReady:null},
+          orbitPathCount:this.moonMeshes.filter(moon=>moon.orbitMesh?.visible).length,
+          moons:this.moonMeshes.map((moon,index)=>({index:index+1,name:moon.mesh.userData?.name,isVisible:moon.mesh.visible,position:vector(moon.mesh.position),orbitPathPresent:!!moon.orbitMesh,orbitPathVisible:!!moon.orbitMesh?.visible,worldAnchored:true,cameraRelative:false})),
+          camera:camera?{position:vector(camera.position),direction:vector(camera.getWorldDirection(new window.CORE_THREE_RENDERER.THREE.Vector3())),fov:camera.fov}:null,
+          renderPipeline:{activeCameraIsSceneCamera:!!camera,sceneContainsMoons:this.moonMeshes.every(moon=>this.scene?.children?.includes(moon.mesh))}
+        };
+      }
       const camera = this.scene?.activeCamera || null;
       const engine = this.scene?.getEngine?.() || null;
       const renderWidth = engine?.getRenderWidth?.() || 0;
@@ -944,6 +961,11 @@
 
     setDeveloperOption(option, enabled) {
       if (!Object.prototype.hasOwnProperty.call(this.developerOptions, option)) return false;
+      if (this.rendererKind === 'three') {
+        this.developerOptions[option] = enabled === true;
+        if (option === 'orbitPaths') this.moonMeshes.forEach(moon => { if (moon.orbitMesh) moon.orbitMesh.visible = enabled === true; });
+        return true;
+      }
       this.developerOptions[option] = enabled === true;
       if (option === 'orbitPaths') {
         this.moonMeshes.forEach(moon => (moon.orbitMeshes || [moon.orbitMesh]).forEach(mesh => {

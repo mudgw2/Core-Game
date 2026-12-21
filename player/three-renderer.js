@@ -88,14 +88,20 @@ import * as THREE from '../assets/vendor/three/0.170.0/three.module.js';
         ? Math.min(0.1, Math.max(0, (time - lastFrameTime) / 1000))
         : 0;
       lastFrameTime = time;
+      const frame = { time, deltaSeconds, frameCount: frameCount + 1 };
+      // Simulation, camera and animation updates must run before drawing.
+      // This hook also lets the gameplay loop share one authoritative frame
+      // clock without introducing a second requestAnimationFrame chain.
+      options.beforeRender?.(frame);
       renderer.render(scene, camera);
       frameCount++;
-      options.onFrame?.({ time, deltaSeconds, frameCount });
+      options.onFrame?.({ ...frame, frameCount });
       return true;
     };
 
     const render = (time = performance.now()) => {
       if (disposed || contextLost || !autoRender) return;
+      frameHandle = 0;
       renderFrame(time);
       if (!disposed && autoRender) frameHandle = window.requestAnimationFrame(render);
     };

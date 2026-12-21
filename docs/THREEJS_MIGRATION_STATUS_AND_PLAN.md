@@ -276,3 +276,11 @@ Test at minimum:
 - Kept water and astronomy updates under the composed Three.js runtime, avoiding duplicate per-frame updates from the gameplay loop.
 - Made the Three.js grass refresh-distance check renderer-neutral because planetary positions are simulation vectors, not Three.js vectors.
 - Application version: `0.1.358`.
+
+
+## Update — 2026-12-20: Three.js vegetation color correction
+
+- Corrected the instanced grass material so biome tint is applied once through per-instance colors rather than being multiplied by the base material a second time.
+- Preserved deterministic placement, instance variation, surface sampling, and the existing Babylon compatibility path.
+- Application version: `0.1.359`.
+- JavaScript syntax validation passed; browser visual verification remains outstanding.

@@ -1439,8 +1439,10 @@ function skillIconFor(skill) {
       for (let blade = 0; blade < 4; blade++) indices.push(blade*3, blade*3+1, blade*3+2);
       geometry.setIndex(indices);
       geometry.computeVertexNormals();
+      // Instance colors carry the biome tint. Keep the base material white so
+      // Three.js does not multiply the biome color a second time.
       const material = new THREE.MeshStandardMaterial({
-        color: new THREE.Color(profile.color[0], profile.color[1], profile.color[2]),
+        color: 0xffffff,
         roughness: 1, side: THREE.DoubleSide
       });
       const targetCount = Math.round(1800 * profile.density);

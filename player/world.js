@@ -2308,6 +2308,13 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
     playerVisualRoot.add(gltf.scene);
     scene.add(playerRoot);
 
+    // Match the orientation used by the character-creation preview. The GLB
+    // faces the opposite horizontal direction from the gameplay controller's
+    // +Z forward axis; without this correction the in-world avatar is viewed
+    // edge-on and appears as a thin, distorted sliver.
+    gltf.scene.rotation.y = Math.PI;
+    gltf.scene.updateMatrixWorld(true);
+
     // Keep the GLB's authored material assignments and texture maps. Replacing
     // every mesh material with one character-tint material erased the model's
     // visual design and made the avatar render as a flat cyan silhouette.
@@ -2398,8 +2405,8 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
 
   function updateUnderwaterAnimation(moving = false) {
     const environment = window.CORE_PLANETARY_ENVIRONMENT;
-    const headPosition = avatarHeadBone?.getAbsolutePosition?.()
-      || (playerRoot ? playerRoot.position.clone().add(environment.getSurfaceNormal(playerRoot.position).scale(1.65)) : null);
+    const headPosition = avatarHeadBone?.getWorldPosition?.(new window.CORE_THREE_RENDERER.THREE.Vector3())
+      || (playerRoot ? playerRoot.position.clone().addScaledVector(environment.getSurfaceNormal(playerRoot.position), 0.00165) : null);
     let nextUnderwater = isUnderwater;
     if (headPosition && environment?.getWaterSurfaceRadius) {
       const waterRadius = environment.getWaterSurfaceRadius(headPosition);
@@ -2734,7 +2741,21 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
         camera: { position: camera.position.toArray(), near: camera.near, far: camera.far },
         planet: planet ? { vertices: planet.geometry?.getAttribute('position')?.count || 0 } : null,
         localTerrain: terrain ? { vertices: terrain.geometry?.getAttribute('position')?.count || 0 } : null,
-        remotePlayers: remotePlayers.size, player: playerRoot?.position?.toArray?.() || null
+        remotePlayers: remotePlayers.size,
+        player: playerRoot?.position?.toArray?.() || null,
+        avatar: playerVisualRoot ? (() => {
+          playerVisualRoot.updateMatrixWorld(true);
+          const bounds = new THREE.Box3().setFromObject(playerVisualRoot);
+          const size = bounds.isEmpty() ? new THREE.Vector3() : bounds.getSize(new THREE.Vector3());
+          let meshCount = 0;
+          let materialCount = 0;
+          playerVisualRoot.traverse(object => {
+            if (!object.isMesh) return;
+            meshCount++;
+            materialCount += Array.isArray(object.material) ? object.material.length : (object.material ? 1 : 0);
+          });
+          return { visible: playerVisualRoot.visible, heightKm: size.y, widthKm: size.x, depthKm: size.z, meshCount, materialCount, animationCount: avatarThreeActions.size };
+        })() : null
       };
       console.info('CORE Three.js render diagnostics', report);
       return report;

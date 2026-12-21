@@ -667,9 +667,14 @@
   }
 
   function moveOnSurface(position, direction, distance, matchRenderedMesh = false) {
-    const radial = normalFromPosition(position);
-    const tangent = direction.clone().subtract(radial.scale(PlanetVector3.Dot(direction, radial)));
-    if (tangent.lengthSquared() < .000001 || distance <= 0) return position.clone();
+    // Public callers include both the renderer-independent PlanetVector3 and
+    // Three.js Vector3 types. Normalize both inputs at this boundary so the
+    // terrain/movement core never calls methods that exist on only one type.
+    const point = new PlanetVector3(Number(position?.x) || 0, Number(position?.y) || 0, Number(position?.z) || 0);
+    const heading = new PlanetVector3(Number(direction?.x) || 0, Number(direction?.y) || 0, Number(direction?.z) || 0);
+    const radial = normalFromPosition(point);
+    const tangent = heading.subtract(radial.scale(PlanetVector3.Dot(heading, radial)));
+    if (tangent.lengthSquared() < .000001 || distance <= 0) return point;
     tangent.normalize();
     const angle = distance / planetRadius;
     const moved = radial.scale(Math.cos(angle)).add(tangent.scale(Math.sin(angle))).normalize();

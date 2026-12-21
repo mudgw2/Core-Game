@@ -146,7 +146,7 @@ import * as THREE from '../assets/vendor/three/0.170.0/three.module.js';
     };
 
     instances.set(canvas, lifecycle);
-    lifecycle.start();
+    if (autoRender) lifecycle.start();
     return lifecycle;
   }
 

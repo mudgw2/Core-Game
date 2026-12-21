@@ -29,7 +29,7 @@ import { GLTFLoader } from '../assets/vendor/three/0.170.0/examples/jsm/loaders/
     const modelUrl=new URL('../assets/models/characters/core-humanoid.glb',import.meta.url);
     loader.load(modelUrl.href,gltf=>{
       if(disposed)return;
-      const root=gltf.scene;root.rotation.y=Math.PI;root.updateMatrixWorld(true);
+      const root=gltf.scene;root.updateMatrixWorld(true);
       const bounds=new THREE.Box3().setFromObject(root),size=new THREE.Vector3();bounds.getSize(size);
       const scale=2.05/Math.max(.001,size.y);root.scale.setScalar(scale);root.updateMatrixWorld(true);
       bounds.setFromObject(root);const center=new THREE.Vector3();bounds.getCenter(center);

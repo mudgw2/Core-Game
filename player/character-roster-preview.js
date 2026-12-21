@@ -39,7 +39,6 @@ import { GLTFLoader } from '../assets/vendor/three/0.170.0/examples/jsm/loaders/
     try {
       const gltf = await loader.loadAsync(modelUrl.href);
       const root = gltf.scene;
-      root.rotation.y = Math.PI;
       root.updateMatrixWorld(true);
       let bounds = new THREE.Box3().setFromObject(root);
       const size = new THREE.Vector3(); bounds.getSize(size);
@@ -59,7 +58,9 @@ import { GLTFLoader } from '../assets/vendor/three/0.170.0/examples/jsm/loaders/
       });
       view.scene.add(root);
       if (gltf.animations?.length) {
-        const clip = gltf.animations.find(a => /^walk$/i.test(a.name)) || gltf.animations.find(a => /idle/i.test(a.name));
+        const clip = gltf.animations.find(a => /^idle_a$/i.test(a.name))
+          || gltf.animations.find(a => /^idle_subtle$/i.test(a.name))
+          || gltf.animations.find(a => /^rest_pose$/i.test(a.name));
         if (clip) { const mixer = new THREE.AnimationMixer(root); mixer.clipAction(clip).play(); view.render(); const clock = new THREE.Clock(); const tick = () => { if(view.isDisposed)return; mixer.update(Math.min(.05,clock.getDelta())); view.render(); requestAnimationFrame(tick); }; tick(); }
       }
       view.render();

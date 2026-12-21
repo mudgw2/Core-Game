@@ -284,3 +284,12 @@ Test at minimum:
 - Preserved deterministic placement, instance variation, surface sampling, and the existing Babylon compatibility path.
 - Application version: `0.1.359`.
 - JavaScript syntax validation passed; browser visual verification remains outstanding.
+
+
+## Update — 2026-12-20: Three.js navigation camera basis correction
+
+- Updated the Universe/Constellation map camera to refresh its world matrix immediately after orbit/zoom changes.
+- Right-drag panning now derives screen-right and screen-up from the current camera world matrix, avoiding stale camera-basis vectors between pointer events.
+- This does not change map coordinates, route data, entity IDs, selection behavior, or multiplayer contracts.
+- Application version: `0.1.360`.
+- JavaScript syntax validation passed; browser pointer-interaction testing remains outstanding.

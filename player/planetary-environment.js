@@ -947,9 +947,13 @@
         // It validates all attributes and index bounds before touching GPU buffers,
         // then refreshes the world matrix and world-space bounds as one operation.
         const normals = computeGeometryNormals(positions, outwardIndices);
-        const terrainGeometryStats = window.CORE_TERRAIN_SYSTEM.commit(localPatchMesh, {
-          positions, indices: outwardIndices, colors, normals
-        }, { isPickable: true, layerMask: 0x0FFFFFFF });
+        const terrainGeometryStats = planetaryThree
+          ? window.CORE_TERRAIN_SYSTEM.commitThree(localPatchMesh, planetaryThree, {
+            positions, indices: outwardIndices, colors, normals
+          }, { visible: true, frustumCulled: false })
+          : window.CORE_TERRAIN_SYSTEM.commit(localPatchMesh, {
+            positions, indices: outwardIndices, colors, normals
+          }, { isPickable: true, layerMask: 0x0FFFFFFF });
         // The low-poly terrain uses vertex colours as its primary surface
         // language. Add a deterministic radial-slope contrast pass so broad
         // mineral plains do not collapse into a visually featureless colour
@@ -966,9 +970,16 @@
           colors[colorOffset + 1] *= slopeShade;
           colors[colorOffset + 2] *= slopeShade;
         }
-        localPatchMesh.setVerticesData(BABYLON.VertexBuffer.ColorKind, colors, true);
-        localPatchMesh.setVerticesData(BABYLON.VertexBuffer.NormalKind, normals, true);
-        localPatchMesh.refreshBoundingInfo(true);
+        if (planetaryThree) {
+          const colorAttribute = localPatchMesh.geometry.getAttribute('color');
+          colorAttribute.array.set(colors);
+          colorAttribute.needsUpdate = true;
+          localPatchMesh.geometry.computeBoundingSphere();
+        } else {
+          localPatchMesh.setVerticesData(BABYLON.VertexBuffer.ColorKind, colors, true);
+          localPatchMesh.setVerticesData(BABYLON.VertexBuffer.NormalKind, normals, true);
+          localPatchMesh.refreshBoundingInfo(true);
+        }
 
         if (localWaterMesh) {
           // A dry local patch (or a patch with no clipped water triangles) is
@@ -978,9 +989,15 @@
           if (hasWaterGeometry) {
             try {
               const localWaterNormals = computeGeometryNormals(waterPositions, waterIndices);
-              window.CORE_TERRAIN_SYSTEM.commit(localWaterMesh, {
-                positions: waterPositions, indices: waterIndices, colors: waterColors, normals: localWaterNormals
-              }, { isPickable: false, layerMask: 0x0FFFFFFF });
+              if (planetaryThree) {
+                window.CORE_TERRAIN_SYSTEM.commitThree(localWaterMesh, planetaryThree, {
+                  positions: waterPositions, indices: waterIndices, colors: waterColors, normals: localWaterNormals
+                }, { visible: true, frustumCulled: false });
+              } else {
+                window.CORE_TERRAIN_SYSTEM.commit(localWaterMesh, {
+                  positions: waterPositions, indices: waterIndices, colors: waterColors, normals: localWaterNormals
+                }, { isPickable: false, layerMask: 0x0FFFFFFF });
+              }
             } catch (geometryError) {
               localWaterMesh.setEnabled(false);
               console.error('CORE local water geometry rejected before GPU commit.', geometryError);
@@ -1062,6 +1079,27 @@
         localPatchTriangleIndices[indexCursor++] = c;
         localPatchTriangleIndices[indexCursor++] = d;
       }
+    }
+    const THREE = window.CORE_THREE_RENDERER?.THREE;
+    if (scene?.isScene && THREE?.BufferGeometry) {
+      planetaryThree = THREE;
+      const patch = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({
+        color: 0xffffff, vertexColors: true, roughness: 0.94, metalness: 0.02, side: THREE.DoubleSide
+      }));
+      patch.name = 'core-local-terrain-relief';
+      patch.frustumCulled = false;
+      scene.add(patch);
+      localPatchScene = scene;
+      localPatchMesh = patch;
+      const localWater = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({
+        color: 0x2b91ad, vertexColors: true, roughness: 0.22, transparent: true, opacity: 0.78,
+        side: THREE.DoubleSide, depthWrite: false
+      }));
+      localWater.name = 'core-local-water-surface';
+      localWater.frustumCulled = false;
+      scene.add(localWater);
+      localWaterMesh = localWater;
+      return;
     }
     const patch = new BABYLON.Mesh('core-local-terrain-relief', scene);
     // Give the near-field terrain its own robust two-sided vertex-colour

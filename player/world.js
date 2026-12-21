@@ -2297,78 +2297,86 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
   
 
   async function loadThreeCharacter() {
-    const THREE = window.CORE_THREE_RENDERER.THREE;
-    const { loadAvatarAsset } = await import('./avatar/avatar-asset.js');
-    const { gltf } = await loadAvatarAsset(THREE);
-    avatarSourceGltf = gltf;
-    const avatarInstanceModule = await import('./avatar/avatar-instance.js');
-    createAvatarInstance = avatarInstanceModule.createAvatarInstance;
+    const THREE = window.CORE_THREE_RENDERER?.THREE;
+    if (!THREE) throw new Error('Three.js renderer is not initialized.');
 
+    // Load the supplied humanoid GLB and put its actual scene directly into the world.
+    const { loadAvatarAsset } = await import('./avatar/avatar-asset.js');
+    const { gltf, modelUrl } = await loadAvatarAsset(THREE);
+    if (!gltf?.scene) throw new Error(`The humanoid GLB returned no scene: ${modelUrl}`);
+
+    avatarSourceGltf = gltf;
     playerRoot = new THREE.Group();
-    playerRoot.name = 'test-player-root';
+    playerRoot.name = 'core-player-root';
     playerVisualRoot = new THREE.Group();
-    playerVisualRoot.name = 'test-player-visual-root';
+    playerVisualRoot.name = 'core-player-visual';
     playerRoot.add(playerVisualRoot);
     playerVisualRoot.add(gltf.scene);
     scene.add(playerRoot);
 
-    const { normalizeAvatarTransform } = await import('./avatar/avatar-transform.js');
-    const fallbackMaterial = new THREE.MeshStandardMaterial({
-      color: 0xb8b5ad,
-      roughness: .82,
-      metalness: .02
+    // The game world uses kilometres; the supplied GLB is authored in metres.
+    // Scale the imported scene without rebuilding, cloning, or replacing its rig.
+    gltf.scene.rotation.y = Math.PI;
+    gltf.scene.updateMatrixWorld(true);
+    const sourceBounds = new THREE.Box3().setFromObject(gltf.scene);
+    if (sourceBounds.isEmpty()) throw new Error('The supplied humanoid GLB contains no renderable geometry.');
+    const sourceSize = sourceBounds.getSize(new THREE.Vector3());
+    if (!Number.isFinite(sourceSize.y) || sourceSize.y <= 0) {
+      throw new Error('The supplied humanoid GLB has invalid model dimensions.');
+    }
+    const scale = 0.0018 / sourceSize.y;
+    playerVisualRoot.scale.setScalar(scale);
+    playerVisualRoot.position.set(
+      -((sourceBounds.min.x + sourceBounds.max.x) * 0.5) * scale,
+      -sourceBounds.min.y * scale,
+      -((sourceBounds.min.z + sourceBounds.max.z) * 0.5) * scale
+    );
+    playerVisualRoot.updateMatrixWorld(true);
+    window.CORE_AVATAR_TRANSFORM_DIAGNOSTICS = () => ({
+      source: modelUrl,
+      sourceHeightMetres: sourceSize.y,
+      scale,
+      targetHeightKm: 0.0018
     });
-    gltf.scene.traverse(object => {
-      if (!object.isMesh) return;
-      object.visible = true;
-      object.frustumCulled = true;
-      object.castShadow = true;
-      object.receiveShadow = true;
-      if (!object.material) object.material = fallbackMaterial;
-    });
-    const transformReport = normalizeAvatarTransform(THREE, playerVisualRoot, gltf.scene, 0.0018);
-    window.CORE_AVATAR_TRANSFORM_DIAGNOSTICS = () => transformReport;
 
-    avatarMixer = new THREE.AnimationMixer(gltf.scene);
-    const { createAvatarAnimationSet } = await import('./avatar/avatar-animation.js');
-    const avatarAnimationSet = createAvatarAnimationSet(THREE, gltf, avatarMixer);
-    avatarThreeActions.clear();
-    for (const [name, wrapper] of avatarAnimationSet.actions) avatarThreeActions.set(name, wrapper);
-    walkingAnimation = avatarAnimationSet.walk;
-    runningAnimation = avatarAnimationSet.run || walkingAnimation;
-    idleAnimation = avatarAnimationSet.idle;
-    jumpStartAnimation = avatarAnimationSet.jumpStart;
-    jumpAirAnimation = avatarAnimationSet.jumpAir;
-    jumpLandAnimation = avatarAnimationSet.jumpLand;
-    swimmingAnimation = avatarAnimationSet.swim;
-    swimmingIdleAnimation = avatarAnimationSet.swimIdle || swimmingAnimation;
-    surveyActionAnimation = avatarAnimationSet.survey;
-    miningActionAnimation = avatarAnimationSet.mine;
-    avatarHeadBone = avatarAnimationSet.headBone;
-    window.CORE_ANIMATION_CATALOG = avatarAnimationSet.catalog;
-    window.CORE_AVATAR_ANIMATION_DIAGNOSTICS = () => avatarAnimationSet.diagnostics;
-    window.CORE_PLAY_ANIMATION = (name, loop = false) => {
-      const key = String(name || '').trim().toLowerCase();
-      const group = avatarThreeActions.get(key);
-      if (!group?.action) {
-        console.warn('CORE avatar: requested animation was not found.', {
-          requested: key,
-          available: [...avatarThreeActions.keys()]
-        });
-        return false;
-      }
-      if (activeAnimation && activeAnimation !== group) activeAnimation.stop();
-      activeAnimation = group;
-      group.action.reset().setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, loop ? Infinity : 1);
-      group.action.clampWhenFinished = !loop;
-      group.action.play();
-      return true;
-    };
-    if (idleAnimation) {
-      setAnimation(idleAnimation);
-    } else {
-      console.warn('CORE avatar: no recognized idle animation; leaving the authored neutral pose active.', avatarAnimationSet.diagnostics.missingRequired);
+    // Animation is optional for displaying the GLB. A clip/helper problem must
+    // never prevent the already-loaded model from appearing in the game.
+    try {
+      avatarMixer = new THREE.AnimationMixer(gltf.scene);
+      const { createAvatarAnimationSet } = await import('./avatar/avatar-animation.js');
+      const avatarAnimationSet = createAvatarAnimationSet(THREE, gltf, avatarMixer);
+      avatarThreeActions.clear();
+      for (const [name, wrapper] of avatarAnimationSet.actions) avatarThreeActions.set(name, wrapper);
+      walkingAnimation = avatarAnimationSet.walk;
+      runningAnimation = avatarAnimationSet.run || walkingAnimation;
+      idleAnimation = avatarAnimationSet.idle;
+      jumpStartAnimation = avatarAnimationSet.jumpStart;
+      jumpAirAnimation = avatarAnimationSet.jumpAir;
+      jumpLandAnimation = avatarAnimationSet.jumpLand;
+      swimmingAnimation = avatarAnimationSet.swim;
+      swimmingIdleAnimation = avatarAnimationSet.swimIdle || swimmingAnimation;
+      surveyActionAnimation = avatarAnimationSet.survey;
+      miningActionAnimation = avatarAnimationSet.mine;
+      avatarHeadBone = avatarAnimationSet.headBone;
+      window.CORE_ANIMATION_CATALOG = avatarAnimationSet.catalog;
+      window.CORE_AVATAR_ANIMATION_DIAGNOSTICS = () => avatarAnimationSet.diagnostics;
+      window.CORE_PLAY_ANIMATION = (name, loop = false) => {
+        const key = String(name || '').trim().toLowerCase();
+        const group = avatarThreeActions.get(key);
+        if (!group?.action) return false;
+        if (activeAnimation && activeAnimation !== group) activeAnimation.stop();
+        activeAnimation = group;
+        group.action.reset().setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, loop ? Infinity : 1);
+        group.action.clampWhenFinished = !loop;
+        group.action.play();
+        return true;
+      };
+      if (idleAnimation) setAnimation(idleAnimation);
+      else activeAnimation = null;
+    } catch (error) {
+      avatarMixer = null;
       activeAnimation = null;
+      console.warn('CORE humanoid GLB loaded; embedded animation setup was skipped.', error);
     }
     if (motionNode) motionNode.textContent = 'Standing by · server controlled';
   }

@@ -179,7 +179,6 @@ $boot = [
   <script defer src="<?=world_h($base)?>/terrain-system.js?v=<?=rawurlencode((string)$releaseVersion)?>"></script>
   <script defer src="<?=world_h($base)?>/planetary-environment.js?v=<?=rawurlencode((string)$releaseVersion)?>"></script>
   <script defer src="<?=world_h($base)?>/astronomical-environment.js?v=<?=rawurlencode((string)$releaseVersion)?>"></script>
-  <script defer src="<?=world_h($base)?>/core-renderer.js?v=<?=rawurlencode((string)$releaseVersion)?>"></script>
   <script defer src="<?=world_h($base)?>/world.js?v=<?=rawurlencode((string)$releaseVersion)?>"></script>
 </head>
 <body class="world-page" data-csrf-token="<?=world_h((string)($_SESSION['core_csrf'] ?? ''))?>" data-api-root="<?=world_h($base)?>" data-character-id="<?=world_h($characterId)?>">

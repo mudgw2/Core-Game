@@ -2826,21 +2826,18 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
       return report;
     };
 
-    try { await loadCharacter(); }
-    catch (error) { console.error('CORE humanoid GLB failed; using Three.js fallback.', error); }
-    if (!playerRoot) {
-      playerRoot = new THREE.Group();
-      playerRoot.name = 'test-player-root';
-      const material = new THREE.MeshStandardMaterial({
-        color: characterAppearance.tint, roughness: .8,
-        emissive: new THREE.Color(characterAppearance.tint).multiplyScalar(.12)
-      });
-      const body = new THREE.Mesh(new THREE.CapsuleGeometry(.0003, .00085, 4, 12), material);
-      body.position.y = .0009;
-      const head = new THREE.Mesh(new THREE.SphereGeometry(.00021, 16, 12), material);
-      head.position.y = .00182;
-      playerRoot.add(body, head);
-      scene.add(playerRoot);
+    try {
+      await loadCharacter();
+    } catch (error) {
+      console.error('CORE required humanoid GLB failed to load. Gameplay avatar initialization stopped.', error);
+      if (loading) {
+        loading.classList.remove('hidden');
+        loading.textContent = 'Character model failed to load. Check the browser console and Network panel for core-humanoid.glb.';
+      }
+      throw new Error('The required CORE humanoid GLB could not be initialized.', { cause: error });
+    }
+    if (!playerRoot || !playerVisualRoot) {
+      throw new Error('The required CORE humanoid GLB did not create a player avatar.');
     }
 
     groundPosition = env.spawnPosition.clone();

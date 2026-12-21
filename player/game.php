@@ -73,7 +73,7 @@ if ($multiplayerPublicUrl !== '') {
   <link rel="stylesheet" href="<?= htmlspecialchars($base, ENT_QUOTES, 'UTF-8') ?>/player.css?v=<?= rawurlencode((string)$releaseVersion) ?>">
   <link rel="stylesheet" href="<?= htmlspecialchars($base, ENT_QUOTES, 'UTF-8') ?>/system-view.css?v=<?= rawurlencode((string)$releaseVersion) ?>">
   <link rel="stylesheet" href="<?= htmlspecialchars($base, ENT_QUOTES, 'UTF-8') ?>/../assets/borderless.css?v=<?= rawurlencode((string)$releaseVersion) ?>">
-  <script src="https://cdn.babylonjs.com/9.40.0/babylon.js"></script>
+  <script src="https://cdn.babylonjs.com/v9.40.0/babylon.js"></script>
   <script defer src="https://unpkg.com/colyseus.js@0.16.22/dist/colyseus.js" onerror="window.CORE_COLYSEUS_SDK_ERROR=true"></script>
   <script>window.CORE_BOOT = <?= json_encode(['universe' => $playerUniverse, 'character' => $selectedCharacter, 'characterId' => $selectedCharacterId, 'initialSystemId' => (string)($selectedCharacter['current_system_id'] ?? $selectedCharacter['location']['system_id'] ?? ''), 'currentConstellationId' => (string)($selectedCharacter['current_constellation_id'] ?? $selectedCharacter['location']['constellation_id'] ?? ''), 'multiplayerUrl' => $multiplayerPublicUrl, 'canShareUniverse' => $canShareActiveUniverse], JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES) ?>;</script>
   <script>

@@ -1,47 +1,27 @@
 (() => {
   'use strict';
-
   const byId = id => document.getElementById(id);
-  if (!window.BABYLON) {
-    window.CORE_SYSTEM_VIEW = { open() {
-      const fallback = byId('systemViewFallback');
-      if (fallback) { fallback.classList.remove('hidden'); fallback.textContent = 'Babylon.js is unavailable. Check network access to the Babylon.js CDN.'; }
-    }, close() {} };
-    return;
-  }
   const view = {
-    engine: null,
-    scene: null,
-    canvas: null,
-    activeSystemId: null,
-    planetMeshes: new Map(),
-    moonEntries: [],
-    resizeHandler: null,
-    observer: null,
-    hoveredWorldId: null
+    lifecycle: null, scene: null, camera: null, canvas: null,
+    activeSystemId: null, planetMeshes: new Map(), moonEntries: [],
+    resizeHandler: null, observer: null, frame: 0, startTime: 0,
+    pointer: null, dragged: false, target: null, radius: 24,
+    theta: -Math.PI / 2.25, phi: Math.PI / 2.75, raycaster: null,
+    disposed: false
   };
-
   const palettes = {
-    gas_giant: new BABYLON.Color3(.76, .48, .27),
-    asteroid: new BABYLON.Color3(.48, .49, .46),
-    airless: new BABYLON.Color3(.57, .59, .62),
-    exotic: new BABYLON.Color3(.55, .39, .78),
-    ocean: new BABYLON.Color3(.18, .47, .78),
-    desert: new BABYLON.Color3(.76, .57, .32),
-    large_terrestrial: new BABYLON.Color3(.35, .63, .42),
-    temperate: new BABYLON.Color3(.25, .65, .53)
+    gas_giant: 0xc27b45, asteroid: 0x7d8078, airless: 0x92979e,
+    exotic: 0x8c63c7, ocean: 0x2e78c7, desert: 0xc29252,
+    large_terrestrial: 0x599f6b, temperate: 0x40a688
   };
-
-  function display(value) {
-    return value === undefined || value === null || value === '' ? '—' : String(value);
-  }
-
+  const display = value => value === undefined || value === null || value === '' ? '—' : String(value);
+  const three = () => window.CORE_THREE_RENDERER?.THREE;
   function selectWorld(world) {
+    if (!world) return;
     window.CORE_SELECTED_WORLD = world;
     window.dispatchEvent(new CustomEvent('core:world-selected', { detail: { world } }));
     byId('systemWorldName').textContent = world.name || world.id || 'Unnamed world';
-    byId('systemWorldDescription').textContent =
-      `${String(world.type || 'unknown').replaceAll('_', ' ')} world · Generated from the universe seed.`;
+    byId('systemWorldDescription').textContent = `${String(world.type || 'unknown').replaceAll('_', ' ')} world · Generated from the universe seed.`;
     byId('systemWorldType').textContent = String(world.type || 'unknown').replaceAll('_', ' ');
     byId('systemWorldSystemSeed').textContent = display(world.system_seed);
     byId('systemWorldSeed').textContent = display(world.seed);
@@ -52,87 +32,113 @@
     byId('systemWorldHydrographics').textContent = display(world.hydrographics);
     byId('systemWorldPopulation').textContent = display(world.population);
     byId('systemWorldTech').textContent = display(world.tech_level);
-
     view.planetMeshes.forEach((mesh, id) => {
       const material = mesh.material;
-      if (material && material.emissiveColor) {
-        material.emissiveColor = id === world.id
-          ? new BABYLON.Color3(.22, .19, .06)
-          : new BABYLON.Color3(.025, .035, .045);
-      }
+      if (material?.emissive) material.emissive.setHex(id === world.id ? 0x4b3d12 : 0x080b10);
     });
   }
-
-  function makeBodyLabel(name, subtitle, parent, scene, meshName, width = 3.5) {
-    const texture = new BABYLON.DynamicTexture(`${meshName}-texture`, { width: 512, height: 128 }, scene, false);
-    texture.hasAlpha = true;
-    texture.vScale = -1;
-    texture.vOffset = 1;
-    const context = texture.getContext();
-    context.clearRect(0, 0, 512, 128);
-    context.textAlign = 'center';
-    context.font = 'bold 38px Arial';
-    context.fillStyle = '#f3f8ff';
-    context.shadowColor = '#07111d';
-    context.shadowBlur = 10;
-    context.fillText(String(name || ''), 256, 53);
-    context.font = '24px Arial';
-    context.fillStyle = '#b7d0e2';
-    context.fillText(String(subtitle || ''), 256, 96);
-    texture.update(false);
-    const plane = BABYLON.MeshBuilder.CreatePlane(meshName, { width, height: width * .28 }, scene);
-    plane.parent = parent;
-    plane.position.y = Math.max(.7, parent.getBoundingInfo().boundingSphere.radius * 1.65);
-    plane.billboardMode = BABYLON.Mesh.BILLBOARDMODE_ALL;
-    const material = new BABYLON.StandardMaterial(`${meshName}-material`, scene);
-    material.diffuseTexture = texture;
-    material.opacityTexture = texture;
-    material.emissiveColor = BABYLON.Color3.White();
-    material.disableLighting = true;
-    material.backFaceCulling = false;
-    material.disableDepthWrite = true;
-    material.depthFunction = BABYLON.Engine.ALWAYS;
-    plane.material = material;
-    plane.renderingGroupId = 2;
-    plane.isPickable = false;
-    return plane;
+  function makeLabel(name, subtitle, parent, width = 3.5) {
+    const THREE = three();
+    const canvas = document.createElement('canvas');
+    canvas.width = 512; canvas.height = 128;
+    const ctx = canvas.getContext('2d');
+    ctx.clearRect(0, 0, 512, 128);
+    ctx.textAlign = 'center'; ctx.font = 'bold 38px Arial';
+    ctx.fillStyle = '#f3f8ff'; ctx.shadowColor = '#07111d'; ctx.shadowBlur = 10;
+    ctx.fillText(String(name || ''), 256, 53);
+    ctx.font = '24px Arial'; ctx.fillStyle = '#b7d0e2';
+    ctx.fillText(String(subtitle || ''), 256, 96);
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    const material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthWrite: false, depthTest: false });
+    const sprite = new THREE.Sprite(material);
+    sprite.scale.set(width, width * .28, 1);
+    sprite.position.y = Math.max(.7, parent.userData.bodyRadius * 1.65);
+    parent.add(sprite);
+    return sprite;
   }
-
-  function makeMaterial(name, diffuse, emissive, scene) {
-    const material = new BABYLON.StandardMaterial(name, scene);
-    material.diffuseColor = diffuse;
-    material.emissiveColor = emissive;
-    material.specularColor = new BABYLON.Color3(.2, .22, .25);
-    material.specularPower = 24;
-    return material;
-  }
-
   function clear() {
+    if (view.frame) cancelAnimationFrame(view.frame);
+    view.frame = 0;
+    view.observer?.disconnect(); view.observer = null;
     if (view.resizeHandler) window.removeEventListener('resize', view.resizeHandler);
-    if (view.observer) view.observer.disconnect();
-    if (view.engine) {
-      view.engine.stopRenderLoop();
-      view.engine.dispose();
+    if (view.canvas) {
+      view.canvas.removeEventListener('pointerdown', onPointerDown);
+      view.canvas.removeEventListener('pointermove', onPointerMove);
+      view.canvas.removeEventListener('pointerup', onPointerUp);
+      view.canvas.removeEventListener('pointercancel', onPointerUp);
+      view.canvas.removeEventListener('wheel', onWheel);
     }
-    view.engine = null;
-    view.scene = null;
-    view.canvas = null;
-    view.resizeHandler = null;
-    view.observer = null;
-    view.planetMeshes.clear();
-    view.moonEntries = [];
-    view.activeSystemId = null;
-    view.hoveredWorldId = null;
-    const hoverLabel = byId('systemViewHoverLabel'); if (hoverLabel) hoverLabel.classList.add('hidden');
+    view.lifecycle?.dispose();
+    view.lifecycle = null; view.scene = null; view.camera = null; view.canvas = null;
+    view.planetMeshes.clear(); view.moonEntries = []; view.activeSystemId = null;
+    view.pointer = null; view.raycaster = null;
+    byId('systemViewHoverLabel')?.classList.add('hidden');
   }
-
+  function updateCamera() {
+    if (!view.camera || !view.target) return;
+    const sinPhi = Math.sin(view.phi);
+    view.camera.position.set(
+      view.target.x + view.radius * sinPhi * Math.cos(view.theta),
+      view.target.y + view.radius * Math.cos(view.phi),
+      view.target.z + view.radius * sinPhi * Math.sin(view.theta)
+    );
+    view.camera.lookAt(view.target);
+  }
+  function onPointerDown(event) {
+    if (event.button !== 0 && event.button !== 2) return;
+    view.pointer = { x: event.clientX, y: event.clientY, button: event.button };
+    view.dragged = false;
+    view.canvas.setPointerCapture?.(event.pointerId);
+  }
+  function onPointerMove(event) {
+    if (!view.pointer) return;
+    const dx = event.clientX - view.pointer.x, dy = event.clientY - view.pointer.y;
+    if (Math.hypot(dx, dy) > 4) view.dragged = true;
+    if (view.dragged) {
+      if (view.pointer.button === 2) {
+        const right = new (three().Vector3)().setFromMatrixColumn(view.camera.matrix, 0);
+        const up = new (three().Vector3)().setFromMatrixColumn(view.camera.matrix, 1);
+        const factor = view.radius * .0018;
+        view.target.addScaledVector(right, -dx * factor).addScaledVector(up, dy * factor);
+      } else {
+        view.theta -= dx * .006;
+        view.phi = Math.max(.12, Math.min(Math.PI - .12, view.phi + dy * .006));
+      }
+      updateCamera();
+    }
+    view.pointer.x = event.clientX; view.pointer.y = event.clientY;
+  }
+  function onPointerUp(event) {
+    if (!view.pointer) return;
+    const wasDragged = view.dragged;
+    view.pointer = null;
+    if (!wasDragged && event.type === 'pointerup') {
+      const rect = view.canvas.getBoundingClientRect();
+      const pointer = new (three().Vector2)(
+        ((event.clientX - rect.left) / rect.width) * 2 - 1,
+        -((event.clientY - rect.top) / rect.height) * 2 + 1
+      );
+      view.raycaster.setFromCamera(pointer, view.camera);
+      const hits = view.raycaster.intersectObjects([...view.planetMeshes.values(), ...view.moonEntries.map(entry => entry.mesh)], false);
+      const world = hits[0]?.object?.userData.world || hits[0]?.object?.userData.parentWorld;
+      if (world) selectWorld(world);
+    }
+    setTimeout(() => { view.dragged = false; }, 0);
+  }
+  function onWheel(event) {
+    event.preventDefault();
+    view.radius = Math.max(7, Math.min(75, view.radius * Math.exp(event.deltaY * .001)));
+    updateCamera();
+  }
   function open(system) {
-    if (!window.BABYLON) {
-      byId('systemViewFallback').classList.remove('hidden');
-      byId('systemViewFallback').textContent = 'Babylon.js is unavailable. Check network access to the Babylon.js CDN.';
+    const THREE = three();
+    if (!THREE || !window.CORE_THREE_RENDERER?.create) {
+      const fallback = byId('systemViewFallback');
+      fallback?.classList.remove('hidden');
+      if (fallback) fallback.textContent = 'Three.js renderer is still loading. Please try opening the System View again.';
       return;
     }
-
     const canvas = byId('systemViewCanvas');
     if (!canvas) return;
     const worlds = Array.isArray(system.worlds) ? system.worlds : [];
@@ -141,209 +147,105 @@
     view.activeSystemId = system.id || system.name || 'system';
     byId('systemViewSeed').textContent = display(system.seed || worlds[0]?.system_seed);
     byId('systemViewFallback').classList.add('hidden');
-
     try {
-      view.engine = new BABYLON.Engine(canvas, true, {
-        preserveDrawingBuffer: true,
-        stencil: true,
-        adaptToDeviceRatio: true
-      });
-      view.scene = new BABYLON.Scene(view.engine);
-      window.CORE_DIAGNOSTICS?.captureScene(view.scene, 'system-view');
-      view.scene.clearColor = new BABYLON.Color4(.018, .035, .058, 1);
-
-      const camera = new BABYLON.ArcRotateCamera(
-        'system-camera',
-        -Math.PI / 2.25,
-        Math.PI / 2.75,
-        24,
-        BABYLON.Vector3.Zero(),
-        view.scene
+      const lifecycle = window.CORE_THREE_RENDERER.create(canvas, { background: 0x050a13, autoRender: false });
+      view.lifecycle = lifecycle; view.scene = lifecycle.scene; view.camera = lifecycle.camera;
+      view.scene.background = new THREE.Color(0x050a13);
+      view.camera.fov = 52; view.camera.near = .01; view.camera.far = 500;
+      view.camera.updateProjectionMatrix();
+      view.target = new THREE.Vector3(0, 0, 0);
+      view.radius = 24; view.theta = -Math.PI / 2.25; view.phi = Math.PI / 2.75;
+      view.raycaster = new THREE.Raycaster();
+      const ambient = new THREE.HemisphereLight(0xc8dcff, 0x202633, .72);
+      view.scene.add(ambient);
+      const starLight = new THREE.PointLight(0xffd09a, 220, 160, 1.6);
+      starLight.position.set(0, 0, 0); view.scene.add(starLight);
+      const star = new THREE.Mesh(
+        new THREE.SphereGeometry(1.125, 32, 24),
+        new THREE.MeshBasicMaterial({ color: 0xffa34b })
       );
-      camera.lowerRadiusLimit = 7;
-      camera.upperRadiusLimit = 75;
-      camera.wheelDeltaPercentage = .012;
-      camera.panningSensibility = 55;
-      camera.useCtrlForPanning = false;
-      camera.panningMouseButton = 2;
-      camera.attachControl(canvas, true);
-
-      const ambient = new BABYLON.HemisphericLight('system-ambient', new BABYLON.Vector3(0, 1, 0), view.scene);
-      ambient.intensity = .72;
-      const key = new BABYLON.PointLight('system-starlight', BABYLON.Vector3.Zero(), view.scene);
-      key.intensity = 1.8;
-      key.range = 100;
-
-      const star = BABYLON.MeshBuilder.CreateSphere('system-primary-star', {
-        diameter: 2.25,
-        segments: 32
-      }, view.scene);
-      const starMaterial = makeMaterial(
-        'system-star-material',
-        new BABYLON.Color3(.95, .58, .22),
-        new BABYLON.Color3(1, .42, .08),
-        view.scene
+      star.name = 'system-primary-star'; view.scene.add(star);
+      const glow = new THREE.Mesh(
+        new THREE.SphereGeometry(1.42, 24, 16),
+        new THREE.MeshBasicMaterial({ color: 0xff7028, transparent: true, opacity: .12, side: THREE.BackSide, depthWrite: false })
       );
-      star.material = starMaterial;
-      star.isPickable = false;
-
-      const glow = BABYLON.MeshBuilder.CreateSphere('system-star-glow', {
-        diameter: 2.65,
-        segments: 24
-      }, view.scene);
-      const glowMaterial = new BABYLON.StandardMaterial('system-star-glow-material', view.scene);
-      glowMaterial.emissiveColor = new BABYLON.Color3(.95, .38, .08);
-      glowMaterial.alpha = .12;
-      glowMaterial.disableLighting = true;
-      glow.material = glowMaterial;
-      glow.isPickable = false;
-
-      const orbitalLayout = window.CORE_ORBITS
-        ? window.CORE_ORBITS.layout(worlds, 4.0, 23.0)
-        : [];
+      star.add(glow);
+      const orbitalLayout = window.CORE_ORBITS ? window.CORE_ORBITS.layout(worlds, 4.0, 23.0) : [];
       const planetEntries = [];
-
       orbitalLayout.forEach((entry, index) => {
-        const world = entry.world;
-        const orbitRadius = entry.radius;
-        // Current world records define orbital order, not inclination or
-        // eccentricity. Render consistent coplanar paths instead of inventing
-        // a different tilted plane for every planet.
-        const orbitPath = [];
+        const world = entry.world, orbitRadius = entry.radius;
+        const orbitPoints = [];
         for (let point = 0; point <= 256; point++) {
-          const angle = (point / 256) * Math.PI * 2;
-          orbitPath.push(new BABYLON.Vector3(
-            Math.cos(angle) * orbitRadius,
-            0,
-            Math.sin(angle) * orbitRadius
-          ));
+          const angle = point / 256 * Math.PI * 2;
+          orbitPoints.push(new THREE.Vector3(Math.cos(angle) * orbitRadius, 0, Math.sin(angle) * orbitRadius));
         }
-        const orbit = BABYLON.MeshBuilder.CreateTube(`orbit-${index}`, {
-          path: orbitPath,
-          radius: .018,
-          tessellation: 8,
-          cap: BABYLON.Mesh.NO_CAP,
-          updatable: false
-        }, view.scene);
-        orbit.material = makeMaterial(
-          `orbit-material-${index}`,
-          new BABYLON.Color3(.12, .22, .3),
-          new BABYLON.Color3(.07, .15, .22),
-          view.scene
-        );
-        orbit.isPickable = false;
-
+        const orbit = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(orbitPoints),
+          new THREE.LineBasicMaterial({ color: 0x263b4d, transparent: true, opacity: .8 }));
+        orbit.name = `orbit-${index}`; view.scene.add(orbit);
         const sizeValue = Math.max(0, Math.min(10, Number(world.size) || 3));
-        const baseRadius = world.type === 'gas_giant'
-          ? .55 + sizeValue * .055
-          : .2 + sizeValue * .045;
-        const planet = BABYLON.MeshBuilder.CreateSphere(`world-${world.id || index}`, {
-          diameter: baseRadius * 2,
-          segments: 24
-        }, view.scene);
-        planet.position = new BABYLON.Vector3(
-          Math.cos(entry.phase) * orbitRadius,
-          0,
-          Math.sin(entry.phase) * orbitRadius
-        );
-        const color = palettes[world.type] || palettes.temperate;
-        planet.material = makeMaterial(
-          `world-material-${index}`,
-          color,
-          new BABYLON.Color3(.025, .035, .045),
-          view.scene
-        );
-        planet.metadata = { world };
-        view.planetMeshes.set(world.id, planet);
-        makeBodyLabel(world.name || `World ${String(index + 1).padStart(2, '0')}`, `UWP ${world.uwp || '—'}`, planet, view.scene, `world-label-${index}`, 4.2);
-        planetEntries.push({ mesh: planet, phase: entry.phase, radius: orbitRadius, world, speed: entry.angularSpeed });
-
-        // Natural satellites are rendered as child-orbiting bodies. Their real
-        // orbital radii are compressed for legibility at system-view scale.
+        const bodyRadius = world.type === 'gas_giant' ? .55 + sizeValue * .055 : .2 + sizeValue * .045;
+        const material = new THREE.MeshStandardMaterial({
+          color: palettes[world.type] || palettes.temperate, roughness: .88, metalness: .02,
+          emissive: 0x080b10, emissiveIntensity: 1
+        });
+        const planet = new THREE.Mesh(new THREE.SphereGeometry(bodyRadius, 28, 20), material);
+        planet.position.set(Math.cos(entry.phase) * orbitRadius, 0, Math.sin(entry.phase) * orbitRadius);
+        planet.userData = { world, bodyRadius }; planet.name = `world-${world.id || index}`;
+        view.scene.add(planet); view.planetMeshes.set(world.id, planet);
+        makeLabel(world.name || `World ${String(index + 1).padStart(2, '0')}`, `UWP ${world.uwp || '—'}`, planet, 4.2);
+        planetEntries.push({ mesh: planet, phase: entry.phase, radius: orbitRadius, speed: entry.angularSpeed });
         const moons = Array.isArray(world.moons) ? world.moons : [];
         moons.forEach((moon, moonIndex) => {
           if (!moon || typeof moon !== 'object') return;
-          const satelliteOrbitRadius = baseRadius * Math.max(1.8, Math.min(4.5,
+          const satelliteOrbitRadius = bodyRadius * Math.max(1.8, Math.min(4.5,
             (Number(moon.orbital_radius_planet_radii) || (2.2 + moonIndex * .7)) * .12));
           const satellitePhase = (Number(moon.phase_degrees) || 0) * Math.PI / 180;
-          const satellitePath = [];
+          const orbitPoints = [];
           for (let point = 0; point <= 64; point++) {
-            const angle = (point / 64) * Math.PI * 2;
-            satellitePath.push(new BABYLON.Vector3(
-              Math.cos(angle) * satelliteOrbitRadius, 0,
-              Math.sin(angle) * satelliteOrbitRadius
-            ));
+            const angle = point / 64 * Math.PI * 2;
+            orbitPoints.push(new THREE.Vector3(Math.cos(angle) * satelliteOrbitRadius, 0, Math.sin(angle) * satelliteOrbitRadius));
           }
-          const satelliteOrbit = BABYLON.MeshBuilder.CreateTube(
-            `moon-orbit-${index}-${moonIndex}`, {
-              path: satellitePath, radius: .009, tessellation: 6,
-              cap: BABYLON.Mesh.NO_CAP, updatable: false
-            }, view.scene
-          );
-          const orbitMaterial = new BABYLON.StandardMaterial(`moon-orbit-material-${index}-${moonIndex}`, view.scene);
-          orbitMaterial.disableLighting = true;
-          orbitMaterial.emissiveColor = new BABYLON.Color3(.16, .23, .29);
-          orbitMaterial.alpha = .72;
-          satelliteOrbit.material = orbitMaterial;
-          satelliteOrbit.parent = planet;
-          satelliteOrbit.isPickable = false;
-
+          const satelliteOrbit = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(orbitPoints),
+            new THREE.LineBasicMaterial({ color: 0x344654, transparent: true, opacity: .72 }));
+          satelliteOrbit.position.copy(planet.position); view.scene.add(satelliteOrbit);
           const satelliteDiameter = Math.max(.16, Math.min(.27,
-            baseRadius * (.12 + Math.sqrt(Math.max(0, Number(moon.diameter_km) || 500)) / 500)));
-          const satellite = BABYLON.MeshBuilder.CreateSphere(`moon-${index}-${moonIndex}`, {
-            diameter: satelliteDiameter, segments: 16
-          }, view.scene);
-          const satelliteMaterial = new BABYLON.StandardMaterial(`moon-material-${index}-${moonIndex}`, view.scene);
-          satelliteMaterial.diffuseColor = new BABYLON.Color3(.72, .76, .82);
-          satelliteMaterial.emissiveColor = new BABYLON.Color3(.48, .55, .68);
-          satelliteMaterial.specularColor = BABYLON.Color3.Black();
-          satellite.material = satelliteMaterial;
-          satellite.metadata = { moon, parentWorld: world, moonIndex };
-          satellite.isPickable = true;
-          makeBodyLabel(moon.name || `Moon ${moonIndex + 1}`, `of ${world.name || world.id}`, satellite, view.scene, `moon-label-${index}-${moonIndex}`, 2.8);
+            bodyRadius * (.12 + Math.sqrt(Math.max(0, Number(moon.diameter_km) || 500)) / 500)));
+          const satellite = new THREE.Mesh(new THREE.SphereGeometry(satelliteDiameter / 2, 16, 12),
+            new THREE.MeshStandardMaterial({ color: 0xb8c2cf, emissive: 0x202b3b, roughness: .92 }));
+          satellite.userData = { moon, parentWorld: world };
+          view.scene.add(satellite);
+          makeLabel(moon.name || `Moon ${moonIndex + 1}`, `of ${world.name || world.id}`, satellite, 2.8);
           view.moonEntries.push({
-            mesh: satellite, parent: planet, orbitRadius: satelliteOrbitRadius,
-            phase: satellitePhase, speed: (Math.PI * 2) / Math.max(30, Number(moon.orbital_period_hours) || 120) * 2.5,
+            mesh: satellite, parent: planet, orbitRadius: satelliteOrbitRadius, orbit: satelliteOrbit,
+            phase: satellitePhase,
+            speed: (Math.PI * 2) / Math.max(30, Number(moon.orbital_period_hours) || 120) * 2.5,
             inclination: (Number(moon.inclination_degrees) || 0) * Math.PI / 180
           });
         });
-
         if (world.type === 'gas_giant') {
-          const band = BABYLON.MeshBuilder.CreateTorus(`world-band-${index}`, {
-            diameter: baseRadius * 2.15,
-            thickness: Math.max(.035, baseRadius * .12),
-            tessellation: 48
-          }, view.scene);
-          band.parent = planet;
-          band.rotation.x = .45;
-          band.material = makeMaterial(
-            `world-band-material-${index}`,
-            new BABYLON.Color3(.84, .66, .45),
-            new BABYLON.Color3(.12, .075, .035),
-            view.scene
-          );
-          band.isPickable = false;
+          const band = new THREE.Mesh(new THREE.TorusGeometry(bodyRadius * 1.08, Math.max(.035, bodyRadius * .06), 8, 48),
+            new THREE.MeshStandardMaterial({ color: 0xd6a878, roughness: .95 }));
+          band.rotation.x = .45; planet.add(band);
         }
       });
-
-      // Hover highlighting/tooltips are intentionally disabled until pointer
-      // picking is reliable across canvas sizing and overlays. Click selection
-      // remains available so the system view keeps its primary interaction.
       const hoverLabel = byId('systemViewHoverLabel');
       hoverLabel?.classList.add('hidden');
-      view.hoveredWorldId = null;
-      canvas.addEventListener('pointerleave', () => hoverLabel?.classList.add('hidden'));
-      view.scene.onPointerObservable.add(pointerInfo => {
-        if (pointerInfo.type !== BABYLON.PointerEventTypes.POINTERPICK) return;
-        const picked = pointerInfo.pickInfo?.pickedMesh;
-        const world = picked?.metadata?.world || picked?.metadata?.parentWorld;
-        if (world) selectWorld(world);
-      });
-
+      canvas.addEventListener('pointerdown', onPointerDown);
+      canvas.addEventListener('pointermove', onPointerMove);
+      canvas.addEventListener('pointerup', onPointerUp);
+      canvas.addEventListener('pointercancel', onPointerUp);
+      canvas.addEventListener('wheel', onWheel, { passive: false });
+      view.resizeHandler = () => lifecycle.resize();
+      window.addEventListener('resize', view.resizeHandler);
+      if ('ResizeObserver' in window) {
+        view.observer = new ResizeObserver(() => lifecycle.resize());
+        view.observer.observe(canvas.parentElement);
+      }
+      updateCamera();
       const started = performance.now();
-      view.engine.runRenderLoop(() => {
-        if (!view.scene || view.scene.isDisposed) return;
-        const elapsed = (performance.now() - started) / 1000;
+      const animate = time => {
+        if (!view.lifecycle || view.lifecycle.isDisposed) return;
+        const elapsed = (time - started) / 1000;
         planetEntries.forEach(entry => {
           const angle = entry.phase + elapsed * entry.speed;
           entry.mesh.position.x = Math.cos(angle) * entry.radius;
@@ -354,26 +256,20 @@
           const angle = entry.phase + elapsed * entry.speed;
           entry.mesh.position.set(
             entry.parent.position.x + Math.cos(angle) * entry.orbitRadius,
-            Math.sin(angle) * Math.sin(entry.inclination) * entry.orbitRadius,
+            entry.parent.position.y + Math.sin(angle) * Math.sin(entry.inclination) * entry.orbitRadius,
             entry.parent.position.z + Math.sin(angle) * Math.cos(entry.inclination) * entry.orbitRadius
           );
+          entry.orbit.position.copy(entry.parent.position);
         });
         star.rotation.y += .0008;
-        view.scene.render();
-      });
-
-      view.resizeHandler = () => view.engine?.resize();
-      window.addEventListener('resize', view.resizeHandler);
-      if ('ResizeObserver' in window) {
-        view.observer = new ResizeObserver(() => view.engine?.resize());
-        view.observer.observe(canvas.parentElement);
-      }
-      requestAnimationFrame(() => view.engine?.resize());
-
+        lifecycle.render(time);
+        view.frame = requestAnimationFrame(animate);
+      };
+      view.frame = requestAnimationFrame(animate);
+      lifecycle.resize();
       byId('systemViewLegend').textContent = worlds.length
-        ? `${worlds.length} generated worlds · Shared coplanar orbital layout · Select a planet for its UWP profile · Drag to rotate · Right-drag to pan · Scroll to zoom.`
+        ? `${worlds.length} generated worlds · Shared coplanar orbital layout · Select a planet for its UWP profile · Drag to orbit · Right-drag to pan · Scroll to zoom.`
         : 'No generated worlds are recorded for this system.';
-
       if (worlds.length) selectWorld(worlds[0]);
       else {
         byId('systemWorldName').textContent = 'No worlds generated';
@@ -387,7 +283,6 @@
       byId('systemViewFallback').textContent = `3D system view could not initialize: ${error.message || error}`;
     }
   }
-
   window.CORE_SYSTEM_VIEW = { open, close: clear, select: selectWorld, get activeSystemId() { return view.activeSystemId; } };
   window.addEventListener('pagehide', clear, { once: true });
 })();

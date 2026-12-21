@@ -999,11 +999,13 @@
                 }, { isPickable: false, layerMask: 0x0FFFFFFF });
               }
             } catch (geometryError) {
-              localWaterMesh.setEnabled(false);
+              if (planetaryThree) localWaterMesh.visible = false;
+              else localWaterMesh.setEnabled(false);
               console.error('CORE local water geometry rejected before GPU commit.', geometryError);
             }
           } else {
-            localWaterMesh.setEnabled(false);
+            if (planetaryThree) localWaterMesh.visible = false;
+            else localWaterMesh.setEnabled(false);
             console.info('CORE local water mesh skipped: no water polygons in this terrain patch.', {
               positionCount: waterPositions.length, indexCount: waterIndices.length,
               hydrographicsFraction, waterClipThreshold
@@ -1557,6 +1559,28 @@
     waterUpdateAccumulator += frameDelta;
     // The close-range shader is time-uniform driven and must update every
     // rendered frame. Only the distant CPU-deformed ocean needs throttling.
+    if (planetaryThree) {
+      if (waterUpdateAccumulator < 0.18) return;
+      waterUpdateAccumulator = 0;
+      const geometry = waterMesh.geometry;
+      const attribute = geometry.getAttribute('position');
+      const positions = attribute.array;
+      for (let index = 0; index < waterBaseNormals.length; index += 3) {
+        const nx = waterBaseNormals[index], ny = waterBaseNormals[index + 1], nz = waterBaseNormals[index + 2];
+        const broad = Math.sin(nx * 9 + nz * 7 + waterPhase * 0.8) * Math.sin(ny * 8 - nz * 5 + waterPhase * 0.55);
+        const cross = Math.sin(nx * 17 - ny * 11 + nz * 13 + waterPhase * 1.15);
+        const long = Math.sin(ny * 4.5 + nz * 3.5 - waterPhase * 0.32);
+        const wave = (broad * 0.052 + cross * 0.026 + long * 0.014) * waterWaveWeights[index / 3];
+        const radius = planetRadius + 0.025 + wave;
+        positions[index] = nx * radius;
+        positions[index + 1] = ny * radius;
+        positions[index + 2] = nz * radius;
+      }
+      attribute.needsUpdate = true;
+      geometry.computeVertexNormals();
+      geometry.computeBoundingSphere();
+      return;
+    }
     if (localWaterMesh && localWaterMesh.material && localWaterMesh.material.setFloat) {
       const material = localWaterMesh.material;
       material.setFloat('time', waterPhase * 1.65);
@@ -1612,6 +1636,48 @@
     // The planet-wide mesh is a distant fallback; the high-resolution local
     // patch supplies close terrain. Avoid a needlessly dense 512-segment sphere.
     const segments = 128;
+    const THREE = window.CORE_THREE_RENDERER?.THREE;
+    if (scene?.isScene && THREE?.SphereGeometry) {
+      planetaryThree = THREE;
+      const sphere = new THREE.SphereGeometry(planetRadius, segments, segments);
+      const positionAttribute = sphere.getAttribute('position');
+      const positions = positionAttribute.array;
+      const colors = new Float32Array(positionAttribute.count * 4);
+      for (let vertex = 0; vertex < positionAttribute.count; vertex++) {
+        const offset = vertex * 3;
+        const normal = new PlanetVector3(positions[offset], positions[offset + 1], positions[offset + 2]).normalize();
+        const surface = surfaceAtNormal(normal, false);
+        const radius = planetRadius + surface.elevation;
+        positions[offset] = normal.x * radius;
+        positions[offset + 1] = normal.y * radius;
+        positions[offset + 2] = normal.z * radius;
+        const colorOffset = vertex * 4;
+        colors[colorOffset] = surface.color[0];
+        colors[colorOffset + 1] = surface.color[1];
+        colors[colorOffset + 2] = surface.color[2];
+        colors[colorOffset + 3] = 1;
+      }
+      positionAttribute.needsUpdate = true;
+      sphere.setAttribute('color', new THREE.Float32BufferAttribute(colors, 4));
+      sphere.computeVertexNormals();
+      sphere.computeBoundingSphere();
+      const mesh = new THREE.Mesh(sphere, new THREE.MeshStandardMaterial({
+        color: 0xffffff, vertexColors: true, roughness: 0.96, metalness: 0.01, side: THREE.DoubleSide
+      }));
+      mesh.name = 'core-planetary-terrain';
+      mesh.frustumCulled = false;
+      scene.add(mesh);
+      surfaceMesh = mesh;
+      createWaterSurface(scene);
+      const spawnSurface = surfaceAtNormal(spawnNormal, true);
+      if (spawnSurface.water) throw new Error('The selected character spawn is classified as water; refusing to place the character underwater.');
+      const spawnRadius = planetRadius + spawnSurface.elevation;
+      if (!Number.isFinite(spawnRadius) || spawnRadius <= 0) throw new Error('The selected character spawn produced an invalid planetary radius.');
+      const spawn = spawnNormal.scale(spawnRadius);
+      createLocalPatch(scene, spawn);
+      updateLocalPatch(spawn, true);
+      return { mesh, localPatch: localPatchMesh, spawnHeight: spawn.y, centerHex: spawnHex, radius: planetRadius, bounds: null };
+    }
     const mesh = BABYLON.MeshBuilder.CreateSphere('core-planetary-terrain', {
       diameter: planetRadius * 2, segments, updatable: true
     }, scene);
@@ -1717,9 +1783,10 @@
       const startedAt = performance.now();
       return new Promise((resolve, reject) => {
         const check = () => {
-          const ready = Boolean(localPatchCenter && localPatchMesh?.isEnabled() && localPatchMesh?.isVisible
-            && (localPatchMesh.getTotalVertices?.() || 0) > 0
-            && (localPatchMesh.getIndices?.()?.length || 0) >= 3);
+          const ready = planetaryThree
+            ? Boolean(localPatchCenter && localPatchMesh?.visible && (localPatchMesh.geometry?.getAttribute('position')?.count || 0) > 0 && (localPatchMesh.geometry?.index?.count || 0) >= 3)
+            : Boolean(localPatchCenter && localPatchMesh?.isEnabled() && localPatchMesh?.isVisible
+              && (localPatchMesh.getTotalVertices?.() || 0) > 0 && (localPatchMesh.getIndices?.()?.length || 0) >= 3);
           if (ready) { resolve({ vertices: localPatchMesh.getTotalVertices(), triangles: localPatchMesh.getIndices().length / 3 }); return; }
           if (performance.now() - startedAt >= timeoutMs) {
             reject(new Error('Detailed planetary terrain did not become render-ready before the startup timeout.'));
@@ -1730,8 +1797,10 @@
         check();
       });
     },
-    get isLocalTerrainReady() { return Boolean(localPatchCenter && localPatchMesh?.isEnabled() && localPatchMesh?.isVisible
-      && (localPatchMesh.getTotalVertices?.() || 0) > 0 && (localPatchMesh.getIndices?.()?.length || 0) >= 3); },
+    get isLocalTerrainReady() { return planetaryThree
+      ? Boolean(localPatchCenter && localPatchMesh?.visible && (localPatchMesh.geometry?.getAttribute('position')?.count || 0) > 0 && (localPatchMesh.geometry?.index?.count || 0) >= 3)
+      : Boolean(localPatchCenter && localPatchMesh?.isEnabled() && localPatchMesh?.isVisible
+        && (localPatchMesh.getTotalVertices?.() || 0) > 0 && (localPatchMesh.getIndices?.()?.length || 0) >= 3); },
     get spawnPosition() { const surface = surfaceAtNormal(spawnNormal, true); return spawnNormal.scale(planetRadius + surface.elevation + SURFACE_SUPPORT_OFFSET_KM); },
     get spawnHex() { return spawnHex; },
     get geography() { return planetaryGeography; },

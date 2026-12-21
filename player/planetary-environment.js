@@ -35,6 +35,7 @@
   let spawnHex = null;
   let planetRadius = 6400;
   let surfaceMesh = null;
+  let planetaryThree = null;
   let waterMesh = null;
   let waterBaseNormals = null;
   let waterWaveWeights = null;
@@ -1464,6 +1465,24 @@
       return;
     }
 
+    if (planetaryThree) {
+      const THREE = planetaryThree;
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geometry.setAttribute('color', new THREE.Float32BufferAttribute(colors, 4));
+      geometry.setIndex(indices);
+      geometry.setAttribute('normal', new THREE.Float32BufferAttribute(computeGeometryNormals(positions, indices), 3));
+      geometry.computeBoundingSphere();
+      const material = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.24, metalness: 0.08, transparent: true, opacity: 0.82, side: THREE.DoubleSide });
+      const water = new THREE.Mesh(geometry, material);
+      water.name = 'core-low-poly-ocean';
+      water.frustumCulled = false;
+      scene.add(water);
+      waterBaseNormals = new Float32Array(baseNormals);
+      waterWaveWeights = new Float32Array(waveWeights);
+      waterMesh = water;
+      return;
+    }
     const water = new BABYLON.Mesh('core-low-poly-ocean', scene);
     const vertexData = new BABYLON.VertexData();
     vertexData.positions = positions;

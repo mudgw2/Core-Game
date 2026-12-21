@@ -95,6 +95,7 @@
   let selectedMiningCell = null;
   let selectedMiningResourceId = null;
   const surfaceNodeVisuals = new Map();
+  let surfaceNodeThreeResources = null;
   let surfaceNodeVisualAnchor = null;
   let grassVisualMesh = null;
   let grassVisualAnchor = null;
@@ -1266,23 +1267,32 @@ function skillIconFor(skill) {
         root.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), normal);
         const wood = node.type === 'woodland_patch';
         const count = wood ? 9 : 5;
-        const bark = new THREE.MeshStandardMaterial({ color: 0x704526, roughness: 1 });
-        const leaves = new THREE.MeshStandardMaterial({ color: 0x376d3c, roughness: .95 });
-        const stone = new THREE.MeshStandardMaterial({ color: 0x777b80, roughness: .92 });
+        if (!surfaceNodeThreeResources) {
+          surfaceNodeThreeResources = {
+            bark: new THREE.MeshStandardMaterial({ color: 0x704526, roughness: 1 }),
+            leaves: new THREE.MeshStandardMaterial({ color: 0x376d3c, roughness: .95 }),
+            stone: new THREE.MeshStandardMaterial({ color: 0x777b80, roughness: .92 }),
+            trunkGeometry: new THREE.CylinderGeometry(.00012, .00018, .0018, 6),
+            crownGeometry: new THREE.ConeGeometry(.00075, .003, 6),
+            rockGeometry: new THREE.DodecahedronGeometry(.0014, 0)
+          };
+        }
+        const shared = surfaceNodeThreeResources;
         for (let i = 0; i < count; i++) {
           const angle = (i / count) * Math.PI * 2 + index * .7;
           const radius = wood ? .012 + (i % 3) * .006 : .008 + (i % 2) * .008;
           const x = Math.cos(angle) * radius, z = Math.sin(angle) * radius;
           if (wood) {
-            const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.00012, .00018, .0018, 6), bark);
+            const trunk = new THREE.Mesh(shared.trunkGeometry, shared.bark);
             trunk.position.set(x, .0009, z);
-            const crown = new THREE.Mesh(new THREE.ConeGeometry(.00075, .003, 6), leaves);
+            const crown = new THREE.Mesh(shared.crownGeometry, shared.leaves);
             crown.position.set(x, .003, z);
             root.add(trunk, crown);
           } else {
-            const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(.0008 + (i % 3) * .0003, 0), stone);
+            const rock = new THREE.Mesh(shared.rockGeometry, shared.stone);
+            const scale = (.0008 + (i % 3) * .0003) / .0014;
             rock.position.set(x, .0005, z);
-            rock.scale.y = .65 + (i % 2) * .35;
+            rock.scale.set(scale, scale * (.65 + (i % 2) * .35), scale);
             root.add(rock);
           }
         }
@@ -3905,6 +3915,14 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
     canvas.removeEventListener('wheel', onCameraWheel, true);
     try { multiplayerRoom?.leave?.(); } catch (_) {}
     try {
+      for (const root of surfaceNodeVisuals.values()) {
+        if (root?.parent) root.parent.remove(root);
+      }
+      surfaceNodeVisuals.clear();
+      if (surfaceNodeThreeResources) {
+        Object.values(surfaceNodeThreeResources).forEach(resource => resource?.dispose?.());
+        surfaceNodeThreeResources = null;
+      }
       if (sceneLifecycle) sceneLifecycle.dispose();
       else { engine?.stopRenderLoop?.(); engine?.dispose?.(); }
     } catch (_) {}

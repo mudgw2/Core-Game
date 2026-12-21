@@ -293,3 +293,13 @@ Test at minimum:
 - This does not change map coordinates, route data, entity IDs, selection behavior, or multiplayer contracts.
 - Application version: `0.1.360`.
 - JavaScript syntax validation passed; browser pointer-interaction testing remains outstanding.
+
+
+## Update — 2026-12-20: Three.js surface scenery resource lifecycle
+
+- Reused shared Three.js geometry and materials for woodland and stone surface patches instead of allocating duplicate GPU resources for every node.
+- Preserved per-node placement, visible/depleted state, patch composition, and resource identifiers; rock size variation is now expressed through mesh scale.
+- Added explicit cleanup for surface-node scene objects and shared geometry/material resources during page teardown.
+- This is a Three.js presentation/resource-lifecycle improvement only; it does not alter mining APIs, saved data, world generation, or Babylon compatibility code.
+- Application version: `0.1.361`.
+- Static JavaScript syntax and browser rendering verification remain to be run in the application environment.

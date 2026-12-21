@@ -240,3 +240,12 @@ Test at minimum:
 **Active universe/constellation navigation: Babylon.js. Active star system viewer: Three.js.**  
 **Three.js: active world scene, terrain, water, astronomy, local avatar, movement, camera, and remote-avatar path are connected in source; gameplay interactions and visuals still require migration and browser regression testing.**  
 **Next implementation target: complete Three.js world interactions/effects, migrate universe/constellation navigation, then remove all remaining Babylon production code and run Gate 8 browser regression tests.**
+
+
+## Update — 2026-12-20: Three.js moon orbit basis correction
+
+- Corrected the Three.js moon update so the per-frame orbital position is computed from cloned basis vectors.
+- The previous update mutated the shared orbital basis before rebuilding the orbit-line vertices, distorting the visible orbit path as the moon advanced.
+- This is a focused astronomy correctness fix; it does not remove the still-present Babylon compatibility implementation.
+- Application version: `0.1.355`.
+- Browser visual verification remains outstanding.

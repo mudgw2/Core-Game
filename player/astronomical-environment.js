@@ -1224,9 +1224,13 @@
         const pole=axisY;
         const u=new THREE.Vector3(Math.cos(node),0,Math.sin(node)).normalize();
         const v=new THREE.Vector3(-Math.sin(node)*Math.cos(inc),Math.sin(inc),Math.cos(node)*Math.cos(inc)).normalize();
-        const orbitalDirection=u.multiplyScalar(Math.cos(angle)).add(v.multiplyScalar(Math.sin(angle))).normalize();
+        // Keep the orbital basis immutable: the position vector is a
+        // per-frame value, while the same basis is reused to draw the full
+        // orbit path immediately below.
+        const orbitalDirection=u.clone().multiplyScalar(Math.cos(angle))
+          .add(v.clone().multiplyScalar(Math.sin(angle))).normalize();
         const orbitalRadius=radius*moon.radius;
-        moon.mesh.position.copy(orbitalDirection.multiplyScalar(orbitalRadius));
+        moon.mesh.position.copy(orbitalDirection).multiplyScalar(orbitalRadius);
         const ray=moon.mesh.position.clone().sub(camera).normalize();
         moon.mesh.visible=ray.dot(normal)>horizonDot+.002;
         const attr=moon.orbitMesh.geometry.getAttribute('position');

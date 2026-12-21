@@ -1396,7 +1396,8 @@ function skillIconFor(skill) {
     const THREE = window.CORE_THREE_RENDERER?.THREE;
     if (scene?.isScene && THREE) {
       const now = Date.now();
-      if (grassVisualMesh && grassVisualAnchor && grassVisualAnchor.distanceTo(groundPosition) < .03) return;
+      if (grassVisualMesh && grassVisualAnchor
+        && Math.hypot(grassVisualAnchor.x-groundPosition.x, grassVisualAnchor.y-groundPosition.y, grassVisualAnchor.z-groundPosition.z) < .03) return;
       if (now - grassLastRefreshAt < 5000) return;
       grassLastRefreshAt = now;
       if (grassVisualMesh) {
@@ -3466,10 +3467,7 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
         }
         updateUnderwaterAnimation(moving);
         renderProceduralGrass();
-        env.updateWater(delta);
-        if (runtime.astronomy) {
-          runtime.astronomy.update(delta, groundPosition, camera.position, camera.getWorldDirection(new THREE.Vector3()));
-        }
+        // The composed Three.js runtime owns water and astronomy updates.
         if (multiplayerRoom) {
           sendMultiplayerMove(moving);
           if (authoritativeTransform && jumpHeight === 0) {

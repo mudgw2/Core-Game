@@ -269,3 +269,10 @@ Test at minimum:
 - Kept the existing Babylon scenery implementation as a legacy compatibility path; this patch does not claim complete Babylon removal.
 - Application version: `0.1.357`.
 - Static/browser verification remains outstanding.
+
+
+## Update — 2026-12-20: Three.js scenery integration correction
+
+- Kept water and astronomy updates under the composed Three.js runtime, avoiding duplicate per-frame updates from the gameplay loop.
+- Made the Three.js grass refresh-distance check renderer-neutral because planetary positions are simulation vectors, not Three.js vectors.
+- Application version: `0.1.358`.

@@ -2709,7 +2709,10 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
     const moveDirection = heading.clone();
     if (moveDirection.isVector3) moveDirection.multiplyScalar(moveInputForNetwork());
     else moveDirection.scaleInPlace(moveInputForNetwork());
-    const localMovement = window.CORE_PLANETARY_ENVIRONMENT.getLocalMovementComponents(groundPosition, moveDirection);
+    const localMovement = window.CORE_PLANETARY_ENVIRONMENT.getLocalMovementComponents(
+      groundPosition,
+      scene?.isScene ? asPlanetDirection(moveDirection) : moveDirection
+    );
     const inputStrafe = Math.max(-1, Math.min(1, Math.round(localMovement.east))); // server-authoritative bounded strafe input
     const inputForward = Math.max(-1, Math.min(1, Math.round(localMovement.north))); // server-authoritative bounded forward input
     multiplayerRoom.send('move', {
@@ -3158,6 +3161,17 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
       .add(BABYLON.Vector3.Cross(qv, twiceCross));
   }
 
+  function asPlanetDirection(value) {
+    const THREE = window.CORE_THREE_RENDERER?.THREE;
+    if (!THREE) throw new Error('Three.js vector support is not ready.');
+    const vector = new THREE.Vector3(Number(value?.x) || 0, Number(value?.y) || 0, Number(value?.z) || 0);
+    vector.clone = () => asPlanetDirection(vector);
+    vector.subtract = other => vector.sub(other);
+    vector.lengthSquared = () => vector.lengthSq();
+    vector.scale = amount => vector.multiplyScalar(amount);
+    return vector;
+  }
+
   function updateHud(astronomy, moving) {
     const coordinates = window.CORE_PLANETARY_ENVIRONMENT.getCoordinates(groundPosition);
     if (coordinatesNode) {
@@ -3271,7 +3285,7 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
         if (turnInput) facingDirection.applyAxisAngle(normal, -turnInput * 2.4 * delta).normalize();
         if (moveInput) {
           const distance = ((pressed.has('shift') ? speedRun : speedWalk) * delta) / 1000;
-          groundPosition = env.moveOnSurface(groundPosition, facingDirection.clone().multiplyScalar(moveInput), distance, true);
+          groundPosition = env.moveOnSurface(groundPosition, asPlanetDirection(facingDirection.clone().multiplyScalar(moveInput)), distance, true);
           env.updateLocalPatch(groundPosition, false);
         }
         if (jumpHeight > 0 || jumpVelocity !== 0) {

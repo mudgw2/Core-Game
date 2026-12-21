@@ -2307,16 +2307,7 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
     playerVisualRoot.add(gltf.scene);
     scene.add(playerRoot);
 
-    // Match the orientation used by the character-creation preview. The GLB
-    // faces the opposite horizontal direction from the gameplay controller's
-    // +Z forward axis; without this correction the in-world avatar is viewed
-    // edge-on and appears as a thin, distorted sliver.
-    gltf.scene.rotation.y = Math.PI;
-    gltf.scene.updateMatrixWorld(true);
-
-    // Keep the GLB's authored material assignments and texture maps. Replacing
-    // every mesh material with one character-tint material erased the model's
-    // visual design and made the avatar render as a flat cyan silhouette.
+    const { normalizeAvatarTransform } = await import('./avatar/avatar-transform.js');
     const fallbackMaterial = new THREE.MeshStandardMaterial({
       color: 0xb8b5ad,
       roughness: .82,
@@ -2330,19 +2321,8 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
       object.receiveShadow = true;
       if (!object.material) object.material = fallbackMaterial;
     });
-    playerVisualRoot.updateMatrixWorld(true);
-    let bounds = new THREE.Box3().setFromObject(playerVisualRoot);
-    if (!bounds.isEmpty()) {
-      const size = new THREE.Vector3();
-      const center = new THREE.Vector3();
-      bounds.getSize(size);
-      bounds.getCenter(center);
-      const height = Math.max(.001, size.y);
-      const scale = .0018 / height;
-      playerVisualRoot.scale.setScalar(scale);
-      playerVisualRoot.position.set(-center.x * scale, -bounds.min.y * scale, -center.z * scale);
-      playerVisualRoot.updateMatrixWorld(true);
-    }
+    const transformReport = normalizeAvatarTransform(THREE, playerVisualRoot, gltf.scene, 0.0018);
+    window.CORE_AVATAR_TRANSFORM_DIAGNOSTICS = () => transformReport;
 
     avatarMixer = new THREE.AnimationMixer(gltf.scene);
     avatarThreeActions.clear();

@@ -1296,7 +1296,7 @@
     const rings = segments;
     const columns = segments;
     const sourcePositions = new Float32Array((rings + 1) * (columns + 1) * 3);
-    const sourceIndices = new Uint32Array(rings * columns * 6);
+    const sourceIndices = new Uint32Array((rings - 1) * columns * 6);
     let positionOffset = 0;
     let indexOffset = 0;
     for (let row = 0; row <= rings; row++) {

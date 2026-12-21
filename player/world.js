@@ -3187,6 +3187,9 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
   async function startThreeWorld() {
     const THREE = window.CORE_THREE_RENDERER?.THREE;
     const env = window.CORE_PLANETARY_ENVIRONMENT;
+    const toThreeVector = value => value?.isVector3
+      ? value.clone()
+      : new THREE.Vector3(Number(value?.x) || 0, Number(value?.y) || 0, Number(value?.z) || 0);
     if (!THREE || !window.CORE_THREE_WORLD_RUNTIME || !env) {
       throw new Error('The Three.js world runtime, renderer, and planetary environment must all be loaded.');
     }
@@ -3237,8 +3240,8 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
 
     groundPosition = env.spawnPosition.clone();
     lastReconciledPatchRevision = env.localPatchRevision;
-    let previousNormal = env.getSurfaceNormal(groundPosition);
-    let facingDirection = env.getNorthTangent(groundPosition).normalize();
+    let previousNormal = toThreeVector(env.getSurfaceNormal(groundPosition)).normalize();
+    let facingDirection = toThreeVector(env.getNorthTangent(groundPosition)).normalize();
     playerRoot.position.set(groundPosition.x, groundPosition.y, groundPosition.z);
     playerRoot.quaternion.copy(orientCharacterToSurface(previousNormal, facingDirection));
     runtime.setCameraTarget(playerRoot.position);
@@ -3263,7 +3266,7 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
           : ((pressed.has('w') || pressed.has('arrowup') ? 1 : 0)
             - (pressed.has('s') || pressed.has('arrowdown') ? 1 : 0));
         const moving = turnInput !== 0 || moveInput !== 0;
-        const normal = env.getSurfaceNormal(groundPosition);
+        const normal = toThreeVector(env.getSurfaceNormal(groundPosition));
         facingDirection = rotateVectorBetweenNormals(facingDirection, previousNormal, normal);
         if (turnInput) facingDirection.applyAxisAngle(normal, -turnInput * 2.4 * delta).normalize();
         if (moveInput) {
@@ -3281,7 +3284,7 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
             restoreGroundedIdle();
           }
         }
-        const movedNormal = env.getSurfaceNormal(groundPosition);
+        const movedNormal = toThreeVector(env.getSurfaceNormal(groundPosition));
         playerRoot.position.set(
           groundPosition.x + movedNormal.x * jumpHeight,
           groundPosition.y + movedNormal.y * jumpHeight,

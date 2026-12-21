@@ -2300,7 +2300,8 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
     const THREE = window.CORE_THREE_RENDERER?.THREE;
     if (!THREE) throw new Error('Three.js renderer is not initialized.');
 
-    // Load the supplied humanoid GLB and put its actual scene directly into the world.
+    // Import the supplied GLB scene directly. No geometry rebuilding,
+    // bounding-box recentering, forced rotation, or avatar substitution.
     const { loadAvatarAsset } = await import('./avatar/avatar-asset.js');
     const { gltf, modelUrl } = await loadAvatarAsset(THREE);
     if (!gltf?.scene) throw new Error(`The humanoid GLB returned no scene: ${modelUrl}`);
@@ -2311,32 +2312,16 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
     playerVisualRoot = new THREE.Group();
     playerVisualRoot.name = 'core-player-visual';
     playerRoot.add(playerVisualRoot);
+
+    // CORE positions are kilometres; convert the GLB's metre units once.
+    gltf.scene.scale.setScalar(0.001);
     playerVisualRoot.add(gltf.scene);
     scene.add(playerRoot);
 
-    // The game world uses kilometres; the supplied GLB is authored in metres.
-    // Scale the imported scene without rebuilding, cloning, or replacing its rig.
-    gltf.scene.rotation.y = Math.PI;
-    gltf.scene.updateMatrixWorld(true);
-    const sourceBounds = new THREE.Box3().setFromObject(gltf.scene);
-    if (sourceBounds.isEmpty()) throw new Error('The supplied humanoid GLB contains no renderable geometry.');
-    const sourceSize = sourceBounds.getSize(new THREE.Vector3());
-    if (!Number.isFinite(sourceSize.y) || sourceSize.y <= 0) {
-      throw new Error('The supplied humanoid GLB has invalid model dimensions.');
-    }
-    const scale = 0.0018 / sourceSize.y;
-    playerVisualRoot.scale.setScalar(scale);
-    playerVisualRoot.position.set(
-      -((sourceBounds.min.x + sourceBounds.max.x) * 0.5) * scale,
-      -sourceBounds.min.y * scale,
-      -((sourceBounds.min.z + sourceBounds.max.z) * 0.5) * scale
-    );
-    playerVisualRoot.updateMatrixWorld(true);
     window.CORE_AVATAR_TRANSFORM_DIAGNOSTICS = () => ({
       source: modelUrl,
-      sourceHeightMetres: sourceSize.y,
-      scale,
-      targetHeightKm: 0.0018
+      importedScene: gltf.scene.name || '(GLB scene)',
+      scale: gltf.scene.scale.toArray()
     });
 
     // Animation is optional for displaying the GLB. A clip/helper problem must

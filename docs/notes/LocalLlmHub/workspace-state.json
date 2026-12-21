@@ -1,0 +1,39 @@
+{
+  "selectedRagSetting": "Default",
+  "ragSettings": {
+    "Default": {
+      "embeddingModel": "nomic-embed-text",
+      "embeddingBaseUrl": "http://localhost:11434/",
+      "chunkSize": 1000,
+      "chunkOverlap": 200,
+      "chunkStrategy": "fixed",
+      "topK": 5,
+      "minScore": 0.3,
+      "targetFolders": [],
+      "excludePatterns": [],
+      "externalIndexPath": "",
+      "sourceRagSettings": [],
+      "lastFullSync": null
+    }
+  },
+  "sentPromptHistory": [
+    "test",
+    "test",
+    "test",
+    "test",
+    "test",
+    "ok test to see if you can see obsidian tell me what word is on the note \"Welcome\"",
+    "please review all my notes so you are up to date and aware of the contents.",
+    "please review all my notes so you are up to date and aware of the contents.",
+    "Reply with exactly: CORE connection test successful.",
+    "Review the current note only. Summarize its purpose, established decisions, proposed features, and unresolved questions. Keep your response under 500 words. Do not access other notes.",
+    "Review the selected CORE project notes.\n\nFor each note, extract:\n\n1. **Purpose** — what the note documents.\n2. **Established decisions** — decisions explicitly recorded.\n3. **Proposed ideas** — ideas not yet finalized.\n4. **Dependencies** — related systems or notes.\n5. **Open questions** — unresolved design issues.\n\nPreserve the project's terminology. Do not invent missing information or treat proposals as finalized decisions.\n\nKeep the combined response under 800 words. If multiple notes are provided, review each separately before giving a brief summary of their relationships.\n",
+    "Summarize the current note in 5 bullet points. Keep your answer under 150 words. Do not access other notes.\n",
+    "Use your available tools to read these two notes:\n\n1. CORE - Data Architecture\n2. CORE - System Architecture\n\nSummarize each note in three bullet points. Then list any relationships between them.\n\nLimit your entire response to 250 words. Do not review any other notes.\n",
+    "Use get_active_note to read the current note.\n\nReturn only:\n\n1. The exact note title.\n2. The first five section headings, in their original order.\n\nDo not generate code, recommendations, or explanations.\n",
+    "test",
+    "test",
+    "test",
+    "no...just asking how are you?"
+  ]
+}

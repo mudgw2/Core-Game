@@ -1,0 +1,66 @@
+{
+  "llmConfig": {
+    "framework": "ollama",
+    "baseUrl": "http://localhost:11434",
+    "model": "qwen3:14b",
+    "maxTokens": 4096
+  },
+  "llmVerified": true,
+  "availableModels": [
+    "qwen3:14b"
+  ],
+  "llmProfiles": {
+    "Default": {
+      "config": {
+        "framework": "ollama",
+        "baseUrl": "http://localhost:11434",
+        "model": "qwen3:14b",
+        "maxTokens": 4096
+      },
+      "availableModels": [
+        "qwen3:14b"
+      ],
+      "verified": true
+    }
+  },
+  "selectedLlmProfile": "Default",
+  "saveChatHistory": true,
+  "maxSavedChatHistories": 100,
+  "manualChatSaveFolder": "",
+  "systemPrompt": "",
+  "voiceChat": {
+    "submitOnPaste": false,
+    "submitPhrase": "",
+    "autoReadAloud": false,
+    "speechPopupCommand": "",
+    "readAloudRate": 1
+  },
+  "encryption": {
+    "enabled": false,
+    "encryptChatHistory": false,
+    "encryptWorkflowHistory": false,
+    "publicKey": "",
+    "encryptedPrivateKey": "",
+    "salt": ""
+  },
+  "editHistory": {
+    "enabled": true,
+    "diff": {
+      "contextLines": 3
+    }
+  },
+  "slashCommands": [],
+  "enabledWorkflowHotkeys": [],
+  "enabledWorkflowEventTriggers": [],
+  "workspaceFolder": "LocalLlmHub",
+  "skillsFolder": "skills",
+  "hideWorkspaceFolder": true,
+  "vaultToolAllowedFolders": [],
+  "knowledgeSources": [],
+  "mcpServers": [],
+  "agentPlugins": [],
+  "vaultToolMode": "all",
+  "activeSkillPaths": [
+    "__builtin__/obsidian-markdown"
+  ]
+}

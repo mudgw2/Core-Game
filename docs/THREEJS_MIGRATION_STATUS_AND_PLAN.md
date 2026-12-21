@@ -249,3 +249,13 @@ Test at minimum:
 - This is a focused astronomy correctness fix; it does not remove the still-present Babylon compatibility implementation.
 - Application version: `0.1.355`.
 - Browser visual verification remains outstanding.
+
+
+## Update — 2026-12-20: Three.js astronomy developer controls
+
+- Implemented the Three.js developer presentation options for moon/system-planet position markers and system-world labels.
+- Added a Three.js moon debug material path and made moon orbit visibility respond to both the debug toggle and the orbit-path developer option.
+- Added explicit disposal for the new marker, label, and moon debug resources.
+- This advances the astronomy presentation parity gate; Babylon compatibility code is still present and is not claimed as removed.
+- Application version: `0.1.356`.
+- Browser visual verification remains outstanding.

@@ -963,7 +963,21 @@
       if (!Object.prototype.hasOwnProperty.call(this.developerOptions, option)) return false;
       if (this.rendererKind === 'three') {
         this.developerOptions[option] = enabled === true;
-        if (option === 'orbitPaths') this.moonMeshes.forEach(moon => { if (moon.orbitMesh) moon.orbitMesh.visible = enabled === true; });
+        const visible = enabled === true;
+        if (option === 'orbitPaths') {
+          this.moonMeshes.forEach(moon => { if (moon.orbitMesh) moon.orbitMesh.visible = visible; });
+        } else if (option === 'positionMarkers') {
+          this.moonMeshes.forEach(moon => {
+            if (moon.positionMarkerMesh) moon.positionMarkerMesh.visible = visible;
+          });
+          this.systemPlanets.forEach(entry => {
+            if (entry.markerMesh) entry.markerMesh.visible = visible;
+          });
+        } else if (option === 'worldLabels') {
+          this.systemPlanets.forEach(entry => {
+            if (entry.labelMesh) entry.labelMesh.visible = visible;
+          });
+        }
         return true;
       }
       this.developerOptions[option] = enabled === true;
@@ -1016,6 +1030,15 @@
 
     setMoonDebugVisuals(enabled) {
       this.moonDebugVisuals = enabled === true;
+      if (this.rendererKind === 'three') {
+        this.moonMeshes.forEach(moon => {
+          if (moon.mesh && moon.normalMaterial && moon.debugMaterial) {
+            moon.mesh.material = this.moonDebugVisuals ? moon.debugMaterial : moon.normalMaterial;
+          }
+          if (moon.orbitMesh) moon.orbitMesh.visible = this.moonDebugVisuals || this.developerOptions.orbitPaths === true;
+        });
+        return this.moonDebugVisuals;
+      }
       this.moonMeshes.forEach(moon => {
         if (moon.mesh) {
           moon.mesh.material = this.moonDebugVisuals ? moon.debugMaterial : moon.normalMaterial;
@@ -1079,6 +1102,39 @@
       this.moonMaterials = [];
       this.systemPlanets = [];
       this.centralMesh = null;
+      const makeDeveloperMarker = name => {
+        const marker = new THREE.Mesh(
+          new THREE.SphereGeometry(36, 10, 8),
+          new THREE.MeshBasicMaterial({ color: 0xff342d, depthTest: false, depthWrite: false })
+        );
+        marker.name = name;
+        marker.renderOrder = 20;
+        marker.visible = false;
+        scene.add(marker);
+        return marker;
+      };
+      const makeDeveloperLabel = (name, labelText) => {
+        const canvas = document.createElement('canvas');
+        canvas.width = 512; canvas.height = 128;
+        const context = canvas.getContext('2d');
+        if (context) {
+          context.clearRect(0, 0, canvas.width, canvas.height);
+          context.font = 'bold 34px Arial'; context.textAlign = 'center';
+          context.fillStyle = '#ffffff'; context.shadowColor = '#07111d'; context.shadowBlur = 8;
+          context.fillText(String(labelText || ''), 256, 76);
+        }
+        const texture = new THREE.CanvasTexture(canvas);
+        texture.colorSpace = THREE.SRGBColorSpace;
+        const label = new THREE.Sprite(new THREE.SpriteMaterial({
+          map: texture, transparent: true, depthTest: false, depthWrite: false
+        }));
+        label.name = name;
+        label.scale.set(900, 225, 1);
+        label.renderOrder = 21;
+        label.visible = false;
+        scene.add(label);
+        return label;
+      };
       this.ambient = new THREE.HemisphereLight(0xb8c9e8, 0x20232c, .8);
       this.ambient.name = 'core-planetary-ambient';
       scene.add(this.ambient);
@@ -1126,11 +1182,13 @@
         .filter(body => body && typeof body === 'object');
       this.moonMeshes = moons.map((moon,index) => {
         const diameter = clamp(Number(moon.diameter_km || moon.diameter || 180)/4,96,600);
-        const mesh = new THREE.Mesh(new THREE.SphereGeometry(diameter/2,24,16),
-          new THREE.MeshBasicMaterial({color:0xc7cbd5, fog:false}));
+        const normalMaterial = new THREE.MeshStandardMaterial({ color:0xc7cbd5, roughness:.92, metalness:0, fog:false });
+        const debugMaterial = new THREE.MeshBasicMaterial({ color:0xffffff, fog:false, depthTest:false });
+        const mesh = new THREE.Mesh(new THREE.SphereGeometry(diameter/2,24,16), normalMaterial);
         mesh.name = `core-natural-satellite-${index+1}`;
         mesh.userData = {coreCelestial:true,kind:'Moon',name:String(moon.name || `Moon ${index+1}`),detail:`${moon.name || `Moon ${index+1}`} · Natural satellite`};
         scene.add(mesh);
+        const positionMarkerMesh = makeDeveloperMarker(`core-dev-moon-position-${index+1}`);
         const orbitGeometry = new THREE.BufferGeometry();
         const orbitPositions = new Float32Array((MOON_ORBIT_PATH_SEGMENTS+1)*3);
         orbitGeometry.setAttribute('position',new THREE.BufferAttribute(orbitPositions,3));
@@ -1139,7 +1197,7 @@
         orbit.name = `core-moon-orbit-${index+1}`;
         orbit.visible = this.developerOptions.orbitPaths === true;
         scene.add(orbit);
-        return {mesh,orbitMesh:orbit,phase:(Number(moon.phase_degrees) || hashNumber(String(moon.id || worldSeed)+':phase')*360)*Math.PI/180,
+        return {mesh,normalMaterial,debugMaterial,positionMarkerMesh,orbitMesh:orbit,phase:(Number(moon.phase_degrees) || hashNumber(String(moon.id || worldSeed)+':phase')*360)*Math.PI/180,
           periodHours:clamp(Number(moon.orbital_period_hours)||120,4,20000),
           inclination:(Number(moon.inclination_degrees)||0)*Math.PI/180,
           radius:clamp(Number(moon.orbital_radius_planet_radii)||(1.8+index*.45),1.2,30),
@@ -1154,12 +1212,14 @@
         mesh.name=`core-system-planet-${item.id || index}`;
         mesh.userData={coreCelestial:true,kind:'Planet',name:String(item.name || item.id || `Planet ${index+1}`),detail:String(item.name || item.id || 'Planet')};
         scene.add(mesh);
+        const markerMesh=makeDeveloperMarker(`core-dev-position-${item.id || index}`);
+        const labelMesh=makeDeveloperLabel(`core-dev-label-${item.id || index}`,item.name || item.id || `Planet ${index+1}`);
         const slot=Math.max(1,Number(item.orbital_slot)||index+1);
         const seed=`${systemSeed}:${item.id || slot}:system-orbit`;
         return {world:item,mesh,color:new THREE.Color(color),slot,radius:SYSTEM_PLANET_SCALE*slot,
           periodHours:8760*Math.pow(slot,1.5),phase:hashNumber(seed+':phase')*Math.PI*2,
           node:(hashNumber(seed+':node')-.5)*.16,inclination:(hashNumber(seed+':inclination')-.5)*.12,
-          physicalRadiusKm:Math.max(1,Number(item.physical?.radius_km ?? item.radius_km ?? item.diameter_km/2)||(type.includes('gas')?55000:6000))};
+          physicalRadiusKm:Math.max(1,Number(item.physical?.radius_km ?? item.radius_km ?? item.diameter_km/2)||(type.includes('gas')?55000:6000)),markerMesh,labelMesh};
       });
       // Deterministic GPU point starfield; no texture canvas or Babylon Layer dependency.
       let state=Math.floor(hashNumber(systemSeed+':starfield')*4294967295)>>>0;
@@ -1231,6 +1291,10 @@
           .add(v.clone().multiplyScalar(Math.sin(angle))).normalize();
         const orbitalRadius=radius*moon.radius;
         moon.mesh.position.copy(orbitalDirection).multiplyScalar(orbitalRadius);
+        if (moon.positionMarkerMesh) {
+          moon.positionMarkerMesh.position.copy(moon.mesh.position);
+          moon.positionMarkerMesh.visible = this.developerOptions.positionMarkers === true;
+        }
         const ray=moon.mesh.position.clone().sub(camera).normalize();
         moon.mesh.visible=ray.dot(normal)>horizonDot+.002;
         const attr=moon.orbitMesh.geometry.getAttribute('position');
@@ -1257,6 +1321,14 @@
       this.systemPlanets.forEach(entry=>{
         const target=orbit(entry,simHours), distance=Math.max(1,target.distanceTo(observer)), direction=target.sub(observer).normalize();
         entry.mesh.position.copy(camera).addScaledVector(direction,SKY_RADIUS);
+        if (entry.markerMesh) {
+          entry.markerMesh.position.copy(entry.mesh.position);
+          entry.markerMesh.visible = this.developerOptions.positionMarkers === true;
+        }
+        if (entry.labelMesh) {
+          entry.labelMesh.position.copy(entry.mesh.position).add(new THREE.Vector3(0, 360, 0));
+          entry.labelMesh.visible = this.developerOptions.worldLabels === true;
+        }
         const localRadius=Math.max(1,Number(this.boot.world?.physical?.radius_km)||6400);
         const physicalScene=entry.physicalRadiusKm/localRadius*6400;
         const apparent=clamp(2*Math.atan(physicalScene/distance),.00001,.08);
@@ -1306,8 +1378,13 @@
           else object.material?.dispose?.();
         };
         this.bodies.forEach(body=>{disposeObject(body.mesh);disposeObject(body.halo);body.light?.target?.parent?.remove(body.light.target);this.scene?.remove(body.light);});
-        this.moonMeshes.forEach(moon=>{disposeObject(moon.mesh);disposeObject(moon.orbitMesh);});
-        this.systemPlanets.forEach(entry=>disposeObject(entry.mesh));
+        this.moonMeshes.forEach(moon=>{
+          disposeObject(moon.mesh); disposeObject(moon.orbitMesh); disposeObject(moon.positionMarkerMesh);
+          moon.normalMaterial?.dispose?.(); moon.debugMaterial?.dispose?.();
+        });
+        this.systemPlanets.forEach(entry=>{
+          disposeObject(entry.mesh); disposeObject(entry.markerMesh); disposeObject(entry.labelMesh);
+        });
         disposeObject(this.starLayer);
         this.ambient?.parent?.remove(this.ambient);
         disposeObject(this.centralMesh);

@@ -11,7 +11,7 @@ export async function loadAvatarAsset(THREE) {
 
   const { GLTFLoader } = await import('../../assets/vendor/three/0.170.0/examples/jsm/loaders/GLTFLoader.js');
   const loader = new GLTFLoader();
-      const modelUrl = new URL('../assets/models/characters/core-humanoid.glb', window.location.href).href;
+      const modelUrl = new URL('../../assets/models/characters/core-humanoid.glb', window.location.href).href;
       const gltf = await new Promise((resolve, reject) => loader.load(modelUrl, resolve, undefined, reject));
       if (!gltf.scene) throw new Error('The humanoid GLB did not contain a scene root.');
   

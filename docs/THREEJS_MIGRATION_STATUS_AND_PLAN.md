@@ -303,3 +303,13 @@ Test at minimum:
 - This is a Three.js presentation/resource-lifecycle improvement only; it does not alter mining APIs, saved data, world generation, or Babylon compatibility code.
 - Application version: `0.1.361`.
 - Static JavaScript syntax and browser rendering verification remain to be run in the application environment.
+
+
+## Update — 2026-12-20: remove unreachable Babylon world startup
+
+- Removed the obsolete, unreachable Babylon startup and render-loop implementation that followed the active Three.js startup path's unconditional return.
+- The world entry point now has one explicit startup route: wait for the local Three.js modules, then initialize `startThreeWorld()`; failures are reported rather than silently selecting a legacy engine.
+- Preserved the Three.js gameplay loop, terrain/world boot data, character loading, APIs, Colyseus messages, and multiplayer behavior.
+- This removes a dormant duplicate world implementation, not all Babylon compatibility code. Babylon-specific helper and fallback branches elsewhere in shared files still require a separate dependency audit before removal.
+- Application version: `0.1.362`.
+- JavaScript syntax validation passed; browser startup and gameplay regression testing remain outstanding.

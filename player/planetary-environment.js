@@ -1,6 +1,34 @@
 (() => {
   'use strict';
 
+  // Renderer-independent vector math. Terrain sampling and movement must not
+  // depend on Babylon or Three.js so the same deterministic surface data can
+  // drive either renderer during the migration.
+  class PlanetVector3 {
+    constructor(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; }
+    clone() { return new PlanetVector3(this.x, this.y, this.z); }
+    lengthSquared() { return this.x * this.x + this.y * this.y + this.z * this.z; }
+    length() { return Math.sqrt(this.lengthSquared()); }
+    normalize() {
+      const length = this.length();
+      if (length > 0) { this.x /= length; this.y /= length; this.z /= length; }
+      return this;
+    }
+    scale(value) { return new PlanetVector3(this.x * value, this.y * value, this.z * value); }
+    add(other) { return new PlanetVector3(this.x + other.x, this.y + other.y, this.z + other.z); }
+    subtract(other) { return new PlanetVector3(this.x - other.x, this.y - other.y, this.z - other.z); }
+    static Dot(a, b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+    static Cross(a, b) {
+      return new PlanetVector3(a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x);
+    }
+    static Lerp(a, b, amount) {
+      return new PlanetVector3(a.x + (b.x - a.x) * amount, a.y + (b.y - a.y) * amount, a.z + (b.z - a.z) * amount);
+    }
+    static Zero() { return new PlanetVector3(0, 0, 0); }
+  }
+  const PLANET_AXIS_Y = new PlanetVector3(0, 1, 0);
+  const PLANET_AXIS_Z = new PlanetVector3(0, 0, 1);
+
   let planetaryGeography = null;
   let planetaryTerrain = null;
   let planetaryClimate = null;
@@ -21,9 +49,9 @@
   let waterNightFactor = 0;
   let waterPhase = 0;
   let waterUpdateAccumulator = 0;
-  let spawnNormal = new BABYLON.Vector3(1, 0, 0);
-  let spawnEast = new BABYLON.Vector3(0, 0, 1);
-  let spawnNorth = new BABYLON.Vector3(0, 1, 0);
+  let spawnNormal = new PlanetVector3(1, 0, 0);
+  let spawnEast = new PlanetVector3(0, 0, 1);
+  let spawnNorth = new PlanetVector3(0, 1, 0);
   let localPatchMesh = null;
   let localPatchScene = null;
   let localPatchOffsets = null;
@@ -117,7 +145,7 @@
     const warpX = valueNoise3D(normal.x * 1.65 + 13.1, normal.y * 1.65 + 2.7, normal.z * 1.65 + 9.4) - 0.5;
     const warpY = valueNoise3D(normal.x * 1.65 + 4.2, normal.y * 1.65 + 17.8, normal.z * 1.65 + 6.3) - 0.5;
     const warpZ = valueNoise3D(normal.x * 1.65 + 8.8, normal.y * 1.65 + 5.4, normal.z * 1.65 + 21.6) - 0.5;
-    const warped = new BABYLON.Vector3(
+    const warped = new PlanetVector3(
       normal.x + warpX * warpStrength,
       normal.y + warpY * warpStrength,
       normal.z + warpZ * warpStrength
@@ -172,7 +200,7 @@
     const spawnLand = terrainParameters.spawn_land;
     if (!spawnLand || !Number.isFinite(Number(spawnLand.latitude)) || !Number.isFinite(Number(spawnLand.longitude)) || !Number.isFinite(Number(spawnLand.radius_km)) || Number(spawnLand.radius_km) <= 0) return 0;
     const center = normalFromCoordinates(Number(spawnLand.latitude), Number(spawnLand.longitude));
-    const angularDistance = Math.acos(clamp(BABYLON.Vector3.Dot(normal, center), -1, 1));
+    const angularDistance = Math.acos(clamp(PlanetVector3.Dot(normal, center), -1, 1));
     return clamp(1 - (angularDistance * planetRadius) / Number(spawnLand.radius_km), 0, 1);
   }
 
@@ -472,7 +500,7 @@
   function normalFromCoordinates(latitude, longitude) {
     const lat = Number(latitude) * Math.PI / 180;
     const lon = Number(longitude) * Math.PI / 180;
-    return new BABYLON.Vector3(Math.cos(lat) * Math.cos(lon), Math.sin(lat), Math.cos(lat) * Math.sin(lon)).normalize();
+    return new PlanetVector3(Math.cos(lat) * Math.cos(lon), Math.sin(lat), Math.cos(lat) * Math.sin(lon)).normalize();
   }
 
   function findDrySpawnNormal(latitude, longitude) {
@@ -506,14 +534,14 @@
   }
 
   function normalFromPosition(position) {
-    const normal = position.clone ? position.clone() : new BABYLON.Vector3(position.x, position.y, position.z);
-    if (normal.lengthSquared() < .000001) return BABYLON.Axis.Y.clone();
+    const normal = position.clone ? position.clone() : new PlanetVector3(position.x, position.y, position.z);
+    if (normal.lengthSquared() < .000001) return PLANET_AXIS_Y.clone();
     return normal.normalize();
   }
 
   function sampleHeight(x, z) {
     const y = Math.sqrt(Math.max(0, planetRadius * planetRadius - x * x - z * z));
-    const normal = new BABYLON.Vector3(x, y, z).normalize();
+    const normal = new PlanetVector3(x, y, z).normalize();
     return planetRadius + surfaceAtNormal(normal).elevation + SURFACE_SUPPORT_OFFSET_KM;
   }
 
@@ -524,7 +552,7 @@
     const angle = distance / planetRadius;
     const tangent = distance > .000001
       ? spawnEast.scale(eastKm / distance).add(spawnNorth.scale(northKm / distance))
-      : BABYLON.Vector3.Zero();
+      : PlanetVector3.Zero();
     const radial = spawnNormal.scale(Math.cos(angle)).add(tangent.scale(Math.sin(angle))).normalize();
     return radial.scale(planetRadius + surfaceAtNormal(radial).elevation + SURFACE_SUPPORT_OFFSET_KM);
   }
@@ -539,8 +567,8 @@
       || !localPatchMesh.isEnabled() || !localPatchMesh.isPickable) return null;
     const normal = normalFromPosition(position);
     const ray = new BABYLON.Ray(
-      normal.scale(planetRadius + 30),
-      normal.scale(-1),
+      new BABYLON.Vector3(normal.x * (planetRadius + 30), normal.y * (planetRadius + 30), normal.z * (planetRadius + 30)),
+      new BABYLON.Vector3(-normal.x, -normal.y, -normal.z),
       60
     );
     const hit = localPatchScene.pickWithRay(ray, mesh => mesh === localPatchMesh, false);
@@ -557,7 +585,10 @@
     let renderedColor = null;
     let renderedFaceId = null;
     if (renderedHit && localPatchMesh) {
-      const ray = new BABYLON.Ray(normal.scale(planetRadius + 30), normal.scale(-1), 60);
+      const ray = new BABYLON.Ray(
+        new BABYLON.Vector3(normal.x * (planetRadius + 30), normal.y * (planetRadius + 30), normal.z * (planetRadius + 30)),
+        new BABYLON.Vector3(-normal.x, -normal.y, -normal.z), 60
+      );
       const pick = localPatchScene.pickWithRay(ray, mesh => mesh === localPatchMesh, false);
       if (pick?.hit && Number.isInteger(pick.faceId)) {
         renderedFaceId = pick.faceId;
@@ -603,7 +634,7 @@
 
   function toLocalCoordinates(position) {
     const normal = normalFromPosition(position);
-    const cosine = clamp(BABYLON.Vector3.Dot(spawnNormal, normal), -1, 1);
+    const cosine = clamp(PlanetVector3.Dot(spawnNormal, normal), -1, 1);
     const angle = Math.acos(cosine);
     const tangent = normal.subtract(spawnNormal.scale(cosine));
     const tangentLength = tangent.length();
@@ -611,8 +642,8 @@
     const distance = angle * planetRadius;
     const scale = distance / tangentLength;
     return {
-      x: BABYLON.Vector3.Dot(tangent, spawnEast) * scale,
-      z: BABYLON.Vector3.Dot(tangent, spawnNorth) * scale
+      x: PlanetVector3.Dot(tangent, spawnEast) * scale,
+      z: PlanetVector3.Dot(tangent, spawnNorth) * scale
     };
   }
 
@@ -626,7 +657,7 @@
 
   function moveOnSurface(position, direction, distance, matchRenderedMesh = false) {
     const radial = normalFromPosition(position);
-    const tangent = direction.clone().subtract(radial.scale(BABYLON.Vector3.Dot(direction, radial)));
+    const tangent = direction.clone().subtract(radial.scale(PlanetVector3.Dot(direction, radial)));
     if (tangent.lengthSquared() < .000001 || distance <= 0) return position.clone();
     tangent.normalize();
     const angle = distance / planetRadius;
@@ -648,8 +679,8 @@
   // convention at spawn and keeps travel aligned with the displayed longitude.
   function getEastTangent(position) {
     const normal = normalFromPosition(position);
-    let east = new BABYLON.Vector3(-normal.z, 0, normal.x);
-    if (east.lengthSquared() < .000001) east = BABYLON.Axis.Z.clone();
+    let east = new PlanetVector3(-normal.z, 0, normal.x);
+    if (east.lengthSquared() < .000001) east = PLANET_AXIS_Z.clone();
     return east.normalize();
   }
 
@@ -658,7 +689,7 @@
   function getNorthTangent(position) {
     const normal = normalFromPosition(position);
     const east = getEastTangent(position);
-    return BABYLON.Vector3.Cross(east, normal).normalize();
+    return PlanetVector3.Cross(east, normal).normalize();
   }
 
   function getLocalMovementComponents(position, direction) {
@@ -676,7 +707,7 @@
   function sampleAtCoordinates(latitude, longitude) {
     const lat = Number(latitude) * Math.PI / 180;
     const lon = Number(longitude) * Math.PI / 180;
-    const normal = new BABYLON.Vector3(Math.cos(lat) * Math.cos(lon), Math.sin(lat), Math.cos(lat) * Math.sin(lon));
+    const normal = new PlanetVector3(Math.cos(lat) * Math.cos(lon), Math.sin(lat), Math.cos(lat) * Math.sin(lon));
     return surfaceAtNormal(normal);
   }
 
@@ -756,7 +787,7 @@
           : 0;
         const waterClipThreshold = Math.min(1, hydrographicsFraction + shoreWashFieldBand);
         const appendLandVertex = (normal, shoreline = false) => {
-          const distance = Math.acos(clamp(BABYLON.Vector3.Dot(build.center, normal), -1, 1)) * planetRadius;
+          const distance = Math.acos(clamp(PlanetVector3.Dot(build.center, normal), -1, 1)) * planetRadius;
           const edgeFade = 1 - smooth(clamp(distance / (localPatchSizeKm / 2), 0, 1));
           const surface = surfaceAtNormal(normal, true, edgeFade);
           minimumLandElevationKm = Math.min(minimumLandElevationKm, surface.elevation);
@@ -778,7 +809,7 @@
           // Sampling only the coarse planetary elevation here placed the surf
           // overlay below the detailed beach mesh, where it could be hidden or
           // z-fight instead of visibly running up and down the shore.
-          const distance = Math.acos(clamp(BABYLON.Vector3.Dot(build.center, normal), -1, 1)) * planetRadius;
+          const distance = Math.acos(clamp(PlanetVector3.Dot(build.center, normal), -1, 1)) * planetRadius;
           const edgeFade = 1 - smooth(clamp(distance / (localPatchSizeKm / 2), 0, 1));
           const surface = surfaceAtNormal(normal, true, edgeFade);
           const landward = shoreWashFieldBand > 0 && surface.field >= hydrographicsFraction;
@@ -819,12 +850,12 @@
         // covers it offshore.
         for (let vertex = 0; vertex < vertexCount; vertex++) {
           const offset = vertex * 3;
-          const normal = new BABYLON.Vector3(
+          const normal = new PlanetVector3(
             build.vertexNormals[offset],
             build.vertexNormals[offset + 1],
             build.vertexNormals[offset + 2]
           );
-          const distance = Math.acos(clamp(BABYLON.Vector3.Dot(build.center, normal), -1, 1)) * planetRadius;
+          const distance = Math.acos(clamp(PlanetVector3.Dot(build.center, normal), -1, 1)) * planetRadius;
           const edgeFade = 1 - smooth(clamp(distance / (localPatchSizeKm / 2), 0, 1));
           appendLandVertex(normal, false);
         }
@@ -832,7 +863,7 @@
           const triangle = [];
           for (let corner = 0; corner < 3; corner++) {
             const vertex = localPatchTriangleIndices[triangleIndex + corner], offset = vertex * 3;
-            triangle.push({ normal: new BABYLON.Vector3(build.vertexNormals[offset], build.vertexNormals[offset + 1], build.vertexNormals[offset + 2]), field: build.fields[vertex] });
+            triangle.push({ normal: new PlanetVector3(build.vertexNormals[offset], build.vertexNormals[offset + 1], build.vertexNormals[offset + 2]), field: build.fields[vertex] });
           }
           // Both the dry terrain and near-field surf are clipped from the same
           // fixed source triangles and deterministic field. The terrain keeps
@@ -1313,12 +1344,12 @@
     const aIsWater = fieldA < threshold;
     for (let iteration = 0; iteration < 14; iteration++) {
       const middle = (low + high) * 0.5;
-      const normal = BABYLON.Vector3.Lerp(a, b, middle).normalize();
+      const normal = PlanetVector3.Lerp(a, b, middle).normalize();
       const isWater = effectiveSurfaceField(normal, surfaceField(normal).field) < threshold;
       if (isWater === aIsWater) low = middle;
       else high = middle;
     }
-    return BABYLON.Vector3.Lerp(a, b, (low + high) * 0.5).normalize();
+    return PlanetVector3.Lerp(a, b, (low + high) * 0.5).normalize();
   }
 
   function createWaterSurface(scene) {
@@ -1370,7 +1401,7 @@
 
     for (let vertex = 0; vertex < sourcePositions.length / 3; vertex++) {
       const offset = vertex * 3;
-      const normal = new BABYLON.Vector3(sourcePositions[offset], sourcePositions[offset + 1], sourcePositions[offset + 2]).normalize();
+      const normal = new PlanetVector3(sourcePositions[offset], sourcePositions[offset + 1], sourcePositions[offset + 2]).normalize();
       sourceNormals[vertex] = normal;
       sourceFields[vertex] = effectiveSurfaceField(normal, surfaceField(normal).field);
     }
@@ -1530,7 +1561,7 @@
     const positions = mesh.getVerticesData(BABYLON.VertexBuffer.PositionKind);
     const colors = [];
     for (let i = 0; i < positions.length; i += 3) {
-      const normal = new BABYLON.Vector3(positions[i], positions[i + 1], positions[i + 2]).normalize();
+      const normal = new PlanetVector3(positions[i], positions[i + 1], positions[i + 2]).normalize();
       const surface = surfaceAtNormal(normal, false);
       const radius = planetRadius + surface.elevation;
       positions[i] = normal.x * radius;

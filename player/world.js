@@ -2527,6 +2527,7 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
       plane.name = `remote-name-${sessionId}`;
       plane.position.y = 0.00205;
       plane.userData.coreBillboard = true;
+      plane.onBeforeRender = (_renderer, _scene, camera) => plane.quaternion.copy(camera.quaternion);
       return plane;
     }
     const plane = BABYLON.MeshBuilder.CreatePlane(`remote-name-${sessionId}`, { width: 0.0022, height: 0.00034 }, scene);
@@ -2616,7 +2617,10 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
     entry.targetYaw = Number(transform.rotationY) || 0;
     entry.running = snapshot.running === true;
     const brightness = Math.max(50, Math.min(150, Number(snapshot.appearanceBrightness) || 100)) / 100;
-    if (entry.body?.material) entry.body.material.emissiveColor = entry.body.material.diffuseColor.scale(.14 * brightness);
+    if (entry.body?.material) {
+      if (entry.isThree) entry.body.material.emissive.copy(entry.body.material.color).multiplyScalar(.14 * brightness);
+      else entry.body.material.emissiveColor = entry.body.material.diffuseColor.scale(.14 * brightness);
+    }
     if (entry.running) entry.body.scaling.y = 1.015; else entry.body.scaling.y = 1;
   }
 

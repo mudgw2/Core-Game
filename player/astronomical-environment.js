@@ -1251,9 +1251,8 @@
       };
       const observer=orbit({radius:currentRadius,phase:currentPhase,periodHours:8760*Math.pow(currentSlot,1.5),node:0,inclination:0},simHours);
       this.systemPlanets.forEach(entry=>{
-        const target=orbit(entry,simHours), direction=target.sub(observer).normalize();
+        const target=orbit(entry,simHours), distance=Math.max(1,target.distanceTo(observer)), direction=target.sub(observer).normalize();
         entry.mesh.position.copy(camera).addScaledVector(direction,SKY_RADIUS);
-        const distance=Math.max(1,target.distanceTo(observer));
         const localRadius=Math.max(1,Number(this.boot.world?.physical?.radius_km)||6400);
         const physicalScene=entry.physicalRadiusKm/localRadius*6400;
         const apparent=clamp(2*Math.atan(physicalScene/distance),.00001,.08);
@@ -1271,9 +1270,11 @@
       const dayFade=clamp((maxAltitude+.075)/.24,0,1);
       const smooth=dayFade*dayFade*(3-2*dayFade);
       if(this.starLayer?.material) this.starLayer.material.opacity=1-smooth;
+      if(this.starLayer) this.starLayer.position.copy(camera);
       const scatter=this.atmosphere?.scattering||0;
       const sky=new THREE.Color().setRGB(.008+daylight*.27+twilight*.12,.012+daylight*.48+twilight*.09,.028+daylight*.68+twilight*.055);
       sky.lerp(new THREE.Color(0x578fce),clamp((scatter*.82+(this.atmosphere?.horizon||0)*.22)*daylight,0,.68));
+      this.scene.background=sky;
       const underwater=window.CORE_PLANETARY_ENVIRONMENT?.isUnderwater?.(camera)===true;
       const fogDensity=underwater?2.8+scatter*.35:(this.atmosphere?.fog||0)*.14;
       this.scene.fog=fogDensity>0?new THREE.FogExp2(underwater?0x052b45:sky,fogDensity):null;

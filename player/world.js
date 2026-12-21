@@ -47,6 +47,8 @@
   let coreLastRenderAt = null;
   let playerRoot;
   let playerVisualRoot = null;
+  let avatarMixer = null;
+  let avatarThreeActions = new Map();
   let cameraMode = 'thirdPerson';
   let groundPosition = null;
   let lastReconciledPatchRevision = -1;
@@ -2250,6 +2252,11 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
     if (actionAnimationBusy || !group || activeAnimation === group) return;
     if (activeAnimation) activeAnimation.stop();
     activeAnimation = group;
+    if (group.isThreeAction) {
+      group.action.reset().setLoop(window.CORE_THREE_RENDERER.THREE.LoopRepeat, Infinity).play();
+      group.action.timeScale = group === runningAnimation ? 1.35 : group === walkingAnimation ? .85 : 1;
+      return;
+    }
     activeAnimation.start(true, 1, activeAnimation.from, activeAnimation.to, false);
     activeAnimation.speedRatio = activeAnimation === runningAnimation ? 1.35
       : activeAnimation === walkingAnimation ? .85 : 1;
@@ -2261,14 +2268,29 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
     if (activeAnimation && activeAnimation !== group) activeAnimation.stop();
     actionAnimationBusy = true;
     activeAnimation = group;
-    group.onAnimationGroupEndObservable.addOnce(() => {
+    const finish = () => {
       if (activeAnimation !== group) return;
       activeAnimation = null;
       actionAnimationBusy = false;
       setAnimation(isUnderwater ? (swimmingIdleAnimation || idleAnimation) : idleAnimation);
-    });
-    group.start(false, 1, group.from, group.to, false);
-    group.speedRatio = actionType === 'mining' ? 1.0 : 0.92;
+    };
+    if (group.isThreeAction) {
+      const action = group.action;
+      action.reset().setLoop(window.CORE_THREE_RENDERER.THREE.LoopOnce, 1);
+      action.clampWhenFinished = true;
+      action.timeScale = actionType === 'mining' ? 1 : .92;
+      const onFinished = event => {
+        if (event.action !== action) return;
+        avatarMixer.removeEventListener('finished', onFinished);
+        finish();
+      };
+      avatarMixer.addEventListener('finished', onFinished);
+      action.play();
+    } else {
+      group.onAnimationGroupEndObservable.addOnce(finish);
+      group.start(false, 1, group.from, group.to, false);
+      group.speedRatio = actionType === 'mining' ? 1.0 : 0.92;
+    }
     return true;
   }
 
@@ -2276,11 +2298,25 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
     if (!group) { onEnd?.(); return false; }
     if (activeAnimation && activeAnimation !== group) activeAnimation.stop();
     activeAnimation = group;
-    group.onAnimationGroupEndObservable.addOnce(() => {
-      if (activeAnimation === group) activeAnimation = null;
-      onEnd?.();
-    });
-    group.start(false, 1, group.from, group.to, false);
+    if (group.isThreeAction) {
+      const action = group.action;
+      action.reset().setLoop(window.CORE_THREE_RENDERER.THREE.LoopOnce, 1);
+      action.clampWhenFinished = true;
+      const onFinished = event => {
+        if (event.action !== action) return;
+        avatarMixer.removeEventListener('finished', onFinished);
+        if (activeAnimation === group) activeAnimation = null;
+        onEnd?.();
+      };
+      avatarMixer.addEventListener('finished', onFinished);
+      action.play();
+    } else {
+      group.onAnimationGroupEndObservable.addOnce(() => {
+        if (activeAnimation === group) activeAnimation = null;
+        onEnd?.();
+      });
+      group.start(false, 1, group.from, group.to, false);
+    }
     return true;
   }
 
@@ -2335,7 +2371,116 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
     playerRoot = root;
   }
 
+  async function loadThreeCharacter() {
+    const THREE = window.CORE_THREE_RENDERER.THREE;
+    const { GLTFLoader } = await import('../assets/vendor/three/0.170.0/GLTFLoader.js');
+    const loader = new GLTFLoader();
+    const modelUrl = new URL('../assets/models/characters/core-humanoid.glb', window.location.href).href;
+    const gltf = await new Promise((resolve, reject) => loader.load(modelUrl, resolve, undefined, reject));
+    if (!gltf.scene) throw new Error('The humanoid GLB did not contain a scene root.');
+    playerRoot = new THREE.Group();
+    playerRoot.name = 'test-player-root';
+    playerVisualRoot = new THREE.Group();
+    playerVisualRoot.name = 'test-player-visual-root';
+    playerRoot.add(playerVisualRoot);
+    playerVisualRoot.add(gltf.scene);
+    scene.add(playerRoot);
+
+    const material = new THREE.MeshStandardMaterial({
+      color: characterAppearance.tint,
+      roughness: .78,
+      metalness: .02,
+      emissive: new THREE.Color(characterAppearance.tint).multiplyScalar(.18)
+    });
+    if (window.CORE_APPEARANCE?.applyToMaterial) {
+      // Appearance adapters may target the renderer-specific material API.
+      try { window.CORE_APPEARANCE.applyToMaterial(material, characterAppearance); } catch (error) {
+        console.warn('Three.js appearance adapter was unavailable; using normalized tint.', error);
+      }
+    }
+    gltf.scene.traverse(object => {
+      if (!object.isMesh) return;
+      object.visible = true;
+      object.frustumCulled = true;
+      object.castShadow = true;
+      object.receiveShadow = true;
+      object.material = material;
+    });
+    playerVisualRoot.updateMatrixWorld(true);
+    let bounds = new THREE.Box3().setFromObject(playerVisualRoot);
+    if (!bounds.isEmpty()) {
+      const size = new THREE.Vector3();
+      const center = new THREE.Vector3();
+      bounds.getSize(size);
+      bounds.getCenter(center);
+      const height = Math.max(.001, size.y);
+      const scale = .0018 / height;
+      playerVisualRoot.scale.setScalar(scale);
+      playerVisualRoot.position.set(-center.x * scale, -bounds.min.y * scale, -center.z * scale);
+      playerVisualRoot.updateMatrixWorld(true);
+    }
+
+    avatarMixer = new THREE.AnimationMixer(gltf.scene);
+    avatarThreeActions.clear();
+    const actions = new Map();
+    for (const clip of gltf.animations || []) {
+      const action = avatarMixer.clipAction(clip);
+      const wrapper = {
+        name: clip.name,
+        isThreeAction: true,
+        action,
+        stop() { action.stop(); }
+      };
+      actions.set(String(clip.name || '').toLowerCase(), wrapper);
+      avatarThreeActions.set(clip.name, wrapper);
+    }
+    const findClip = (...names) => {
+      for (const name of names) {
+        const found = actions.get(name.toLowerCase());
+        if (found) return found;
+      }
+      return null;
+    };
+    walkingAnimation = findClip('Walk');
+    runningAnimation = findClip('Run_Anime', 'Jog', 'Sprint', 'Run_Female') || walkingAnimation;
+    idleAnimation = findClip('Idle_A', 'Idle_Subtle', 'Rest_Pose', 'Idle_Listening');
+    jumpStartAnimation = findClip('Jump_Start');
+    jumpAirAnimation = findClip('Jump_air', 'Jump_2');
+    jumpLandAnimation = findClip('Jump_Land');
+    swimmingAnimation = findClip('Swim_Fwd', 'Swim_Forward', 'Swim_Loop', 'Swim', 'Swimming')
+      || [...actions.values()].find(group => /^(swim|swimming)(_|forward|fwd|loop|$)/i.test(group.name.trim())) || null;
+    swimmingIdleAnimation = findClip('Swim_Idle', 'Swimming_Idle', 'Treading_Water') || swimmingAnimation;
+    surveyActionAnimation = findClip('Interact', 'Idle_Listening');
+    miningActionAnimation = findClip('PickUp_Table', 'Interact');
+    avatarHeadBone = gltf.scene.getObjectByName('Head')
+      || gltf.scene.getObjectByName('mixamorig:Head')
+      || gltf.scene.getObjectByName('mixamorigHead')
+      || null;
+    window.CORE_ANIMATION_CATALOG = (gltf.animations || []).map(clip => ({
+      name: clip.name,
+      duration: clip.duration,
+      tracks: clip.tracks.length
+    }));
+    window.CORE_PLAY_ANIMATION = (name, loop = false) => {
+      const group = actions.get(String(name || '').toLowerCase());
+      if (!group) return false;
+      if (activeAnimation) activeAnimation.stop();
+      activeAnimation = group;
+      group.action.reset().setLoop(loop ? THREE.LoopRepeat : THREE.LoopOnce, loop ? Infinity : 1);
+      group.action.clampWhenFinished = !loop;
+      group.action.play();
+      return true;
+    };
+    if (!idleAnimation) idleAnimation = actions.values().next().value || null;
+    setAnimation(idleAnimation);
+    if (motionNode) motionNode.textContent = 'Standing by · server controlled';
+  }
+
   async function loadCharacter() {
+    if (scene?.isScene && window.CORE_THREE_RENDERER?.THREE) {
+      await loadThreeCharacter();
+      return;
+    }
     const modelDirectory = new URL('../assets/models/characters/', window.location.href).href;
     const result = await BABYLON.SceneLoader.ImportMeshAsync(null, modelDirectory, 'core-humanoid.glb', scene);
     const importedNodes = [...(result.transformNodes || []), ...(result.meshes || [])];
@@ -3074,6 +3219,7 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
         const now = performance.now();
         const delta = Math.min(.05, Math.max(.001, (now - lastFrame) / 1000));
         lastFrame = now;
+        avatarMixer?.update(delta);
 
         const env = window.CORE_PLANETARY_ENVIRONMENT;
         if (!hasSnappedToRenderedTerrain && !multiplayerRoom && jumpHeight <= 0.001 && !developerFlyMode && env.isLocalTerrainReady) {

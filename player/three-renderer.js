@@ -25,7 +25,7 @@ import * as THREE from '../assets/vendor/three/0.170.0/three.module.js';
     const camera = new THREE.PerspectiveCamera(
       62,
       Math.max(1, canvas.clientWidth) / Math.max(1, canvas.clientHeight),
-      0.05,
+      0.00001,
       100000
     );
     camera.position.set(0, 4, 10);

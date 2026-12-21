@@ -35,6 +35,58 @@
       return { vertexCount, triangleCount: indices.length / 3 };
     }
 
+    /**
+     * Builds a Three.js BufferGeometry from renderer-neutral terrain buffers.
+     * THREE is injected by the caller so this file remains a classic script
+     * and the deterministic terrain pipeline does not depend on module loading.
+     */
+    static createThreeGeometry(THREE, geometry) {
+      if (!THREE?.BufferGeometry || !THREE?.Float32BufferAttribute) {
+        throw new TypeError('Three.js must be supplied to create terrain geometry.');
+      }
+      const stats = this.validateGeometry(geometry);
+      const result = new THREE.BufferGeometry();
+      result.setAttribute('position', new THREE.Float32BufferAttribute(geometry.positions, 3));
+      if (geometry.colors) {
+        const colorSize = geometry.colors.length === stats.vertexCount * 4 ? 4 : 3;
+        result.setAttribute('color', new THREE.Float32BufferAttribute(geometry.colors, colorSize));
+      }
+      if (geometry.normals) {
+        result.setAttribute('normal', new THREE.Float32BufferAttribute(geometry.normals, 3));
+      }
+      result.setIndex(geometry.indices);
+      if (!geometry.normals) result.computeVertexNormals();
+      result.computeBoundingBox();
+      result.computeBoundingSphere();
+      result.userData.coreTerrainGeometry = {
+        vertices: stats.vertexCount,
+        triangles: stats.triangleCount,
+        positionValues: geometry.positions.length,
+        colorValues: geometry.colors?.length || 0,
+        normalValues: result.getAttribute('normal')?.count * 3 || 0,
+        indexValues: geometry.indices.length
+      };
+      return result;
+    }
+
+    /** Atomically replaces a Three.js mesh geometry after buffer validation. */
+    static commitThree(mesh, THREE, geometry, options = {}) {
+      if (!mesh?.isMesh || !mesh.parent) {
+        throw new Error('Three.js terrain geometry requires an attached mesh.');
+      }
+      const nextGeometry = this.createThreeGeometry(THREE, geometry);
+      const previousGeometry = mesh.geometry;
+      mesh.geometry = nextGeometry;
+      if (options.material) mesh.material = options.material;
+      if (options.visible !== undefined) mesh.visible = Boolean(options.visible);
+      if (options.frustumCulled !== undefined) mesh.frustumCulled = Boolean(options.frustumCulled);
+      previousGeometry?.dispose?.();
+      return { ...nextGeometry.userData.coreTerrainGeometry, bounds: {
+        minimum: nextGeometry.boundingBox.min.toArray(),
+        maximum: nextGeometry.boundingBox.max.toArray()
+      } };
+    }
+
     static commit(mesh, geometry, options = {}) {
       if (!mesh || mesh.isDisposed?.()) throw new Error('Terrain geometry cannot be committed to a missing or disposed mesh.');
       const stats = this.validateGeometry(geometry);

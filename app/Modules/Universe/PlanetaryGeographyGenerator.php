@@ -11,7 +11,7 @@ namespace Core\Modules\Universe;
  */
 final class PlanetaryGeographyGenerator
 {
-    public const GENERATOR_VERSION = 2;
+    public const GENERATOR_VERSION = 3;
     public const HEX_SCALE_KM = 50;
     public const DEFAULT_COLUMNS = 20;
     public const DEFAULT_ROWS = 16;
@@ -63,17 +63,48 @@ final class PlanetaryGeographyGenerator
         $waterTarget = (int)round($total * $surfaceHydro);
         $cells = [];
 
-        // Rank deterministic cell scores to meet the world hydrographics ratio
-        // while using neighbor influence to form larger, coherent water bodies.
-        $waterRanks = [];
-        for ($r = 0; $r < $rows; $r++) {
-            for ($q = 0; $q < $columns; $q++) {
-                $key = $q . ':' . $r;
-                $waterRanks[$key] = $this->field($rootSeed, $q, $r, 'water');
+        // Preserve the exact UWP water ratio while making hydrographics-9
+        // worlds form a coherent primary island and a smaller satellite chain.
+        // Selecting the highest independent cell hashes produced scattered
+        // one-hex land fragments that were poor settlement and spawn geography.
+        $waterKeys = [];
+        if ($surfaceHydro >= 0.9 && $total > $waterTarget) {
+            $landCount = $total - $waterTarget;
+            $centerQ = 3 + ($this->roll($rootSeed, 'island-main-q') % max(1, $columns - 6));
+            $centerR = 3 + ($this->roll($rootSeed, 'island-main-r') % max(1, $rows - 6));
+            $satelliteQ = max(1, min($columns - 2, $centerQ + (($this->roll($rootSeed, 'island-satellite-q') % 9) - 4)));
+            $satelliteR = max(1, min($rows - 2, $centerR + (($this->roll($rootSeed, 'island-satellite-r') % 7) - 3)));
+            $landRanks = [];
+            for ($r = 0; $r < $rows; $r++) {
+                for ($q = 0; $q < $columns; $q++) {
+                    $key = $q . ':' . $r;
+                    $mainDistance = hypot(($q - $centerQ) * 1.0, ($r - $centerR) * 1.12);
+                    $satelliteDistance = hypot(($q - $satelliteQ) * 1.0, ($r - $satelliteR) * 1.12);
+                    $noise = $this->field($rootSeed, $q, $r, 'land') * 0.06;
+                    $mainScore = 122.0 - ($mainDistance * 20.0) + $noise;
+                    $satelliteScore = 98.0 - ($satelliteDistance * 19.0) + $noise;
+                    $landRanks[$key] = max($mainScore, $satelliteScore);
+                }
             }
+            arsort($landRanks, SORT_NUMERIC);
+            $landKeys = array_fill_keys(array_slice(array_keys($landRanks), 0, $landCount), true);
+            for ($r = 0; $r < $rows; $r++) {
+                for ($q = 0; $q < $columns; $q++) {
+                    $key = $q . ':' . $r;
+                    if (!isset($landKeys[$key])) $waterKeys[$key] = true;
+                }
+            }
+        } else {
+            $waterRanks = [];
+            for ($r = 0; $r < $rows; $r++) {
+                for ($q = 0; $q < $columns; $q++) {
+                    $key = $q . ':' . $r;
+                    $waterRanks[$key] = $this->field($rootSeed, $q, $r, 'water');
+                }
+            }
+            asort($waterRanks, SORT_NUMERIC);
+            $waterKeys = array_fill_keys(array_slice(array_keys($waterRanks), 0, $waterTarget), true);
         }
-        asort($waterRanks, SORT_NUMERIC);
-        $waterKeys = array_fill_keys(array_slice(array_keys($waterRanks), 0, $waterTarget), true);
 
         for ($r = 0; $r < $rows; $r++) {
             for ($q = 0; $q < $columns; $q++) {

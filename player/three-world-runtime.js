@@ -63,7 +63,7 @@ import './three-renderer.js';
     };
 
     const onPointerDown = event => {
-      if (disposed || event.button !== 0) return;
+      if (disposed || event.button !== 0 || pointer) return;
       pointer = { id: event.pointerId, x: event.clientX, y: event.clientY };
       canvas.setPointerCapture?.(event.pointerId);
     };
@@ -85,8 +85,10 @@ import './three-renderer.js';
         offset.copy(lifecycle.camera.position).sub(cameraTarget).applyQuaternion(yaw);
       }
       lifecycle.camera.position.copy(cameraTarget).add(offset);
-      lifecycle.camera.lookAt(cameraTarget);
+      // Three.js lookAt derives its orientation from camera.up, so set the
+      // planetary radial up-vector before calculating the camera quaternion.
       lifecycle.camera.up.copy(up);
+      lifecycle.camera.lookAt(cameraTarget);
       lifecycle.camera.updateMatrixWorld(true);
     };
 

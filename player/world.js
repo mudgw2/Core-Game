@@ -3343,8 +3343,10 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
       const key = String(event.key || '').toLowerCase();
       if (movementKeys.has(key)) {
         pressed.add(key);
+        // Prevent page scrolling while the canvas owns movement input.
+        event.preventDefault();
         if (key === ' ' && jumpHeight === 0 && !isUnderwater && !actionAnimationBusy) {
-          jumpVelocity = jumpImpulse; jumpHeight = .00001; beginJumpAnimation(); event.preventDefault();
+          jumpVelocity = jumpImpulse; jumpHeight = .00001; beginJumpAnimation();
         }
       }
       if (key === 'f') { setCameraMode(cameraMode === 'firstPerson' ? 'thirdPerson' : 'firstPerson'); event.preventDefault(); }
@@ -3357,6 +3359,7 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
       if (key === 'escape') { if (menuContextActive) closePanels(); else showMainMenu(); event.preventDefault(); }
     };
     const onKeyUp = event => pressed.delete(String(event.key || '').toLowerCase());
+    // A tab switch or lost window focus must never leave movement keys latched.
     const onBlur = () => pressed.clear();
     window.addEventListener('keydown', onKeyDown, true);
     window.addEventListener('keyup', onKeyUp, true);

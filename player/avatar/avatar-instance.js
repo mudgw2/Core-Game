@@ -5,7 +5,6 @@
  * materials are per-instance so one remote player's animation/appearance
  * cannot mutate the local player or another remote player.
  */
-import { clone as cloneSkeleton } from '../../assets/vendor/three/0.170.0/examples/jsm/utils/SkeletonUtils.js';
 import { normalizeAvatarTransform } from './avatar-transform.js';
 import { createAvatarAnimationSet } from './avatar-animation.js';
 
@@ -16,7 +15,32 @@ export function createAvatarInstance(THREE, sourceGltf, options = {}) {
 
   const visualRoot = new THREE.Group();
   visualRoot.name = options.name || 'core-avatar-instance';
-  const model = cloneSkeleton(sourceGltf.scene);
+  // Clone the authored hierarchy without importing Three.js example modules.
+  // This keeps the game independent of bare-specifier/import-map resolution.
+  const model = sourceGltf.scene.clone(true);
+  const sourceToClone = new Map();
+  const pairHierarchy = (source, cloned) => {
+    sourceToClone.set(source, cloned);
+    const count = Math.min(source.children.length, cloned.children.length);
+    for (let index = 0; index < count; index++) {
+      pairHierarchy(source.children[index], cloned.children[index]);
+    }
+  };
+  pairHierarchy(sourceGltf.scene, model);
+
+  // Object3D.clone() duplicates the hierarchy but SkinnedMesh.copy() retains
+  // its source skeleton. Rebind each cloned skinned mesh to cloned bones.
+  model.traverse(object => {
+    if (!object.isSkinnedMesh || !object.skeleton) return;
+    const sourceSkeleton = object.skeleton;
+    const clonedBones = sourceSkeleton.bones.map(bone => sourceToClone.get(bone));
+    if (clonedBones.some(bone => !bone?.isBone)) {
+      throw new Error(`Avatar skeleton for "${object.name || 'unnamed mesh'}" contains a bone outside the cloned hierarchy.`);
+    }
+    const clonedSkeleton = new THREE.Skeleton(clonedBones, sourceSkeleton.boneInverses);
+    object.bind(clonedSkeleton, object.bindMatrix);
+  });
+
   model.name = options.name ? `${options.name}-model` : 'core-avatar-model';
   visualRoot.add(model);
 

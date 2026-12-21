@@ -548,7 +548,7 @@
       const loader = new GLTFLoader();
       let modelUrl = '';
       if (modelSource.kind === 'uploaded') modelUrl = String(modelSource.url || '');
-      else if (modelSource.kind === 'legacy') modelUrl = `${String(boot.apiRoot || '').replace(/\\/$/, '')}/${String(modelSource.path || '').replace(/^\\/+/, '')}`;
+      else if (modelSource.kind === 'legacy') modelUrl = `${String(boot.apiRoot || '').replace(/\/$/, '')}/${String(modelSource.path || '').replace(/^\/+/, '')}`;
       if (!modelUrl) throw new Error('The model URL is invalid.');
       const gltf = await loader.loadAsync(modelUrl);
       if (entry.disposed || itemModelEngines.get(canvasId) !== entry) {
@@ -613,7 +613,6 @@
       };
       entry.resizeObserver = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(resize) : null;
       entry.resizeObserver?.observe(canvas);
-      window.addEventListener('resize', resize, { passive: true, once: true });
       resize();
       const render = () => {
         if (entry.disposed) return;

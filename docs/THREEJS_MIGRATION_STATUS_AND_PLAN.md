@@ -313,3 +313,13 @@ Test at minimum:
 - This removes a dormant duplicate world implementation, not all Babylon compatibility code. Babylon-specific helper and fallback branches elsewhere in shared files still require a separate dependency audit before removal.
 - Application version: `0.1.362`.
 - JavaScript syntax validation passed; browser startup and gameplay regression testing remain outstanding.
+
+
+## Update — 2026-12-20: remove dormant Babylon scene and foliage paths
+
+- Removed the unreferenced Babylon scene initializer and its legacy renderer/diagnostics implementation; the active world runtime is exclusively the Three.js runtime.
+- Removed Babylon-only surface-resource and procedural-grass renderers. Surface resource patches and instanced grass now have one Three.js implementation each.
+- Preserved the active Three.js terrain, grass placement, resource-node placement/depletion state, avatar, gameplay, and multiplayer paths.
+- Remaining Babylon references are still present in shared planetary/astronomy compatibility code and legacy character/remote-avatar helpers; Babylon is not yet fully removed.
+- Application version: `0.1.363`.
+- Static JavaScript syntax validation and browser startup/gameplay testing remain outstanding.

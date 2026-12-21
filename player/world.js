@@ -1244,7 +1244,7 @@ function skillIconFor(skill) {
   function renderSurfaceNodeVisuals(nodes) {
     if (!scene || !groundPosition || !window.CORE_PLANETARY_ENVIRONMENT || !Array.isArray(nodes)) return;
     const THREE = window.CORE_THREE_RENDERER?.THREE;
-    if (scene?.isScene && THREE) {
+    if (THREE) {
       if (!surfaceNodeVisualAnchor) surfaceNodeVisualAnchor = groundPosition.clone();
       const env = window.CORE_PLANETARY_ENVIRONMENT;
       const east = new THREE.Vector3(env.getEastTangent(surfaceNodeVisualAnchor).x, env.getEastTangent(surfaceNodeVisualAnchor).y, env.getEastTangent(surfaceNodeVisualAnchor).z);
@@ -1303,49 +1303,6 @@ function skillIconFor(skill) {
       });
       return;
     }
-    if (!surfaceNodeVisualAnchor) surfaceNodeVisualAnchor = groundPosition.clone();
-    const env = window.CORE_PLANETARY_ENVIRONMENT;
-    const east = env.getEastTangent(surfaceNodeVisualAnchor);
-    const north = env.getNorthTangent(surfaceNodeVisualAnchor);
-    nodes.forEach((node, index) => {
-      if (surfaceNodeVisuals.has(node.id)) {
-        if (Number(node.remaining_units) <= 0) surfaceNodeVisuals.get(node.id)?.setEnabled(false);
-        return;
-      }
-      const offset = east.scale(Number(node.local_east_km) || 0).add(north.scale(Number(node.local_north_km) || 0));
-      const distance = offset.length();
-      const direction = distance > .0001 ? offset.normalize() : east;
-      const position = env.moveOnSurface(surfaceNodeVisualAnchor, direction, distance);
-      const normal = env.getSurfaceNormal(position);
-      const root = new BABYLON.TransformNode(`surface-node-${node.id}`, scene);
-      root.position.copyFrom(position);
-      root.setEnabled(true);
-      root.isVisible = true;
-      const alignAxis = BABYLON.Vector3.Cross(BABYLON.Axis.Y, normal);
-      const alignDot = Math.max(-1, Math.min(1, BABYLON.Vector3.Dot(BABYLON.Axis.Y, normal)));
-      root.rotationQuaternion = alignAxis.lengthSquared() < .000001 ? BABYLON.Quaternion.Identity() : BABYLON.Quaternion.RotationAxis(alignAxis.normalize(), Math.acos(alignDot));
-      const wood = node.type === 'woodland_patch';
-      const count = wood ? 9 : 5;
-      for (let i = 0; i < count; i++) {
-        const angle = (i / count) * Math.PI * 2 + index * .7;
-        const radius = wood ? .012 + (i % 3) * .006 : .008 + (i % 2) * .008;
-        const x = Math.cos(angle) * radius;
-        const z = Math.sin(angle) * radius;
-        if (wood) {
-          const trunk = BABYLON.MeshBuilder.CreateCylinder(`wood-trunk-${node.id}-${i}`, { height: .0018, diameter: .00035, tessellation: 5 }, scene);
-          trunk.parent = root; trunk.position.set(x, .0009, z); trunk.isPickable = false; trunk.alwaysSelectAsActiveMesh = true;
-          const crown = BABYLON.MeshBuilder.CreateCylinder(`wood-crown-${node.id}-${i}`, { height: .003, diameterTop: 0, diameterBottom: .0015, tessellation: 5 }, scene);
-          crown.parent = root; crown.position.set(x, .003, z); crown.isPickable = false; crown.alwaysSelectAsActiveMesh = true;
-          const bark = new BABYLON.StandardMaterial(`wood-bark-${node.id}-${i}`, scene); bark.diffuseColor = new BABYLON.Color3(.28, .17, .09); trunk.material = bark;
-          const leaves = new BABYLON.StandardMaterial(`wood-leaves-${node.id}-${i}`, scene); leaves.diffuseColor = new BABYLON.Color3(.16, .34, .19); crown.material = leaves;
-        } else {
-          const rock = BABYLON.MeshBuilder.CreatePolyhedron(`stone-outcrop-${node.id}-${i}`, { type: 1, size: .0008 + (i % 3) * .0003 }, scene);
-          rock.parent = root; rock.position.set(x, .0005, z); rock.scaling.y = .65 + (i % 2) * .35; rock.isPickable = false; rock.alwaysSelectAsActiveMesh = true;
-          const stone = new BABYLON.StandardMaterial(`stone-material-${node.id}-${i}`, scene); stone.diffuseColor = new BABYLON.Color3(.38, .39, .40); rock.material = stone;
-        }
-      }
-      surfaceNodeVisuals.set(node.id, root);
-    });
   }
 
   function worldEnvironmentCode(value, uwp, index) {
@@ -1370,41 +1327,12 @@ function skillIconFor(skill) {
     return { density, color };
   }
 
-  function createGrassBladeMesh(material) {
-    const positions = [];
-    const indices = [];
-    const width = 0.000075;
-    const height = 0.00034;
-    for (let blade = 0; blade < 4; blade++) {
-      const angle = blade * Math.PI / 4;
-      const cosine = Math.cos(angle), sine = Math.sin(angle);
-      const base = positions.length / 3;
-      const points = [
-        [-width, 0, 0], [width, 0, 0], [0, height, 0]
-      ];
-      points.forEach(([x, y, z]) => {
-        positions.push(x * cosine - z * sine, y, x * sine + z * cosine);
-      });
-      indices.push(base, base + 1, base + 2);
-    }
-    const mesh = new BABYLON.Mesh('core-grass-thin-instance-source', scene);
-    const vertexData = new BABYLON.VertexData();
-    vertexData.positions = positions;
-    vertexData.indices = indices;
-    const normals = [];
-    BABYLON.VertexData.ComputeNormals(positions, indices, normals);
-    vertexData.normals = normals;
-    vertexData.applyToMesh(mesh, false);
-    mesh.material = material;
-    mesh.isPickable = false;
-    mesh.alwaysSelectAsActiveMesh = true;
-    return mesh;
-  }
+  
 
   function renderProceduralGrass() {
     if (!scene || !groundPosition || !window.CORE_PLANETARY_ENVIRONMENT) return;
     const THREE = window.CORE_THREE_RENDERER?.THREE;
-    if (scene?.isScene && THREE) {
+    if (THREE) {
       const now = Date.now();
       if (grassVisualMesh && grassVisualAnchor
         && Math.hypot(grassVisualAnchor.x-groundPosition.x, grassVisualAnchor.y-groundPosition.y, grassVisualAnchor.z-groundPosition.z) < .03) return;
@@ -1499,82 +1427,6 @@ function skillIconFor(skill) {
       grassVisualMesh = mesh;
       return;
     }
-    const now = Date.now();
-    if (grassVisualMesh && grassVisualAnchor && BABYLON.Vector3.Distance(grassVisualAnchor, groundPosition) < .03) return;
-    if (now - grassLastRefreshAt < 5000) return;
-    grassLastRefreshAt = now;
-    if (grassVisualMesh) { grassVisualMesh.dispose(false, true); grassVisualMesh = null; }
-    grassVisualAnchor = groundPosition.clone();
-    const profile = grassEnvironmentProfile(boot.world || {});
-    if (!profile) return;
-    const env = window.CORE_PLANETARY_ENVIRONMENT;
-    const anchor = groundPosition.clone();
-    const east = env.getEastTangent(anchor);
-    const north = env.getNorthTangent(anchor);
-    const seedText = String(boot.world?.terrain_seed || boot.world?.seed || boot.world?.id || 'CORE-GRASS');
-    let seed = 2166136261;
-    for (let i = 0; i < seedText.length; i++) {
-      seed ^= seedText.charCodeAt(i);
-      seed = Math.imul(seed, 16777619);
-    }
-    const random = () => {
-      seed += 0x6D2B79F5;
-      let value = seed;
-      value = Math.imul(value ^ (value >>> 15), value | 1);
-      value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
-      return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
-    };
-    const material = new BABYLON.StandardMaterial('core-grass-material', scene);
-    material.diffuseColor = new BABYLON.Color3(profile.color[0], profile.color[1], profile.color[2]);
-    material.specularColor = new BABYLON.Color3(0.015, 0.02, 0.01);
-    material.backFaceCulling = false;
-    material.useVertexColors = true;
-    const mesh = createGrassBladeMesh(material);
-    const matrices = [];
-    const colors = [];
-    const targetCount = Math.round(9000 * profile.density);
-    const patchRadiusKm = 0.06;
-    mesh.position.copyFrom(anchor);
-    let accepted = 0;
-    for (let attempt = 0; attempt < targetCount * 2.4 && accepted < targetCount; attempt++) {
-      const angle = random() * Math.PI * 2;
-      const distance = Math.sqrt(random()) * patchRadiusKm;
-      const direction = east.scale(Math.cos(angle)).add(north.scale(Math.sin(angle))).normalize();
-      const position = env.moveOnSurface(anchor, direction, distance);
-      const coordinates = env.getCoordinates(position);
-      const surface = env.sampleAtCoordinates(coordinates.latitude, coordinates.longitude);
-      if (!surface || surface.water) continue;
-      const normal = env.getSurfaceNormal(position);
-      const alignAxis = BABYLON.Vector3.Cross(BABYLON.Axis.Y, normal);
-      const alignDot = Math.max(-1, Math.min(1, BABYLON.Vector3.Dot(BABYLON.Axis.Y, normal)));
-      const surfaceRotation = alignAxis.lengthSquared() < 0.000001
-        ? BABYLON.Quaternion.Identity()
-        : BABYLON.Quaternion.RotationAxis(alignAxis.normalize(), Math.acos(alignDot));
-      const yaw = BABYLON.Quaternion.RotationAxis(normal, random() * Math.PI * 2);
-      const rotation = surfaceRotation.multiply(yaw);
-      const scale = 0.72 + random() * 0.78;
-      const localPosition = position.subtract(anchor);
-      const matrix = BABYLON.Matrix.Compose(
-        new BABYLON.Vector3(scale, scale, scale), rotation, localPosition
-      );
-      matrices.push(...matrix.toArray());
-      const variation = 0.78 + random() * 0.34;
-      colors.push(
-        Math.min(1, profile.color[0] * variation),
-        Math.min(1, profile.color[1] * variation),
-        Math.min(1, profile.color[2] * variation), 1
-      );
-      accepted++;
-    }
-    if (!accepted) {
-      mesh.dispose(false, true);
-      return;
-    }
-    mesh.thinInstanceSetBuffer('matrix', new Float32Array(matrices), 16, true);
-    mesh.thinInstanceSetBuffer('color', new Float32Array(colors), 4, true);
-    mesh.thinInstanceCount = accepted;
-    mesh.thinInstanceRefreshBoundingInfo(true);
-    grassVisualMesh = mesh;
   }
 
   function miningMarkup(status) {
@@ -3132,181 +2984,7 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
     }
   }
 
-  function initializeScene() {
-    if (window.CORE_RENDERER?.create) {
-      sceneLifecycle = window.CORE_RENDERER.create(canvas, {
-        onContextLost: () => recordCoreRenderEvent('webgl-context-lost', 'WebGL context lost; browser restoration may be attempted.'),
-        onContextRestored: () => recordCoreRenderEvent('webgl-context-restored', 'WebGL context restored.')
-      });
-      engine = sceneLifecycle.engine;
-      scene = sceneLifecycle.scene;
-    } else {
-      // Compatibility fallback for cached pages where the new lifecycle module is unavailable.
-      engine = new BABYLON.Engine(canvas, true, { preserveDrawingBuffer: true, stencil: true, antialias: true, useReverseDepthBuffer: true });
-      scene = new BABYLON.Scene(engine);
-    }
-    coreRenderedFrameCount = 0;
-    coreRenderFailureCount = 0;
-    coreLastRenderAt = null;
-    scene.onAfterRenderObservable.add(() => {
-      coreRenderedFrameCount++;
-      coreLastRenderAt = performance.now();
-    });
-    const coreRenderDiagnosticEvents = [];
-    const recordCoreRenderEvent = (type, detail = {}) => {
-      const entry = { type, at: new Date().toISOString(), detail: String(detail?.message || detail?.reason || detail || '').slice(0, 1200) };
-      coreRenderDiagnosticEvents.push(entry);
-      if (coreRenderDiagnosticEvents.length > 80) coreRenderDiagnosticEvents.shift();
-      console.error('CORE render diagnostic event.', entry);
-    };
-    const coreErrorListener = event => recordCoreRenderEvent('window-error', {
-      message: event?.message || 'Unknown window error',
-      filename: event?.filename || '', line: event?.lineno || 0, column: event?.colno || 0
-    });
-    const coreRejectionListener = event => recordCoreRenderEvent('unhandled-rejection', event?.reason || 'Unknown rejection');
-    const coreContextLostListener = event => {
-      event?.preventDefault?.();
-      recordCoreRenderEvent('webgl-context-lost', 'WebGL context lost; browser restoration may be attempted.');
-    };
-    const coreContextRestoredListener = () => recordCoreRenderEvent('webgl-context-restored', 'WebGL context restored.');
-    window.addEventListener('error', coreErrorListener);
-    window.addEventListener('unhandledrejection', coreRejectionListener);
-    if (!sceneLifecycle) {
-      canvas.addEventListener('webglcontextlost', coreContextLostListener, false);
-      canvas.addEventListener('webglcontextrestored', coreContextRestoredListener, false);
-    }
-    window.CORE_RENDER_DIAGNOSTICS = () => {
-      const activeCamera = scene?.activeCamera || null;
-      const rect = canvas?.getBoundingClientRect?.();
-      const gl = engine?._gl || null;
-      const localTerrain = scene?.getMeshByName('core-local-terrain-relief') || null;
-      const planetTerrain = scene?.getMeshByName('core-planetary-terrain') || null;
-      const meshState = mesh => {
-        if (!mesh) return null;
-        mesh.computeWorldMatrix(true);
-        const bounds = mesh.getBoundingInfo?.()?.boundingBox;
-        return {
-          enabled: mesh.isEnabled(), visible: mesh.isVisible, visibility: mesh.visibility,
-          vertices: mesh.getTotalVertices(), indices: mesh.getIndices()?.length || 0,
-          buffers: {
-            positions: mesh.getVerticesData?.(BABYLON.VertexBuffer.PositionKind)?.length || 0,
-            normals: mesh.getVerticesData?.(BABYLON.VertexBuffer.NormalKind)?.length || 0,
-            colors: mesh.getVerticesData?.(BABYLON.VertexBuffer.ColorKind)?.length || 0,
-            positionsFinite: (() => { const values = mesh.getVerticesData?.(BABYLON.VertexBuffer.PositionKind); return values ? Array.from(values).every(Number.isFinite) : false; })()
-          },
-          materialReady: Boolean(mesh.material?.isReady?.(mesh)),
-          position: mesh.getAbsolutePosition?.().asArray?.() || null,
-          boundsMin: bounds?.minimumWorld?.asArray?.() || null,
-          boundsMax: bounds?.maximumWorld?.asArray?.() || null,
-          layerMask: mesh.layerMask, renderingGroupId: mesh.renderingGroupId,
-          material: mesh.material ? {
-            name: mesh.material.name, alpha: mesh.material.alpha,
-            alphaMode: mesh.material.alphaMode, backFaceCulling: mesh.material.backFaceCulling,
-            useVertexColors: mesh.material.useVertexColors, vertexColor: mesh.material.vertexColor,
-            diffuseColor: mesh.material.diffuseColor?.asArray?.() || null,
-            emissiveColor: mesh.material.emissiveColor?.asArray?.() || null
-          } : null
-        };
-      };
-      const report = {
-        renderFrames: coreRenderedFrameCount, renderFailures: coreRenderFailureCount,
-        lastRenderAt: coreLastRenderAt, sceneDisposed: Boolean(scene?.isDisposed),
-        canvas: {
-          clientWidth: canvas?.clientWidth || 0, clientHeight: canvas?.clientHeight || 0,
-          backingWidth: canvas?.width || 0, backingHeight: canvas?.height || 0,
-          rect: rect ? { x: rect.x, y: rect.y, width: rect.width, height: rect.height } : null,
-          connected: Boolean(canvas?.isConnected)
-        },
-        engine: {
-          renderWidth: engine?.getRenderWidth?.() || 0, renderHeight: engine?.getRenderHeight?.() || 0,
-          hardwareScalingLevel: engine?.getHardwareScalingLevel?.() ?? null,
-          webglContextLost: Boolean(gl?.isContextLost?.()),
-          maxTextureSize: engine?.getCaps?.()?.maxTextureSize || null
-        },
-        camera: activeCamera ? {
-          name: activeCamera.name, position: activeCamera.globalPosition?.asArray?.() || null,
-          target: activeCamera.getTarget?.()?.asArray?.() || null,
-          minZ: activeCamera.minZ, maxZ: activeCamera.maxZ, layerMask: activeCamera.layerMask
-        } : null,
-        activeMeshes: (() => {
-          const active = scene?.getActiveMeshes?.();
-          if (!active?.data) return [];
-          return Array.from({ length: Math.min(active.length, 100) }, (_, index) => active.data[index]?.name).filter(Boolean);
-        })(),
-        localTerrain: meshState(localTerrain), planetTerrain: meshState(planetTerrain),
-        recentErrors: coreRenderDiagnosticEvents.slice()
-      };
-      console.info('CORE render pipeline diagnostics v2', report);
-      return report;
-    };
-    window.CORE_RENDER_DIAGNOSTICS_EXPORT = () => {
-      const report = window.CORE_RENDER_DIAGNOSTICS?.();
-      const payload = { generatedAt: new Date().toISOString(), version: boot.version || null, report };
-      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `core-render-diagnostics-${new Date().toISOString().replace(/[:.]/g, '-')}.json`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-      return payload;
-    };
-    window.CORE_DIAGNOSTICS?.captureScene(scene, 'planetary-world');
-    scene.clearColor = new BABYLON.Color4(.015, .02, .045, 1);
-    scene.fogMode = BABYLON.Scene.FOGMODE_EXP2;
-    scene.fogDensity = .0022;
-    scene.fogColor = new BABYLON.Color3(.015, .02, .045);
-
-    const camera = new BABYLON.ArcRotateCamera('playerCamera', -Math.PI / 2, Math.PI / 2.6, 0.0072, BABYLON.Vector3.Zero(), scene);
-    camera.attachControl(canvas, true);
-    // CORE renders a 6,400 km-radius world and distant orbital bodies in the
-    // same scene. Reverse depth keeps the near-surface avatar/terrain from
-    // collapsing into the depth buffer at this scale.
-    camera.minZ = 0.00005;
-    camera.maxZ = Math.max(250000, 50000);
-    camera.fov = Math.max(camera.fov, 1.3);
-    camera.layerMask = 0x0FFFFFFF;
-    scene.activeCamera = camera;
-    camera.lowerRadiusLimit = 0.0008;
-    camera.upperRadiusLimit = 0.024;
-    camera.lowerBetaLimit = .08;
-    camera.upperBetaLimit = Math.PI - .08;
-    camera.wheelPrecision = 36;
-    canvas.addEventListener('wheel', onCameraWheel, { capture: true, passive: false });
-    camera.panningSensibility = 0;
-
-    const hemi = new BABYLON.HemisphericLight('hemiLight', new BABYLON.Vector3(0, 1, 0), scene);
-    hemi.intensity = 1.05;
-    hemi.groundColor = new BABYLON.Color3(.18, .2, .26);
-    const sun = new BABYLON.DirectionalLight('sunLight', new BABYLON.Vector3(-.45, -.85, -.35), scene);
-    sun.intensity = 1.65;
-
-    const environment = window.CORE_PLANETARY_ENVIRONMENT.create(scene);
-    currentHex = environment.centerHex;
-
-    let astronomy = null;
-    if (window.CORE_ASTRONOMICAL_ENVIRONMENT) {
-      try {
-        // The astronomy module accepts the Babylon Scene as its first
-        // positional argument. Passing an options object breaks its internal
-        // scene lifecycle and can abort world startup.
-        const initialCameraDirection = camera.getDirection(BABYLON.Axis.Z);
-        const entryCameraHeading = camera.getTarget().subtract(camera.position).normalize() || initialCameraDirection;
-        astronomy = window.CORE_ASTRONOMICAL_ENVIRONMENT.create(
-          scene,
-          boot,
-          entryCameraHeading
-        );
-      } catch (error) {
-        console.error('CORE astronomy initialization failed; continuing with planetary rendering.', error);
-        astronomy = null;
-      }
-    }
-
-    return { camera, astronomy };
-  }
+  
 
   function rotateVectorByQuaternion(vector, quaternion) {
     if (vector?.isVector3 && quaternion?.isQuaternion) return vector.clone().applyQuaternion(quaternion);

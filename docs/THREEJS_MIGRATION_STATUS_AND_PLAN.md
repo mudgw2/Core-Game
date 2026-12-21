@@ -379,3 +379,14 @@ Test at minimum:
 - The universe/constellation navigation, active world, system viewer, planetary environment, astronomy, character creation preview, and roster previews now have Three.js implementations. Remaining repository-wide references and any non-preview production pages still require a complete audit; this is not a claim that Babylon has been removed from every production path.
 - Application version: 0.1.369.
 - Classic/module syntax checks and browser visual regression testing remain to be run in the deployed environment.
+
+## Update — 2026-12-20: remove obsolete Babylon wrappers and migrate diagnostics
+
+- Deleted the obsolete Babylon-only renderer wrappers `player/core-renderer.js` and `player/core-scene.js`; repository search found no production imports or callers for either global.
+- Deleted the obsolete Babylon CDN troubleshooting snippet `player/BABYLON-LOAD-FIX.php-snippet`.
+- Replaced Babylon scene/mesh diagnostics with Three.js scene traversal, geometry/material summaries, world-space bounds, camera projection, and frustum visibility information.
+- Connected diagnostic scene capture to the active Three.js planetary world and universe/constellation map.
+- Removed the final Babylon-specific comment from the terrain geometry validator and corrected the public development-status copy.
+- No changes to deterministic generation, saved data, gameplay APIs, navigation identity, or Colyseus protocol.
+- Application version: 0.1.370.
+- Static source checks were performed during patch preparation. Browser visual testing and full gameplay regression remain outstanding.

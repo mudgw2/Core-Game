@@ -12,9 +12,8 @@
         throw new Error('Terrain geometry rejected: triangle indices are missing or incomplete.');
       }
       // Three.js accepts both RGB and RGBA vertex-colour attributes. The
-      // legacy Babylon path emits RGBA, while renderer-neutral producers may
-      // legitimately provide RGB; validate either layout without silently
-      // guessing a malformed buffer's stride.
+      // Producers may provide RGB or RGBA; validate either layout without
+      // silently guessing a malformed buffer's stride.
       const colorItemSize = colors
         ? (colors.length === vertexCount * 4 ? 4 : (colors.length === vertexCount * 3 ? 3 : 0))
         : 0;

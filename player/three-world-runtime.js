@@ -35,6 +35,8 @@ import './three-renderer.js';
       onContextRestored: options.onContextRestored
     });
 
+    window.CORE_DIAGNOSTICS?.captureScene?.(lifecycle.scene, 'planetary-world', lifecycle.camera);
+
     let disposed = false;
     let frameHandle = 0;
     let previousFrameTime = 0;

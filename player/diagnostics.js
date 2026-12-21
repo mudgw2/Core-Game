@@ -51,47 +51,58 @@
     };
   }
   const vector = v => v && Number.isFinite(v.x) ? {x:v.x,y:v.y,z:v.z} : null;
-  const snapshotScene = (scene, label) => {
-    if (!scene) return null;
-    let active = [];
-    try { const smart = scene.getActiveMeshes?.(); active = (smart?.data || []).slice(0, smart?.length || 0).filter(Boolean).map(m => m.name).slice(0,300); } catch (_) {}
-    const camera = scene.activeCamera;
-    const engine = scene.getEngine?.();
-    const projectionMatrix = camera && engine && window.BABYLON
-      ? camera.getViewMatrix().multiply(camera.getProjectionMatrix()) : null;
-    const viewport = camera && engine ? camera.viewport.toGlobal(engine.getRenderWidth(), engine.getRenderHeight()) : null;
-    const meshes = (scene.meshes || []).slice(0,500).map(mesh => {
-      const bounds = mesh.getBoundingInfo?.();
-      const center = bounds?.boundingSphere?.centerWorld || mesh.getAbsolutePosition?.() || mesh.position;
+  const snapshotScene = (scene, label, camera = null) => {
+    if (!scene?.isScene) return null;
+    const THREE = window.CORE_THREE_RENDERER?.THREE;
+    const activeCamera = camera?.isCamera ? camera : scene.userData?.coreActiveCamera;
+    const meshes = [];
+    let visibleObjects = 0;
+    scene.traverse(object => {
+      if (!object.visible) return;
+      visibleObjects++;
+      if (!object.isMesh && !object.isLine && !object.isPoints && !object.isSprite) return;
+      object.updateWorldMatrix(true, false);
+      const position = new THREE.Vector3();
+      object.getWorldPosition(position);
+      const geometry = object.geometry;
+      const bounds = geometry?.boundingSphere;
+      if (geometry && !bounds) geometry.computeBoundingSphere();
+      const sphere = geometry?.boundingSphere;
+      const worldSphere = sphere ? sphere.clone().applyMatrix4(object.matrixWorld) : null;
       let screenProjection = null;
       let inCameraFrustum = null;
-      try {
-        if (projectionMatrix && viewport && window.BABYLON) {
-          const projected = BABYLON.Vector3.Project(center, BABYLON.Matrix.Identity(), projectionMatrix, viewport);
-          screenProjection = {x:projected.x,y:projected.y,z:projected.z,insideScreen:projected.x>=0&&projected.x<=engine.getRenderWidth()&&projected.y>=0&&projected.y<=engine.getRenderHeight()};
-          inCameraFrustum = camera.isInFrustum(bounds.boundingBox);
-        }
-      } catch (_) {}
-      return {
-        name:mesh.name,id:mesh.id,visible:mesh.isVisible,enabled:mesh.isEnabled?.(),visibility:mesh.visibility,
-        position:vector(mesh.getAbsolutePosition?.() || mesh.position),scaling:vector(mesh.scaling),
-        bounds:bounds ? {center:vector(center),radius:bounds.boundingSphere.radiusWorld,minimum:vector(bounds.boundingBox.minimumWorld),maximum:vector(bounds.boundingBox.maximumWorld)} : null,
-        screenProjection,inCameraFrustum,metadata:mesh.metadata||null,
-        material:mesh.material ? {name:mesh.material.name,alpha:mesh.material.alpha,wireframe:mesh.material.wireframe,
-          diffuseColor:mesh.material.diffuseColor?.toString?.()||null,emissiveColor:mesh.material.emissiveColor?.toString?.()||null,
-          disableLighting:mesh.material.disableLighting,disableDepthWrite:mesh.material.disableDepthWrite,disableDepthTest:mesh.material.disableDepthTest,
-          depthFunction:mesh.material.depthFunction,transparencyMode:mesh.material.transparencyMode} : null,
-        renderingGroupId:mesh.renderingGroupId,layerMask:mesh.layerMask
-      };
+      if (activeCamera && THREE) {
+        const projected = position.clone().project(activeCamera);
+        screenProjection = {x:projected.x,y:projected.y,z:projected.z,
+          insideClip:projected.x>=-1&&projected.x<=1&&projected.y>=-1&&projected.y<=1&&projected.z>=-1&&projected.z<=1};
+        const frustum = new THREE.Frustum();
+        const matrix = new THREE.Matrix4().multiplyMatrices(activeCamera.projectionMatrix, activeCamera.matrixWorldInverse);
+        frustum.setFromProjectionMatrix(matrix);
+        inCameraFrustum = worldSphere ? frustum.intersectsSphere(worldSphere) : frustum.containsPoint(position);
+      }
+      const material = Array.isArray(object.material) ? object.material[0] : object.material;
+      meshes.push({
+        name:object.name||object.type,id:object.uuid,type:object.type,visible:object.visible,
+        position:vector(position),scale:vector(object.getWorldScale(new THREE.Vector3())),
+        bounds:worldSphere?{center:vector(worldSphere.center),radius:worldSphere.radius}:null,
+        screenProjection,inCameraFrustum,
+        geometry:geometry?{type:geometry.type,vertices:geometry.attributes?.position?.count??null,
+          triangles:geometry.index?geometry.index.count/3:null}:null,
+        material:material?{type:material.type,name:material.name,color:material.color?.getHexString?.()||null,
+          opacity:material.opacity,transparent:material.transparent,wireframe:material.wireframe}:null,
+        renderOrder:object.renderOrder,frustumCulled:object.frustumCulled
+      });
     });
-    return {label,ready:scene.isReady?.(),meshCount:scene.meshes?.length ?? null,activeMeshNames:active,
-      camera:camera ? {name:camera.name,position:vector(camera.position),globalPosition:vector(camera.globalPosition),
-        target:vector(camera.getTarget?.()),direction:vector(camera.getForwardRay?.().direction),fov:camera.fov,
-        minZ:camera.minZ,maxZ:camera.maxZ,mode:camera.mode} : null,meshes};
+    const renderer = window.CORE_THREE_RENDERER?.getForCanvas?.(document.querySelector('canvas'));
+    return {label,ready:true,objectCount:scene.children.length,visibleObjectCount:visibleObjects,
+      meshCount:meshes.length,camera:activeCamera?{name:activeCamera.name,type:activeCamera.type,
+        position:vector(activeCamera.position),worldPosition:vector(activeCamera.getWorldPosition(new THREE.Vector3())),
+        direction:vector(activeCamera.getWorldDirection(new THREE.Vector3())),fov:activeCamera.fov,
+        near:activeCamera.near,far:activeCamera.far}:null,meshes};
   };
   const api = window.CORE_DIAGNOSTICS = {
     version:'1',
-    captureScene(scene,label='scene') { if (scene) scenes.set(label,scene); },
+    captureScene(scene,label='scene',camera=null) { if (scene?.isScene) scenes.set(label,{scene,camera}); },
     event(type,detail={}) { push(type,detail); },
     collect() {
       const canvases = [...document.querySelectorAll('canvas')].map(c => ({id:c.id,width:c.width,height:c.height,clientWidth:c.clientWidth,clientHeight:c.clientHeight,rect:(()=>{const r=c.getBoundingClientRect();return{x:r.x,y:r.y,width:r.width,height:r.height};})()}));
@@ -103,7 +114,7 @@
           memory:performance.memory?{usedJSHeapSize:performance.memory.usedJSHeapSize,totalJSHeapSize:performance.memory.totalJSHeapSize}:null,
           canvases,webgl:gl},
         character_id:document.body.dataset.characterId||'',
-        diagnostics:{events:[...events],scenes:[...scenes.entries()].map(([label,scene])=>snapshotScene(scene,label)),
+        diagnostics:{events:[...events],scenes:[...scenes.entries()].map(([label,entry])=>snapshotScene(entry.scene,label,entry.camera)),
           page:{view:window.CORE_GAME_STATE?.view||null,notice:document.getElementById('notice')?.textContent||'',
             scripts:[...document.scripts].map(s=>({src:s.src||'inline',loaded:!!s.src&&!!s.sheet})).filter(s=>s.src!=='inline')}}};
     },

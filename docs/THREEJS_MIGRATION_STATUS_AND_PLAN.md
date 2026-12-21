@@ -360,3 +360,12 @@ Test at minimum:
 - player/planetary-environment.js now contains no Babylon references. Astronomy compatibility remains, so Babylon is not yet fully removed from the repository.
 - Application version: 0.1.367.
 - Classic-script syntax validation passed; browser startup, planetary rendering, water animation, and gameplay regression testing remain outstanding.
+
+## Update — 2026-12-20: make astronomy Three.js-only
+
+- Removed the legacy Babylon astronomy constructor, celestial-body and moon renderers, orbit tubes, star-layer implementation, lighting/fog updates, debug geometry, projection diagnostics, and disposal path.
+- Astronomy creation now requires the active Three.js scene and delegates directly to createThree; frame updates delegate to updateThree.
+- Replaced mixed-engine diagnostics and developer toggles with Three.js-only implementations. Clock synchronization, time adjustment, day/night state, deterministic star/moon/system-planet placement, atmosphere profile, water reflections, and public API names remain intact.
+- player/astronomical-environment.js now contains zero Babylon references. The universe/constellation navigation renderer and other remaining production paths still need migration/audit; Babylon removal is not complete.
+- Application version: 0.1.368.
+- Classic-script syntax validation passed. Browser runtime, orbital visual regression, and clock/network integration tests remain outstanding.

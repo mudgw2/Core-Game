@@ -32,7 +32,6 @@ import { GLTFLoader } from '../assets/vendor/three/0.170.0/examples/jsm/loaders/
     canvas.addEventListener('pointercancel', () => { dragging=false; });
     canvas.addEventListener('wheel', e => { e.preventDefault(); radius=THREE.MathUtils.clamp(radius+e.deltaY*.006,2.1,9);updateCamera(); }, {passive:false});
     updateCamera();
-    view.start();
     return view;
   };
   const loadHumanoid = async (view, tint, index) => {

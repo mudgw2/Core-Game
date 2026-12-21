@@ -18,7 +18,7 @@ import { GLTFLoader } from '../assets/vendor/three/0.170.0/examples/jsm/loaders/
     view?.scene.traverse(object=>{if(object.isMesh&&object.material?.color){object.material.color.setRGB(r,g,b,THREE.SRGBColorSpace);object.material.needsUpdate=true;}});
   };
   try{
-    view=window.CORE_THREE_RENDERER.create(canvas,{background:0x070d17});
+    view=window.CORE_THREE_RENDERER.create(canvas,{background:0x070d17,autoRender:false});
     view.camera.position.set(0,1.05,3.5);view.camera.lookAt(0,1,0);view.camera.fov=36;view.camera.updateProjectionMatrix();
     const floor=new THREE.Mesh(new THREE.CircleGeometry(2.2,64),new THREE.MeshStandardMaterial({color:0x101d2c,roughness:.9}));
     floor.rotation.x=-Math.PI/2;floor.position.y=-.02;view.scene.add(floor);

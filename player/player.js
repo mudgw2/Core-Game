@@ -115,7 +115,7 @@
     const button = $('viewSystemButton');
     if (button) { button.disabled = false; button.hidden = false; button.textContent = 'View Selected Constellation'; }
     renderConstellationList();
-    state.nodes.forEach((mesh, key) => { if (mesh.material && mesh.metadata?.entityType === 'constellation') mesh.material.emissive?.setHex(key === state.selectedConstellationId ? 0x6b4f16 : 0x104563); });
+    state.nodes.forEach((mesh, key) => { if (mesh.material && mesh.userData?.entityType === 'constellation') mesh.material.emissive?.setHex(key === state.selectedConstellationId ? 0x6b4f16 : 0x104563); });
     updateConstellationViewHeading();
   }
   function renderConstellationList() {
@@ -419,7 +419,7 @@
     }
     renderConstellationSystemList();
     updateConstellationViewHeading();
-    state.nodes.forEach((mesh,key)=>{if(mesh.material){mesh.material.emissive?.setHex(key===id?0x68430b:0x0a2e3d);}});
+    state.nodes.forEach((mesh,key)=>{if(mesh.material && mesh.userData?.entityType === 'system'){mesh.material.emissive?.setHex(key===id?0x68430b:0x0a2e3d);}});
     const viewButton=$('viewSystemButton'); if(viewButton){viewButton.disabled=false;viewButton.hidden=state.view==='system';viewButton.textContent='View Selected System';}
     updateWorldEntryControl();
   }

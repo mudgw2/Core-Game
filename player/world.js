@@ -2670,12 +2670,12 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
   function updateUnderwaterAnimation(moving = false) {
     const environment = window.CORE_PLANETARY_ENVIRONMENT;
     const headPosition = avatarHeadBone?.getAbsolutePosition?.()
-      || (playerRoot ? playerRoot.position.add(environment.getSurfaceNormal(playerRoot.position).scale(1.65)) : null);
+      || (playerRoot ? playerRoot.position.clone().add(environment.getSurfaceNormal(playerRoot.position).scale(1.65)) : null);
     let nextUnderwater = isUnderwater;
     if (headPosition && environment?.getWaterSurfaceRadius) {
       const waterRadius = environment.getWaterSurfaceRadius(headPosition);
       if (typeof waterRadius === 'number') {
-        const headRadius = BABYLON.Vector3.Distance(headPosition, BABYLON.Vector3.Zero());
+        const headRadius = headPosition?.isVector3 ? headPosition.length() : BABYLON.Vector3.Distance(headPosition, BABYLON.Vector3.Zero());
         if (isUnderwater && headRadius > waterRadius + 0.16) nextUnderwater = false;
         else if (!isUnderwater && headRadius < waterRadius - 0.10) nextUnderwater = true;
       } else {
@@ -2706,7 +2706,9 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
     const heading = scene?.isScene && window.CORE_THREE_RENDERER?.THREE
       ? rotateVectorByQuaternion(new window.CORE_THREE_RENDERER.THREE.Vector3(0, 0, 1), playerRoot.quaternion)
       : rotateVectorByQuaternion(BABYLON.Axis.Z, playerRoot.rotationQuaternion || BABYLON.Quaternion.Identity());
-    const moveDirection = heading.clone().scale(moveInputForNetwork());
+    const moveDirection = heading.clone();
+    if (moveDirection.isVector3) moveDirection.multiplyScalar(moveInputForNetwork());
+    else moveDirection.scaleInPlace(moveInputForNetwork());
     const localMovement = window.CORE_PLANETARY_ENVIRONMENT.getLocalMovementComponents(groundPosition, moveDirection);
     const inputStrafe = Math.max(-1, Math.min(1, Math.round(localMovement.east))); // server-authoritative bounded strafe input
     const inputForward = Math.max(-1, Math.min(1, Math.round(localMovement.north))); // server-authoritative bounded forward input
@@ -2840,7 +2842,8 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
       if (entry.isThree) entry.body.material.emissive.copy(entry.body.material.color).multiplyScalar(.14 * brightness);
       else entry.body.material.emissiveColor = entry.body.material.diffuseColor.scale(.14 * brightness);
     }
-    if (entry.running) entry.body.scaling.y = 1.015; else entry.body.scaling.y = 1;
+    if (entry.isThree) entry.body.scale.y = entry.running ? 1.015 : 1;
+    else entry.body.scaling.y = entry.running ? 1.015 : 1;
   }
 
   function removeRemotePlayer(sessionId) {
@@ -3189,7 +3192,7 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
     }
 
     await env.load(boot);
-    const runtime = window.CORE_THREE_WORLD_RUNTIME.create(canvas, { boot, autoStart: false });
+    const runtime = window.CORE_THREE_WORLD_RUNTIME.create(canvas, { boot, autoStart: false, getPlayerPosition: () => groundPosition || env.spawnPosition });
     sceneLifecycle = runtime;
     scene = runtime.scene;
     const camera = runtime.camera;

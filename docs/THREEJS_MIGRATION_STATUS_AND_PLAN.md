@@ -5,6 +5,22 @@
 **Status reviewed:** 2026-12-20  
 **Decision:** Treat the existing work as a partial migration prototype. Do not remove Babylon.js or switch the live runtime until the replacement passes the acceptance gates below.
 
+## Update — 2026-12-21: planetary world runtime cutover
+
+The active planetary world page has now been switched to the Three.js runtime on the working branch.
+
+Verified source changes:
+- `player/world.php` no longer loads Babylon.js, Babylon loaders, or the Babylon `core-renderer.js` wrapper. It loads the local Three.js renderer and world-runtime modules instead.
+- `player/world.js` now enters a Three.js startup path before the legacy Babylon startup path. The active path loads the existing deterministic planetary data, builds the Three.js planet/local terrain/water/astronomy scene, loads the Three.js humanoid GLB/AnimationMixer, creates a Three.js fallback avatar if the GLB fails, and runs a Three.js frame loop.
+- The active path handles surface movement, turning, jumping, camera follow/orbit/zoom, HUD updates, and the existing Colyseus room/message contract with Three.js remote avatars.
+- `player/three-world-runtime.js` now tracks the player for astronomy updates and exposes camera target/distance controls.
+- `player/three-renderer.js` enables logarithmic depth buffering for the planetary scale.
+- Application version is `0.1.350`.
+
+Static verification performed: JavaScript parse checks passed for `world.js`, `three-world-runtime.js`, and `three-renderer.js`; source checks confirm the active world page has no Babylon CDN or Babylon renderer-wrapper script and the Three.js startup branch is selected. No browser execution or visual gameplay test has been performed in this environment.
+
+This is a real source-level cutover of the planetary world page, but it is **not the complete Babylon removal**. The old Babylon implementation remains as unreachable legacy code in `world.js`; Babylon-specific branches remain in planetary/astronomy modules; gameplay interactions/vegetation/picking need integration testing and migration; and the universe/constellation/system navigation pages still use Babylon. Do not describe the overall migration as complete.
+
 ## Executive assessment
 
 The branch contains useful Three.js groundwork, but it does **not** contain a playable Three.js game runtime. The active world and universe-navigation experiences still initialize and use Babylon.js. Three.js code is currently an alternate path in selected subsystems, not the engine that owns the game.
@@ -208,7 +224,7 @@ Test at minimum:
 ## Current overall status
 
 **Migration completion: not complete.**  
-**Active world renderer: Babylon.js.**  
-**Active universe/constellation renderer: Babylon.js.**  
-**Three.js: partial foundation and subsystem prototypes.**  
-**Next implementation target: Gate 0 inventory and Gate 1 coordinated world-runtime cutover, followed by planet/astronomy and player integration.**
+**Active planetary world page: Three.js source-level cutover completed; browser verification pending.**  
+**Active universe/constellation/system navigation: Babylon.js.**  
+**Three.js: active world scene, terrain, water, astronomy, local avatar, movement, camera, and remote-avatar path are connected in source; gameplay interactions and visuals still require migration and browser regression testing.**  
+**Next implementation target: complete Three.js world interactions/effects, migrate universe/constellation navigation and system view, then remove all remaining Babylon production code and run Gate 8 browser regression tests.**

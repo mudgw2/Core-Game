@@ -249,6 +249,57 @@
   }
 
   function positionCameraAboveSurface(camera, target, normal, previousNormal = null) {
+    if (target?.isVector3 && normal?.isVector3 && window.CORE_THREE_RENDERER?.THREE) {
+      const THREE = window.CORE_THREE_RENDERER.THREE;
+      const surfaceUp = normal.clone().normalize();
+      let offset;
+      if (previousNormal?.isVector3) {
+        const previousTarget = camera._coreTarget?.clone?.() || target.clone();
+        const currentOffset = camera.position.clone().sub(previousTarget);
+        offset = rotateVectorBetweenNormals(currentOffset, previousNormal, surfaceUp);
+      } else {
+        let forward = playerRoot?.quaternion
+          ? rotateVectorByQuaternion(new THREE.Vector3(0, 0, 1), playerRoot.quaternion)
+          : new THREE.Vector3(0, 0, 1);
+        forward.addScaledVector(surfaceUp, -forward.dot(surfaceUp));
+        if (forward.lengthSq() < 0.0001) {
+          forward = window.CORE_PLANETARY_ENVIRONMENT?.getEastTangent?.(target) || new THREE.Vector3(0, 0, 1);
+          forward.addScaledVector(surfaceUp, -forward.dot(surfaceUp));
+        }
+        forward.normalize();
+        offset = surfaceUp.clone().multiplyScalar(0.0032).addScaledVector(forward, -0.0068);
+      }
+      camera.up.copy(surfaceUp);
+      if (cameraMode === 'firstPerson' || camera._coreFirstPersonMode === true) {
+        const facingDirection = playerRoot?.quaternion
+          ? rotateVectorByQuaternion(new THREE.Vector3(0, 0, 1), playerRoot.quaternion).normalize()
+          : new THREE.Vector3(0, 0, 1);
+        const cameraLook = target.clone().sub(camera.position).normalize();
+        const verticalLook = Math.max(-0.985, Math.min(0.985, cameraLook.dot(surfaceUp)));
+        const pitch = Math.asin(verticalLook);
+        const lookDirection = facingDirection.multiplyScalar(Math.cos(pitch))
+          .addScaledVector(surfaceUp, Math.sin(pitch)).normalize();
+        const eye = groundPosition.clone().addScaledVector(surfaceUp, 0.00162);
+        camera.position.copy(eye).addScaledVector(lookDirection, -0.00025);
+        camera._coreTarget = eye.clone().add(lookDirection);
+        camera.lookAt(camera._coreTarget);
+        camera.updateMatrixWorld();
+        return;
+      }
+      const radialOffset = offset.dot(surfaceUp);
+      if (radialOffset < 0.0025) offset.addScaledVector(surfaceUp, 0.0025 - radialOffset);
+      const cameraPosition = target.clone().add(offset);
+      const cameraNormal = window.CORE_PLANETARY_ENVIRONMENT.getSurfaceNormal(cameraPosition);
+      const cameraCoordinates = window.CORE_PLANETARY_ENVIRONMENT.getCoordinates(cameraPosition);
+      const cameraTerrain = window.CORE_PLANETARY_ENVIRONMENT.sampleAtCoordinates(cameraCoordinates.latitude, cameraCoordinates.longitude);
+      const minimumCameraRadius = window.CORE_PLANETARY_ENVIRONMENT.radius + cameraTerrain.elevation + 0.002;
+      if (cameraPosition.dot(cameraNormal) < minimumCameraRadius) cameraPosition.copy(cameraNormal).multiplyScalar(minimumCameraRadius);
+      camera.position.copy(cameraPosition);
+      camera._coreTarget = target.clone();
+      camera.lookAt(camera._coreTarget);
+      camera.updateMatrixWorld();
+      return;
+    }
     const surfaceUp = normal.clone().normalize();
     let offset;
     if (previousNormal) {
@@ -256,10 +307,6 @@
       const currentOffset = camera.position.subtract(previousTarget);
       offset = rotateVectorBetweenNormals(currentOffset, previousNormal, surfaceUp);
     } else {
-      // The initial third-person camera must start behind the character's
-      // actual planetary heading. A fixed global -Z offset viewed the imported
-      // humanoid from its side at many spawn longitudes, making the rig look
-      // like disconnected slivers even though its meshes were enabled.
       let forward = playerRoot?.rotationQuaternion
         ? rotateVectorByQuaternion(BABYLON.Axis.Z, playerRoot.rotationQuaternion)
         : BABYLON.Axis.Z.clone();
@@ -308,10 +355,16 @@
     const coordinates = window.CORE_PLANETARY_ENVIRONMENT.getCoordinates(position);
     const terrain = window.CORE_PLANETARY_ENVIRONMENT.sampleAtCoordinates(coordinates.latitude, coordinates.longitude);
     const minimumRadius = window.CORE_PLANETARY_ENVIRONMENT.radius + terrain.elevation + 0.002;
-    const radialDistance = BABYLON.Vector3.Dot(position, normal);
-    if (radialDistance < minimumRadius) {
-      camera.setPosition(normal.scale(minimumRadius));
+    if (position?.isVector3) {
+      if (position.dot(normal) < minimumRadius) {
+        camera.position.copy(normal).multiplyScalar(minimumRadius);
+        camera.lookAt(camera._coreTarget || new window.CORE_THREE_RENDERER.THREE.Vector3());
+        camera.updateMatrixWorld();
+      }
+      return;
     }
+    const radialDistance = BABYLON.Vector3.Dot(position, normal);
+    if (radialDistance < minimumRadius) camera.setPosition(normal.scale(minimumRadius));
   }
 
   function getGameplayPanelElement() {

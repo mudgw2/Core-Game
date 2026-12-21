@@ -167,9 +167,6 @@ $boot = [
   <link rel="stylesheet" href="<?=world_h($base)?>/player.css?v=<?=rawurlencode((string)$releaseVersion)?>">
   <link rel="stylesheet" href="<?=world_h($base)?>/world.css?v=<?=rawurlencode((string)$releaseVersion)?>">
   <link rel="stylesheet" href="<?=world_h($base)?>/../assets/borderless.css?v=<?=rawurlencode((string)$releaseVersion)?>">
-  <script src="https://cdn.babylonjs.com/v9.40.0/babylon.js"></script>
-  <script src="https://cdn.babylonjs.com/v9.40.0/loaders/babylonjs.loaders.min.js"></script>
-  <script>window.CORE_BABYLON_EXPECTED_VERSION = '9.40.0';</script>
   <script type="importmap">
     {"imports":{"three":"<?=world_h($base)?>/../assets/vendor/three/0.170.0/three.module.js"}}
   </script>

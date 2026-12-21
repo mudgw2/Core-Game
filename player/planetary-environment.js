@@ -1787,7 +1787,12 @@
             ? Boolean(localPatchCenter && localPatchMesh?.visible && (localPatchMesh.geometry?.getAttribute('position')?.count || 0) > 0 && (localPatchMesh.geometry?.index?.count || 0) >= 3)
             : Boolean(localPatchCenter && localPatchMesh?.isEnabled() && localPatchMesh?.isVisible
               && (localPatchMesh.getTotalVertices?.() || 0) > 0 && (localPatchMesh.getIndices?.()?.length || 0) >= 3);
-          if (ready) { resolve({ vertices: localPatchMesh.getTotalVertices(), triangles: localPatchMesh.getIndices().length / 3 }); return; }
+          if (ready) {
+            const vertices = planetaryThree ? localPatchMesh.geometry.getAttribute('position').count : localPatchMesh.getTotalVertices();
+            const indices = planetaryThree ? localPatchMesh.geometry.index.count : localPatchMesh.getIndices().length;
+            resolve({ vertices, triangles: indices / 3 });
+            return;
+          }
           if (performance.now() - startedAt >= timeoutMs) {
             reject(new Error('Detailed planetary terrain did not become render-ready before the startup timeout.'));
             return;

@@ -558,19 +558,28 @@
     return radial.scale(planetRadius + surfaceAtNormal(radial).elevation + SURFACE_SUPPORT_OFFSET_KM);
   }
 
-  // Resolve the player against the actual triangulated local land mesh. The
-  // analytic height field is continuous, but the renderer interpolates
-  // between fixed mesh vertices; on fine relief those two heights can differ
-  // enough for the avatar to clip below a rendered triangle. A short radial
-  // ray gives the exact surface point used by Babylon for the visible ground.
+  // Resolve the player against the actual triangulated local land mesh.
+  // The analytic field is continuous, while the visible terrain is a fixed
+  // triangle mesh; sample that mesh so movement and diagnostics agree with
+  // what the Three.js renderer actually draws.
   function sampleRenderedGround(position) {
-    if (!position || !localPatchScene || !localPatchMesh || !localPatchMesh.isVisible
-      || !localPatchMesh.isEnabled() || !localPatchMesh.isPickable) return null;
+    if (!position || !localPatchScene || !localPatchMesh) return null;
     const normal = normalFromPosition(position);
+    if (planetaryThree) {
+      const geometry = localPatchMesh.geometry;
+      if (!localPatchMesh.visible || !geometry?.getAttribute?.('position')?.count) return null;
+      const THREE = planetaryThree;
+      localPatchMesh.updateMatrixWorld(true);
+      const origin = new THREE.Vector3(normal.x, normal.y, normal.z).multiplyScalar(planetRadius + 30);
+      const direction = new THREE.Vector3(-normal.x, -normal.y, -normal.z);
+      const raycaster = new THREE.Raycaster(origin, direction, 0, 60);
+      const hit = raycaster.intersectObject(localPatchMesh, false)[0];
+      return hit?.point?.clone?.() || null;
+    }
+    if (!localPatchMesh.isVisible || !localPatchMesh.isEnabled() || !localPatchMesh.isPickable) return null;
     const ray = new BABYLON.Ray(
       new BABYLON.Vector3(normal.x * (planetRadius + 30), normal.y * (planetRadius + 30), normal.z * (planetRadius + 30)),
-      new BABYLON.Vector3(-normal.x, -normal.y, -normal.z),
-      60
+      new BABYLON.Vector3(-normal.x, -normal.y, -normal.z), 60
     );
     const hit = localPatchScene.pickWithRay(ray, mesh => mesh === localPatchMesh, false);
     return hit?.hit && hit.pickedPoint ? hit.pickedPoint.clone() : null;
@@ -583,34 +592,43 @@
     const renderedHit = sampleRenderedGround(probePosition);
     const analyticRadius = planetRadius + analytic.elevation + 0.025;
     const renderedRadius = renderedHit ? renderedHit.length() : null;
-    let renderedColor = null;
     let renderedFaceId = null;
-    if (renderedHit && localPatchMesh) {
-      const ray = new BABYLON.Ray(
-        new BABYLON.Vector3(normal.x * (planetRadius + 30), normal.y * (planetRadius + 30), normal.z * (planetRadius + 30)),
-        new BABYLON.Vector3(-normal.x, -normal.y, -normal.z), 60
-      );
-      const pick = localPatchScene.pickWithRay(ray, mesh => mesh === localPatchMesh, false);
-      if (pick?.hit && Number.isInteger(pick.faceId)) {
-        renderedFaceId = pick.faceId;
-        const indices = localPatchMesh.getIndices() || [];
-        const colors = localPatchMesh.getVerticesData(BABYLON.VertexBuffer.ColorKind) || [];
-        const offset = pick.faceId * 3;
-        const ids = [indices[offset], indices[offset + 1], indices[offset + 2]];
-        if (ids.every(Number.isInteger) && colors.length) {
-          const weights = [1 - (pick.bu || 0) - (pick.bv || 0), pick.bu || 0, pick.bv || 0];
-          renderedColor = [0, 1, 2].map(channel => ids.reduce((sum, id, index) => sum + (colors[id * 4 + channel] || 0) * weights[index], 0));
-        }
+    let localMeshVertices = 0;
+    let localMeshTriangles = 0;
+    let localMeshBounds = null;
+    let localMeshReady = false;
+    if (planetaryThree && localPatchMesh) {
+      const geometry = localPatchMesh.geometry;
+      const positions = geometry?.getAttribute?.('position');
+      const indices = geometry?.index;
+      localMeshVertices = positions?.count || 0;
+      localMeshTriangles = (indices?.count || 0) / 3;
+      localMeshReady = Boolean(localPatchCenter && localPatchMesh.visible && localMeshVertices > 0 && localMeshTriangles > 0);
+      if (geometry && !geometry.boundingBox) geometry.computeBoundingBox();
+      const bounds = geometry?.boundingBox;
+      if (bounds) localMeshBounds = { minimum: bounds.min.toArray(), maximum: bounds.max.toArray() };
+      if (renderedHit) {
+        const THREE = planetaryThree;
+        const origin = new THREE.Vector3(normal.x, normal.y, normal.z).multiplyScalar(planetRadius + 30);
+        const raycaster = new THREE.Raycaster(origin, new THREE.Vector3(-normal.x, -normal.y, -normal.z), 0, 60);
+        const hit = raycaster.intersectObject(localPatchMesh, false)[0];
+        renderedFaceId = Number.isInteger(hit?.faceIndex) ? hit.faceIndex : null;
       }
+    } else if (localPatchMesh) {
+      const bounds = localPatchMesh.getBoundingInfo?.()?.boundingBox || null;
+      localMeshReady = Boolean(localPatchCenter && localPatchMesh.isEnabled() && localPatchMesh.isVisible);
+      localMeshVertices = localPatchMesh.getTotalVertices?.() || 0;
+      localMeshTriangles = (localPatchMesh.getIndices?.()?.length || 0) / 3;
+      localMeshBounds = bounds ? { minimum: bounds.minimumWorld.asArray(), maximum: bounds.maximumWorld.asArray() } : null;
     }
-    const bounds = localPatchMesh?.getBoundingInfo?.()?.boundingBox || null;
     return {
       worldId: String(planetaryGeography?.world?.id || planetaryTerrain?.world?.id || ''),
-      localMeshReady: Boolean(localPatchCenter && localPatchMesh?.isEnabled() && localPatchMesh?.isVisible),
-      localMeshPickable: Boolean(localPatchMesh?.isPickable),
-      localMeshVertices: localPatchMesh?.getTotalVertices?.() || 0,
-      localMeshTriangles: (localPatchMesh?.getIndices?.()?.length || 0) / 3,
-      localMeshBounds: bounds ? { minimum: bounds.minimumWorld.asArray(), maximum: bounds.maximumWorld.asArray() } : null,
+      renderer: planetaryThree ? 'three.js' : 'babylon.js',
+      localMeshReady,
+      localMeshPickable: planetaryThree ? Boolean(localPatchMesh?.visible) : Boolean(localPatchMesh?.isPickable),
+      localMeshVertices,
+      localMeshTriangles,
+      localMeshBounds,
       terrainClass: analytic.terrain,
       water: analytic.water,
       analyticElevationMeters: Math.round(analytic.elevation * 1000),
@@ -620,7 +638,7 @@
       avatarRadialRadiusKm: probePosition.length(),
       avatarClearanceAboveRenderedMeters: renderedRadius === null ? null : Math.round((probePosition.length() - renderedRadius) * 1000),
       mapSamplerColor: analytic.color.map(value => Number(value.toFixed(4))),
-      renderedMeshColor: renderedColor?.map(value => Number(value.toFixed(4))) || null,
+      renderedMeshColor: null,
       renderedFaceId
     };
   }
@@ -1779,6 +1797,7 @@
       return radialDistance - terrainRadius;
     },
     get radius() { return planetRadius; },
+    get localPatchRevision() { return localPatchCenter ? 1 : 0; },
     async waitForLocalTerrainReady(timeoutMs = 30000) {
       const startedAt = performance.now();
       return new Promise((resolve, reject) => {

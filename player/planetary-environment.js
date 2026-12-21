@@ -1271,6 +1271,44 @@
     updateLocalPatch(centerPosition, true);
   }
 
+  // Renderer-neutral indexed triangle normal generation. The same typed
+  // buffers can be uploaded to Three.js or the remaining legacy renderer.
+  function computeGeometryNormals(positions, indices) {
+    const normals = new Float32Array(positions.length);
+    for (let index = 0; index < indices.length; index += 3) {
+      const a = indices[index] * 3;
+      const b = indices[index + 1] * 3;
+      const c = indices[index + 2] * 3;
+      const abx = positions[b] - positions[a];
+      const aby = positions[b + 1] - positions[a + 1];
+      const abz = positions[b + 2] - positions[a + 2];
+      const acx = positions[c] - positions[a];
+      const acy = positions[c + 1] - positions[a + 1];
+      const acz = positions[c + 2] - positions[a + 2];
+      const nx = aby * acz - abz * acy;
+      const ny = abz * acx - abx * acz;
+      const nz = abx * acy - aby * acx;
+      for (const vertex of [a, b, c]) {
+        normals[vertex] += nx;
+        normals[vertex + 1] += ny;
+        normals[vertex + 2] += nz;
+      }
+    }
+    for (let offset = 0; offset < normals.length; offset += 3) {
+      const length = Math.hypot(normals[offset], normals[offset + 1], normals[offset + 2]);
+      if (length > 1e-12) {
+        normals[offset] /= length;
+        normals[offset + 1] /= length;
+        normals[offset + 2] /= length;
+      } else {
+        normals[offset] = 0;
+        normals[offset + 1] = 1;
+        normals[offset + 2] = 0;
+      }
+    }
+    return normals;
+  }
+
   function waterBoundaryNormal(a, b, fieldA, fieldB, threshold) {
     let low = 0;
     let high = 1;
@@ -1402,9 +1440,8 @@
     vertexData.positions = positions;
     vertexData.indices = indices;
     vertexData.colors = colors;
-    const normals = [];
-    BABYLON.VertexData.ComputeNormals(positions, indices, normals);
-    vertexData.normals = normals;
+    const normals = computeGeometryNormals(positions, indices);
+    vertexData.normals = Array.from(normals);
     vertexData.applyToMesh(water, false);
 
     const material = new BABYLON.StandardMaterial('core-low-poly-ocean-material', scene);
@@ -1472,8 +1509,7 @@
       positions[index + 2] = nz * radius;
     }
     waterMesh.updateVerticesData(BABYLON.VertexBuffer.PositionKind, positions, false, false);
-    const normals = [];
-    BABYLON.VertexData.ComputeNormals(positions, waterMesh.getIndices(), normals);
+    const normals = computeGeometryNormals(positions, waterMesh.getIndices());
     waterMesh.updateVerticesData(BABYLON.VertexBuffer.NormalKind, normals, false, false);
     waterMesh.refreshBoundingInfo(true);
 

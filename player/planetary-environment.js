@@ -359,9 +359,24 @@
     async function readPayload(endpoint, label) {
       const response = await fetch(endpoint, { credentials: 'same-origin', headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(20000) });
       const raw = await response.text();
-      let payload;
-      try { payload = JSON.parse(raw); } catch { throw new Error(`${label} API returned invalid JSON (HTTP ${response.status}).`); }
-      if (!response.ok || payload.ok !== true) throw new Error(payload.error?.message || payload.error?.code || `${label} could not be loaded (HTTP ${response.status}).`);
+      const contentType = response.headers.get('content-type') || 'not supplied';
+      let payload = null;
+      // PHP may prepend a notice/warning to an otherwise valid JSON response.
+      // Recover the JSON object so harmless leading output cannot halt world startup.
+      const candidates = [raw.replace(/^\\uFEFF/, '').trim()];
+      const firstObject = raw.indexOf('{');
+      if (firstObject > 0) candidates.push(raw.slice(firstObject).trim());
+      for (const candidate of candidates) {
+        try {
+          const decoded = JSON.parse(candidate);
+          if (decoded && typeof decoded === 'object' && !Array.isArray(decoded)) { payload = decoded; break; }
+        } catch { /* Try the next candidate, then report the response safely below. */ }
+      }
+      if (!payload) {
+        const excerpt = raw.replace(/\\s+/g, ' ').slice(0, 260) || '[empty response]';
+        throw new Error(label + ' API did not return a JSON object (HTTP ' + response.status + '; Content-Type: ' + contentType + '). Response begins: ' + excerpt);
+      }
+      if (!response.ok || payload.ok !== true) throw new Error(payload.error?.message || payload.error?.code || (label + ' could not be loaded (HTTP ' + response.status + ').'));
       return payload;
     }
     const expectedWorldId = String(boot.world?.id || '');

@@ -2378,15 +2378,19 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
 
   function updateUnderwaterAnimation(moving = false) {
     const environment = window.CORE_PLANETARY_ENVIRONMENT;
-    const headPosition = avatarHeadBone?.getAbsolutePosition?.()
-      || (playerRoot ? playerRoot.position.add(environment.getSurfaceNormal(playerRoot.position).scale(1.65)) : null);
+    // Imported GLB bone absolute positions are not a reliable gameplay
+    // reference after the model is reparented and scaled into kilometre units.
+    // Use a stable head-height probe from the authoritative character root.
+    const headPosition = playerRoot
+      ? playerRoot.position.add(environment.getSurfaceNormal(playerRoot.position).scale(0.00165))
+      : null;
     let nextUnderwater = isUnderwater;
     if (headPosition && environment?.getWaterSurfaceRadius) {
       const waterRadius = environment.getWaterSurfaceRadius(headPosition);
       if (typeof waterRadius === 'number') {
         const headRadius = BABYLON.Vector3.Distance(headPosition, BABYLON.Vector3.Zero());
-        if (isUnderwater && headRadius > waterRadius + 0.16) nextUnderwater = false;
-        else if (!isUnderwater && headRadius < waterRadius - 0.10) nextUnderwater = true;
+        if (isUnderwater && headRadius > waterRadius + 0.00016) nextUnderwater = false;
+        else if (!isUnderwater && headRadius < waterRadius - 0.00010) nextUnderwater = true;
       } else {
         nextUnderwater = false;
       }

@@ -1,0 +1,10 @@
+CORE incremental patch 0.1.333
+Baseline: mudgw2/Core-Game branch core-renderer-overhaul-0.1.333
+Files:
+  player/world.php
+  config/version.php
+
+Installation:
+Extract the archive into the existing CORE installation root, preserving folders.
+This patch only updates the pinned Babylon.js 9.40.0 loader and release version.
+It is not the complete 3D renderer overhaul.

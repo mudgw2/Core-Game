@@ -98,7 +98,9 @@
         result.setAttribute('normal', new THREE.Float32BufferAttribute(geometry.normals, 3));
       }
       result.setIndex(geometry.indices);
-      if (!geometry.normals) result.computeVertexNormals();
+      if (!geometry.normals) {
+        result.setAttribute('normal', new THREE.Float32BufferAttribute(this.computeNormals(geometry.positions, geometry.indices), 3));
+      }
       result.computeBoundingBox();
       result.computeBoundingSphere();
       result.userData.coreTerrainGeometry = {

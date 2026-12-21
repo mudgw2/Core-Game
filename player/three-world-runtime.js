@@ -3,31 +3,31 @@ import './three-renderer.js';
 /**
  * Three.js world-scene composition boundary.
  *
- * This module intentionally composes the already-migrated planetary surface
- * with the shared Three renderer without taking ownership of player simulation
- * or Colyseus. The legacy world controller remains active until its camera,
- * player, and interaction contracts are migrated as a coordinated cutover.
+ * Owns the Three presentation lifecycle and composes planetary and astronomy
+ * renderers. Simulation state and Colyseus remain outside this module.
  */
 (() => {
   'use strict';
 
-  const REQUIRED = [
-    ['CORE_THREE_RENDERER', window.CORE_THREE_RENDERER],
-    ['CORE_PLANETARY_ENVIRONMENT', window.CORE_PLANETARY_ENVIRONMENT]
-  ];
-
-  function assertDependencies() {
-    const missing = REQUIRED.filter(([, value]) => !value);
+  function requireDependencies() {
+    const missing = [];
+    if (!window.CORE_THREE_RENDERER) missing.push('CORE_THREE_RENDERER');
+    if (!window.CORE_PLANETARY_ENVIRONMENT) missing.push('CORE_PLANETARY_ENVIRONMENT');
     if (missing.length) {
-      throw new Error(`Three.js world runtime dependencies are not ready: ${missing.map(([name]) => name).join(', ')}.`);
+      throw new Error(`Three.js world runtime dependencies are not ready: ${missing.join(', ')}.`);
     }
   }
 
   function create(canvas, options = {}) {
-    assertDependencies();
+    requireDependencies();
+    if (!(canvas instanceof HTMLCanvasElement)) {
+      throw new TypeError('Three.js world runtime requires a canvas element.');
+    }
 
-    if (!canvas) throw new TypeError('Three.js world runtime requires a canvas.');
+    const THREE = window.CORE_THREE_RENDERER.THREE;
     const planetary = window.CORE_PLANETARY_ENVIRONMENT;
+    const astronomyEnvironment = window.CORE_ASTRONOMICAL_ENVIRONMENT;
+    const boot = options.boot || window.CORE_WORLD_BOOT || {};
     const lifecycle = window.CORE_THREE_RENDERER.create(canvas, {
       background: options.background ?? 0x050914,
       autoRender: false,
@@ -36,25 +36,123 @@ import './three-renderer.js';
     });
 
     let disposed = false;
-    let planet;
+    let frameHandle = 0;
+    let previousFrameTime = 0;
+    let planet = null;
+    let astronomy = null;
+    let spawn = null;
+    let cameraTarget = null;
+    let cameraDistance = Number(options.cameraClearance) || 0.018;
+    let pointer = null;
+
+    const asThreeVector = value => new THREE.Vector3(
+      Number(value?.x) || 0,
+      Number(value?.y) || 0,
+      Number(value?.z) || 0
+    );
+
+    const onWheel = event => {
+      if (disposed) return;
+      event.preventDefault();
+      cameraDistance = THREE.MathUtils.clamp(
+        cameraDistance * Math.exp(Math.sign(event.deltaY) * 0.12),
+        0.00035,
+        0.12
+      );
+      placeCamera();
+    };
+
+    const onPointerDown = event => {
+      if (disposed || event.button !== 0) return;
+      pointer = { id: event.pointerId, x: event.clientX, y: event.clientY };
+      canvas.setPointerCapture?.(event.pointerId);
+    };
+
+    const onPointerMove = event => {
+      if (!pointer || pointer.id !== event.pointerId || disposed) return;
+      const dx = event.clientX - pointer.x;
+      const dy = event.clientY - pointer.y;
+      pointer.x = event.clientX;
+      pointer.y = event.clientY;
+      const offset = lifecycle.camera.position.clone().sub(cameraTarget);
+      const up = cameraTarget.clone().normalize();
+      const right = new THREE.Vector3().crossVectors(offset, up).normalize();
+      const yaw = new THREE.Quaternion().setFromAxisAngle(up, -dx * 0.004);
+      const pitch = new THREE.Quaternion().setFromAxisAngle(right, -dy * 0.004);
+      offset.applyQuaternion(yaw).applyQuaternion(pitch);
+      const minimumUpDot = 0.035;
+      if (offset.clone().normalize().dot(up) < minimumUpDot) {
+        offset.copy(lifecycle.camera.position).sub(cameraTarget).applyQuaternion(yaw);
+      }
+      lifecycle.camera.position.copy(cameraTarget).add(offset);
+      lifecycle.camera.lookAt(cameraTarget);
+      lifecycle.camera.up.copy(up);
+      lifecycle.camera.updateMatrixWorld(true);
+    };
+
+    const onPointerUp = event => {
+      if (pointer?.id !== event.pointerId) return;
+      pointer = null;
+      if (canvas.hasPointerCapture?.(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
+    };
+
+    const placeCamera = () => {
+      if (!cameraTarget || disposed) return;
+      const direction = lifecycle.camera.position.clone().sub(cameraTarget).normalize();
+      if (direction.lengthSq() < 1e-8) direction.copy(cameraTarget).normalize();
+      lifecycle.camera.position.copy(cameraTarget).addScaledVector(direction, cameraDistance);
+      lifecycle.camera.up.copy(cameraTarget).normalize();
+      lifecycle.camera.lookAt(cameraTarget);
+      lifecycle.camera.updateMatrixWorld(true);
+    };
+
+    const update = (deltaSeconds, time = performance.now()) => {
+      if (disposed) return;
+      const delta = THREE.MathUtils.clamp(Number(deltaSeconds) || 0, 0, 0.1);
+      const camera = lifecycle.camera;
+      const direction = camera.getWorldDirection(new THREE.Vector3());
+      planetary.updateWater?.(delta);
+      astronomy?.updateThree?.(delta, spawn, camera.position, direction);
+      options.onUpdate?.({
+        deltaSeconds: delta,
+        time,
+        spawn: spawn.clone(),
+        camera,
+        scene: lifecycle.scene
+      });
+    };
+
+    const render = (time = performance.now()) => {
+      if (disposed) return false;
+      const delta = previousFrameTime
+        ? THREE.MathUtils.clamp((time - previousFrameTime) / 1000, 0, 0.1)
+        : 0;
+      previousFrameTime = time;
+      update(delta, time);
+      return lifecycle.render(time);
+    };
+
+    const frame = time => {
+      frameHandle = 0;
+      if (disposed) return;
+      render(time);
+      if (!disposed) frameHandle = window.requestAnimationFrame(frame);
+    };
+
     try {
       planet = planetary.create(lifecycle.scene);
       if (!planet?.mesh || !planet?.localPatch) {
         throw new Error('Planetary environment did not provide its Three.js terrain meshes.');
       }
 
-      const spawn = planetary.spawnPosition;
+      spawn = asThreeVector(planetary.spawnPosition);
+      cameraTarget = spawn.clone();
       const normal = spawn.clone().normalize();
-      const THREE = lifecycle.THREE;
-
-      // The camera begins just above the deterministic spawn point. Its up
-      // vector follows the local radial normal, keeping the horizon upright
-      // relative to the spherical world rather than global Y.
+      cameraDistance = THREE.MathUtils.clamp(cameraDistance, 0.00035, 0.12);
       lifecycle.camera.up.copy(normal);
-      lifecycle.camera.position.copy(spawn).addScaledVector(normal, options.cameraClearance ?? 0.018);
-      const forward = planetary.getNorthTangent(spawn);
-      const target = lifecycle.camera.position.clone().add(forward);
-      lifecycle.camera.lookAt(target);
+      lifecycle.camera.position.copy(spawn).addScaledVector(normal, cameraDistance);
+      const forward = asThreeVector(planetary.getNorthTangent(spawn));
+      lifecycle.camera.lookAt(lifecycle.camera.position.clone().add(forward));
       lifecycle.camera.updateMatrixWorld(true);
 
       const ambient = new THREE.HemisphereLight(0xc8dcff, 0x202633, 0.75);
@@ -66,6 +164,14 @@ import './three-renderer.js';
       key.position.copy(normal).multiplyScalar(Math.max(planet.radius * 2, 100));
       lifecycle.scene.add(key);
 
+      if (astronomyEnvironment && boot && Object.keys(boot).length) {
+        astronomy = astronomyEnvironment.create(
+          lifecycle.scene,
+          boot,
+          lifecycle.camera.getWorldDirection(new THREE.Vector3())
+        );
+      }
+
       const runtime = {
         THREE,
         scene: lifecycle.scene,
@@ -73,27 +179,57 @@ import './three-renderer.js';
         renderer: lifecycle.renderer,
         lifecycle,
         planet,
+        astronomy,
         get isDisposed() { return disposed; },
+        get isRunning() { return Boolean(frameHandle); },
+        get spawnPosition() { return spawn?.clone() || null; },
         resize() {
           if (!disposed) lifecycle.resize();
         },
-        render(time) {
-          if (disposed) return false;
-          return lifecycle.render(time);
+        update,
+        render,
+        start() {
+          if (disposed || frameHandle) return;
+          previousFrameTime = 0;
+          frameHandle = window.requestAnimationFrame(frame);
         },
-        update(deltaSeconds) {
-          if (disposed) return;
-          planetary.updateWater?.(Math.max(0, Math.min(0.1, Number(deltaSeconds) || 0)));
+        stop() {
+          if (frameHandle) window.cancelAnimationFrame(frameHandle);
+          frameHandle = 0;
+          previousFrameTime = 0;
+        },
+        setCameraDistance(distance) {
+          cameraDistance = THREE.MathUtils.clamp(Number(distance) || cameraDistance, 0.00035, 0.12);
+          placeCamera();
         },
         dispose() {
           if (disposed) return;
           disposed = true;
+          runtime.stop();
+          canvas.removeEventListener('wheel', onWheel);
+          canvas.removeEventListener('pointerdown', onPointerDown);
+          canvas.removeEventListener('pointermove', onPointerMove);
+          canvas.removeEventListener('pointerup', onPointerUp);
+          canvas.removeEventListener('pointercancel', onPointerUp);
+          astronomy?.dispose?.();
           lifecycle.dispose();
+          astronomy = null;
+          planet = null;
+          spawn = null;
+          cameraTarget = null;
         }
       };
 
+      canvas.addEventListener('wheel', onWheel, { passive: false });
+      canvas.addEventListener('pointerdown', onPointerDown);
+      canvas.addEventListener('pointermove', onPointerMove);
+      canvas.addEventListener('pointerup', onPointerUp);
+      canvas.addEventListener('pointercancel', onPointerUp);
+
+      if (options.autoStart === true) runtime.start();
       return runtime;
     } catch (error) {
+      astronomy?.dispose?.();
       lifecycle.dispose();
       throw error;
     }

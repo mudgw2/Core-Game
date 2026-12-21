@@ -2373,7 +2373,7 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
 
   async function loadThreeCharacter() {
     const THREE = window.CORE_THREE_RENDERER.THREE;
-    const { GLTFLoader } = await import('../assets/vendor/three/0.170.0/GLTFLoader.js');
+    const { GLTFLoader } = await import('../assets/vendor/three/0.170.0/examples/jsm/loaders/GLTFLoader.js');
     const loader = new GLTFLoader();
     const modelUrl = new URL('../assets/models/characters/core-humanoid.glb', window.location.href).href;
     const gltf = await new Promise((resolve, reject) => loader.load(modelUrl, resolve, undefined, reject));

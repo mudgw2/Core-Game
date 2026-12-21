@@ -170,6 +170,9 @@ $boot = [
   <script src="https://cdn.babylonjs.com/v9.40.0/babylon.js"></script>
   <script src="https://cdn.babylonjs.com/v9.40.0/loaders/babylonjs.loaders.min.js"></script>
   <script>window.CORE_BABYLON_EXPECTED_VERSION = '9.40.0';</script>
+  <script type="importmap">
+    {"imports":{"three":"<?=world_h($base)?>/../assets/vendor/three/0.170.0/three.module.js"}}
+  </script>
   <script type="module" src="<?=world_h($base)?>/three-renderer.js?v=<?=rawurlencode((string)$releaseVersion)?>"></script>
   <script defer src="https://unpkg.com/colyseus.js@0.16.22/dist/colyseus.js" onerror="window.CORE_COLYSEUS_SDK_ERROR=true"></script>
   <script>window.CORE_WORLD_BOOT = <?=json_encode($boot, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_AMP | JSON_HEX_QUOT | JSON_UNESCAPED_SLASHES)?>;</script>

@@ -321,12 +321,13 @@
       const deep = [0.012, 0.055, 0.19];
       color = shallow.map((value, index) => value * (1 - depth) + deep[index] * depth);
     } else if (surfaceAtmosphereCode >= 10) {
-      // Exotic-atmosphere worlds use mineral/volcanic surface coloration rather
-      // than Earth-like greens. Water remains controlled independently by UWP.
-      if (terrain === 'mountains') color = [.39, .27, .34];
-      else if (terrain === 'hills') color = [.43, .34, .31];
-      else if (normalizedLand < .13) color = [.57, .43, .32];
-      else color = [.34, .31, .39];
+      // Exotic air chemistry affects the sky and lighting, not every square
+      // metre of exposed ground. Use mineral, basalt, ochre and weathered-stone
+      // tones so terrain remains legible beneath the atmospheric scattering.
+      if (terrain === 'mountains') color = [.34, .33, .30];
+      else if (terrain === 'hills') color = [.39, .36, .29];
+      else if (normalizedLand < .13) color = [.58, .47, .32];
+      else color = [.43, .40, .32];
     } else if (terrain === 'mountains') {
       color = [.48, .46, .42];
     } else if (terrain === 'hills') {

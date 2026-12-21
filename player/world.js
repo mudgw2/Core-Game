@@ -2308,25 +2308,21 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
     playerVisualRoot.add(gltf.scene);
     scene.add(playerRoot);
 
-    const material = new THREE.MeshStandardMaterial({
-      color: characterAppearance.tint,
-      roughness: .78,
-      metalness: .02,
-      emissive: new THREE.Color(characterAppearance.tint).multiplyScalar(.18)
+    // Keep the GLB's authored material assignments and texture maps. Replacing
+    // every mesh material with one character-tint material erased the model's
+    // visual design and made the avatar render as a flat cyan silhouette.
+    const fallbackMaterial = new THREE.MeshStandardMaterial({
+      color: 0xb8b5ad,
+      roughness: .82,
+      metalness: .02
     });
-    if (window.CORE_APPEARANCE?.applyToMaterial) {
-      // Appearance adapters may target the renderer-specific material API.
-      try { window.CORE_APPEARANCE.applyToMaterial(material, characterAppearance); } catch (error) {
-        console.warn('Three.js appearance adapter was unavailable; using normalized tint.', error);
-      }
-    }
     gltf.scene.traverse(object => {
       if (!object.isMesh) return;
       object.visible = true;
       object.frustumCulled = true;
       object.castShadow = true;
       object.receiveShadow = true;
-      object.material = material;
+      if (!object.material) object.material = fallbackMaterial;
     });
     playerVisualRoot.updateMatrixWorld(true);
     let bounds = new THREE.Box3().setFromObject(playerVisualRoot);
@@ -2687,11 +2683,13 @@ const skillNote = recipe && !recipe.qualified ? `<p class="world-crafting-warnin
     const timeState = astronomy?.getTimeState?.();
     if (timeState) {
       if (localTimeNode) {
-        const hours = String(Math.floor(timeState.localHour)).padStart(2, '0');
-        const minutes = String(Math.floor((timeState.localHour % 1) * 60)).padStart(2, '0');
-        localTimeNode.textContent = `${hours}:${minutes}`;
+        // getTimeState() is the authoritative clock contract: it returns a
+        // formatted time string and a one-based day number, not localHour or
+        // dayIndex. Reading the old, nonexistent properties displayed NaN.
+        const formattedTime = typeof timeState.time === 'string' ? timeState.time : '--:--:--';
+        localTimeNode.textContent = formattedTime;
       }
-      if (dayCountNode) dayCountNode.textContent = `Day ${timeState.dayIndex}`;
+      if (dayCountNode) dayCountNode.textContent = Number.isFinite(Number(timeState.day)) ? `Day ${timeState.day}` : 'Day unavailable';
       if (dayIconNode) {
         dayIconNode.textContent = timeState.phase === 'day' ? '☀' : (timeState.phase === 'night' ? '☾' : '◐');
         dayIconNode.setAttribute('aria-label', timeState.phase);

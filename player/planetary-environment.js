@@ -534,7 +534,7 @@
   }
 
   function normalFromPosition(position) {
-    const normal = position.clone ? position.clone() : new PlanetVector3(position.x, position.y, position.z);
+    const normal = new PlanetVector3(position.x, position.y, position.z);
     if (normal.lengthSquared() < .000001) return PLANET_AXIS_Y.clone();
     return normal.normalize();
   }
